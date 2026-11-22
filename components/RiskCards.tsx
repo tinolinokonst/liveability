@@ -5,6 +5,7 @@ import { StaggerGrid } from './motion'
 import dynamic from 'next/dynamic'
 import { Mountain, FlaskConical, TriangleAlert, Radiation } from 'lucide-react'
 import MetricInfoModal from './MetricInfoModal'
+import { swissHazardCards } from './SwissHazardCards'
 import { useFeatureFlags } from './FeatureFlags'
 import type { LegendItem } from './MetricInfoMap'
 import type { ContaminatedSite, ContaminationResult, HazardResult, NearestAmenity, RisksResult } from '@/lib/types'
@@ -442,6 +443,8 @@ export default function RiskCards({ risks, center }: { risks: RisksResult; cente
       <HazardCard h={risks.hazards} center={center} />
       <ContaminationCard c={risks.contamination} center={center} />
       {radonOn && risks.radon && <RadonCard r={risks.radon} center={center} />}
+      {/* Surface runoff, hail, earthquake, windstorm: federal maps, shown but never scored */}
+      {swissHazardCards(risks, center)}
     </StaggerGrid>
   )
 }

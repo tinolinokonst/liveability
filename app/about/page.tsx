@@ -53,7 +53,12 @@ export default function AboutPage() {
           quality and road noise, the Federal Office of Topography swisstopo for
           commune boundaries, the Federal Statistical Office for crime
           statistics, and Google&apos;s Solar and Maps platforms for sunlight and
-          geocoding.{us && (
+          geocoding. For natural hazards, the Federal Office for the Environment
+          (FOEN) provides the overland flow (surface runoff) map, the seismic
+          zones and subsoil classes of the SIA 261 building code and the
+          windstorm maps, and MeteoSwiss the hail hazard maps, all through
+          geo.admin.ch as open government data (Source: FOEN; Source:
+          MeteoSwiss).{us && (
             <>
               {" "}In the United States: the EPA and AirNow for air quality and
               pollution sites, the Census Bureau for geocoding and community

@@ -49,7 +49,7 @@ export function buildCsp(nonce: string, opts: { allowEval: boolean }): string {
     // is deliberately absent from connect-src. geodienste.ch serves the cantonal
     // hazard-map overlay in the Risks modal, also as <img> tiles.
     // US addresses use the USGS National Map base map, also <img> tiles.
-    "img-src 'self' data: blob: https://wmts.geo.admin.ch https://geodienste.ch https://basemap.nationalmap.gov https://*.googleapis.com https://*.gstatic.com",
+    "img-src 'self' data: blob: https://wmts.geo.admin.ch https://wms.geo.admin.ch https://geodienste.ch https://basemap.nationalmap.gov https://*.googleapis.com https://*.gstatic.com",
     // Browser-initiated requests only: our own API routes and PostHog proxy
     // ('self'), Supabase (auth + database via the browser SDK), and Google
     // Places autocomplete XHR.

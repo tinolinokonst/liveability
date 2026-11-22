@@ -19,6 +19,9 @@ const DATA_SOURCES = [
   { label: "transport.opendata.ch", href: "https://transport.opendata.ch/" },
   { label: "OpenStreetMap", href: "https://www.openstreetmap.org/" },
   { label: "Google Maps Platform", href: "https://mapsplatform.google.com/" },
+  // Risks: federal hazard maps via geo.admin.ch, opendata.swiss open use
+  { label: "FOEN: overland flow, seismic zones and subsoil, windstorm maps", href: "https://map.geo.admin.ch/?layers=ch.bafu.gefaehrdungskarte-oberflaechenabfluss" },
+  { label: "MeteoSwiss: hail hazard maps", href: "https://map.geo.admin.ch/?layers=ch.meteoschweiz.hagelgefaehrdung-korngroesse_50_jahre" },
 ];
 
 const USGS_NATIONAL_MAP_URL = "https://www.usgs.gov/programs/national-geospatial-program/national-map";

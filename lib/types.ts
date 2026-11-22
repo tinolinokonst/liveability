@@ -1,4 +1,5 @@
 import type { RadonResult } from './radon'
+import type { EarthquakeResult, HailResult, RunoffResult, WindstormResult } from './swissHazards'
 import type { CountryCode } from './country'
 
 export interface GeoLocation {
@@ -292,6 +293,12 @@ export interface RisksResult {
   contamination: ContaminationResult
   /** FOPH radon map; only fetched while RADON_ENABLED is on (lib/flags.ts) */
   radon?: RadonResult
+  // Federal hazard maps (lib/swissHazards.ts). Optional: addresses saved
+  // before they existed don't have them. Never part of the score.
+  runoff?: RunoffResult
+  hail?: HailResult
+  earthquake?: EarthquakeResult
+  windstorm?: WindstormResult
 }
 
 // ─── United States: environment and risks ───────────────────────────────────

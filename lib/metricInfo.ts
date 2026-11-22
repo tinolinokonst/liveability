@@ -22,6 +22,10 @@ export type MetricKey =
   | 'hazards'
   | 'contamination'
   | 'radon'
+  | 'runoff'
+  | 'hail'
+  | 'earthquake'
+  | 'windstorm'
   | 'usAqi'
   | 'weather'
   | 'usNoise'
@@ -209,6 +213,34 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
       "The probability that homes in this 1 km area exceed the radon reference level of 300 Bq/m³, with a confidence index, from the Federal Office of Public Health's Swiss Radon Map, in the map's classes from the BAG Wegleitung Radon V2.3 (2023). It describes the area, not a specific building: radon varies from building to building; only a measurement by a recognised radon measurement service is definitive.",
     source: RADON_ATTRIBUTION,
     sourceUrl: RADON_INFO_URL,
+  },
+  runoff: {
+    label: 'Surface Runoff',
+    description:
+      "Where rainwater running over the ground (not an overflowing river or lake) could collect in a rare to very rare heavy downpour, and how deep: the Federal Office for the Environment's overland flow map, modelled for all of Switzerland. It is indicative and not legally binding.",
+    source: 'Federal Office for the Environment FOEN',
+    sourceUrl: 'https://www.geocat.ch/geonetwork/srv/eng/catalog.search#/metadata/6b59f9ee-9e5f-4b12-86cf-f8afb539ae5d',
+  },
+  hail: {
+    label: 'Hail',
+    description:
+      "The hailstone size expected at this location once in 10, 20, 50 or 100 years, from MeteoSwiss's hail hazard maps.",
+    source: 'MeteoSwiss',
+    sourceUrl: 'https://www.geocat.ch/geonetwork/srv/eng/catalog.search#/metadata/6a87d3b6-aec7-4905-94b9-894fb20bb6af',
+  },
+  earthquake: {
+    label: 'Earthquake',
+    description:
+      "The earthquake zone of the Swiss building code (SIA 261) this address lies in and, where it has been mapped, the seismic subsoil class, from the Federal Office for the Environment.",
+    source: 'Federal Office for the Environment FOEN',
+    sourceUrl: 'https://www.geocat.ch/geonetwork/srv/eng/catalog.search#/metadata/239a4b60-9478-4120-87d9-5671c4516269',
+  },
+  windstorm: {
+    label: 'Windstorm',
+    description:
+      "The peak wind gusts expected at this location once in 30, 50, 100 or 300 years, with the map's uncertainty, from the Federal Office for the Environment's windstorm hazard maps.",
+    source: 'Federal Office for the Environment FOEN',
+    sourceUrl: 'https://www.geocat.ch/geonetwork/srv/eng/catalog.search#/metadata/17531a73-040c-4bd8-8d77-3f24c733b37a',
   },
   budget: {
     label: 'Monthly Budget',

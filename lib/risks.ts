@@ -2,6 +2,7 @@
 // lower the composite score. Server lookups live in lib/riskSources.ts.
 
 import { fetchRadon, radonPenalty } from './radon'
+import { fetchSwissHazards } from './swissHazards'
 
 import type {
   ContaminatedSite,
@@ -34,11 +35,13 @@ async function fetchBaseRisks(lat: number, lng: number): Promise<RisksResult> {
 
 /** opts.radon: the server-side RADON_ENABLED flag (via useFeatureFlags); off → radon is never requested */
 export async function fetchRisks(lat: number, lng: number, opts: { radon?: boolean } = {}): Promise<RisksResult> {
-  const [base, radon] = await Promise.all([
+  const [base, radon, federal] = await Promise.all([
     fetchBaseRisks(lat, lng),
     opts.radon ? fetchRadon(lat, lng) : Promise.resolve(undefined),
+    fetchSwissHazards(lat, lng),
   ])
-  return radon ? { ...base, radon } : base
+  // Runoff, hail, earthquake and windstorm are shown, never scored (riskPenalty below)
+  return { ...base, ...federal, ...(radon ? { radon } : {}) }
 }
 
 // ─── score penalties ─────────────────────────────────────────────────────────
