@@ -7,6 +7,8 @@ import UsResults from './UsResults'
 import { panelMotion, ViewSwap } from './motion'
 import { loadGoogleMapsScript } from '@/lib/googleMaps'
 import { geocodeAddress } from '@/lib/geocoding'
+import { dashboardPath, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
+import { useSignupPrompt } from './SignupPrompt'
 import { fetchSavedAddresses, isUsArea, sameUsArea, saveUsArea } from '@/lib/savedAddresses'
 import { capture } from '@/lib/analytics'
 import { predictionInState, US_STATES, usStateByAbbr, type UsState } from '@/lib/usStates'
@@ -30,6 +32,7 @@ const fieldStyle = { backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }
  * area can only open if it really lies in that state.
  */
 export default function UsAreaFinder({ userId }: { userId: string | null }) {
+  const promptSignup = useSignupPrompt()
   const [stateAbbr, setStateAbbr] = useState('')
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -140,8 +143,8 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
         return
       }
       setArea({ label, state: s.abbr, location })
-    } catch {
-      setError('Search is temporarily unavailable. Please try again.')
+    } catch (err) {
+      setError(err instanceof GuestLimitError ? GUEST_LIMIT_MESSAGE : 'Search is temporarily unavailable. Please try again.')
     } finally {
       setOpening(false)
     }
@@ -178,9 +181,15 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
               <ArrowLeft size={14} /> Back to area search
             </button>
             <span className="text-sm font-semibold text-white">{area.label}</span>
-            {userId && (
+            {(
               <button
-                onClick={handleSave}
+                onClick={() => userId
+                  ? handleSave()
+                  : promptSignup('save', {
+                      title: 'Save this area',
+                      next: dashboardPath({ tab: 'neighborhoods', areaCountry: 'US' }),
+                      pending: { action: 'save-us-area', label: area.label, state: area.state, location: area.location },
+                    })}
                 disabled={save === 'checking' || save === 'saving' || save === 'saved'}
                 className="ml-auto px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
                 style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}

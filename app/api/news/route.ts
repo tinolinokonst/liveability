@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { cleanQueryText, MAX_NEWS_QUERY_LENGTH } from '@/lib/validate'
 
 const TIMEOUT_MS = 10000
@@ -26,7 +26,7 @@ function extractTag(xml: string, tag: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('news', 60, 3600)
+  const guard = await guardRequestOrGuest('news', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams

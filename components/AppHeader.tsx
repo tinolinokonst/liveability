@@ -6,9 +6,11 @@ import { APP_WIDTH } from './appLayout'
 
 interface AppHeaderProps {
   currentPage: 'dashboard' | 'settings'
+  /** Signed out on the dashboard: Log in / Sign up instead of Settings */
+  guest?: boolean
 }
 
-export default function AppHeader({ currentPage }: AppHeaderProps) {
+export default function AppHeader({ currentPage, guest = false }: AppHeaderProps) {
   return (
     <header
       className="sticky top-0 z-10 px-6 py-4"
@@ -36,7 +38,17 @@ export default function AppHeader({ currentPage }: AppHeaderProps) {
               Dashboard
             </Link>
           )}
-          {currentPage !== 'settings' && (
+          {guest && (
+            <>
+              <Link href="/auth?next=%2Fdashboard" className="text-xs font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
+                Log in
+              </Link>
+              <Link href="/auth?mode=signup&next=%2Fdashboard" className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white" style={{ backgroundColor: '#f97316' }}>
+                Sign up
+              </Link>
+            </>
+          )}
+          {currentPage !== 'settings' && !guest && (
             <Link
               href="/settings"
               className="p-1.5 rounded-lg transition-colors"

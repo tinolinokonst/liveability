@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { getSwissHazards } from '@/lib/swissHazardSources'
 
@@ -7,7 +7,7 @@ import { getSwissHazards } from '@/lib/swissHazardSources'
 // the federal maps on geo.admin.ch (lib/swissHazardSources.ts). Each of the
 // four degrades on its own.
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('natural-hazards', 60, 3600)
+  const guard = await guardRequestOrGuest('natural-hazards', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const coords = parseCoords(request.nextUrl.searchParams.get('lat'), request.nextUrl.searchParams.get('lng'))

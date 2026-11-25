@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import type { TransitDeparture, TransitStation } from '@/lib/types'
 
@@ -99,7 +99,7 @@ function computeScore(nearestDistanceM: number | null, departuresNextHour: numbe
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('transit-ch', 60, 3600)
+  const guard = await guardRequestOrGuest('transit-ch', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams

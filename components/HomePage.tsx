@@ -13,6 +13,7 @@ import SiteHeader from '@/components/SiteHeader'
 import BackgroundDecor from '@/components/BackgroundDecor'
 import Reveal from '@/components/Reveal'
 import MotionLink from '@/components/MotionLink'
+import { capture } from '@/lib/analytics'
 import UsLiveBanner from '@/components/UsLiveBanner'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
 import { useFeatureFlags } from '@/components/FeatureFlags'
@@ -126,8 +127,10 @@ export default function HomePage() {
               </MotionLink>
             ) : (
               <>
+                {/* Straight to the search: no account needed to look an address up */}
                 <MotionLink
-                  href="/auth?mode=signup"
+                  href="/dashboard"
+                  onClick={() => capture('landing_cta_clicked', { cta: 'hero' })}
                   className="px-8 py-4 rounded-xl font-bold text-white text-base text-center"
                   style={{ backgroundColor: '#f97316' }}
                 >
@@ -196,7 +199,8 @@ export default function HomePage() {
               </MotionLink>
             ) : (
               <MotionLink
-                href="/auth?mode=signup"
+                href="/dashboard"
+                onClick={() => capture('landing_cta_clicked', { cta: 'footer' })}
                 className="px-10 py-4 rounded-xl font-bold text-white"
                 style={{ backgroundColor: '#f97316' }}
               >

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { findCommune } from '@/lib/geoAdmin'
 import { CANTON_CRIME_2024, CRIME_DATA_YEAR, safetyScoreForRate } from '@/lib/swissCrime'
@@ -18,7 +18,7 @@ import { CANTON_CRIME_2024, CRIME_DATA_YEAR, safetyScoreForRate } from '@/lib/sw
 const FALLBACK = { incidentCount: 0, topIncidentTypes: [], safetyScore: 60, note: 'Safety data unavailable' }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('crime', 60, 3600)
+  const guard = await guardRequestOrGuest('crime', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 1, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 25, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -29,6 +29,15 @@ export default function PrivacyPage() {
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-white">What we collect</h2>
+            <p>
+              You can search addresses and areas and see their full results without an
+              account. As a guest we store nothing about you: to keep the Service
+              available we limit how many searches can come from one connection, and
+              for that we keep only a keyed hash of your IP address (an HMAC with a
+              secret key, so it can&apos;t be turned back into the address) together
+              with a request count, used for nothing else. An account is only needed to
+              save places, get construction watch emails and use AI Match.
+            </p>
             <p>
               When you create an account, we store your email address via{" "}
               <a
@@ -141,14 +150,18 @@ export default function PrivacyPage() {
               We set one cookie: the authentication session cookie created by Supabase
               when you sign in. It is strictly necessary to keep you signed in, and no
               cookie is set at all until you do. We do not use analytics, advertising,
-              or tracking cookies, and we write nothing to your browser&apos;s local
-              storage. The only other things kept in your browser are the Monthly Budget
-              household you enter and, if you dismiss the &ldquo;Now live in the US&rdquo;
-              note, a flag to keep it hidden — both in the tab&apos;s session storage.
+              or tracking cookies. The only other things kept in your browser are the
+              Monthly Budget household you enter and, if you dismiss the &ldquo;Now live
+              in the US&rdquo; note, a flag to keep it hidden — both in the tab&apos;s
+              session storage — and, only if you click &ldquo;Create free account&rdquo; or
+              &ldquo;Log in&rdquo; while saving a place or turning on a construction watch
+              as a guest, one local storage entry naming that address or area, so we can
+              finish it once you&apos;re signed in. It is deleted as soon as that&apos;s done,
+              or after a day, and is never sent to our database.
             </p>
             <p>
               Three third-party services load in your browser — the Google Maps
-              JavaScript API (on the signed-in dashboard, for address autocomplete),
+              JavaScript API (on the dashboard, for address autocomplete),
               map tiles from the Swiss Federal Office of Topography (swisstopo) for the
               maps on Swiss result pages, and map tiles from the USGS National Map for
               maps of US addresses. We verified that none of them sets cookies. See our{" "}
@@ -164,9 +177,10 @@ export default function PrivacyPage() {
             <ul className="list-disc space-y-1 pl-5">
               <li>Provide and operate the Service, including generating scores</li>
               <li>Authenticate your account and keep it secure</li>
-              <li>Apply per-account rate limits so the Service stays available (and, for
-                the account-free unsubscribe link in construction watch emails, a per-IP
-                limit stored only as a keyed hash)</li>
+              <li>Apply rate limits so the Service stays available: per account when
+                you&apos;re signed in, and per connection for guests (and for the
+                account-free unsubscribe link in construction watch emails), where the IP
+                address is stored only as a keyed hash</li>
               <li>Understand, in aggregate, which pages are used, to improve them</li>
               <li>
                 Study how people use the product, through PostHog events and session

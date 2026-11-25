@@ -1,8 +1,11 @@
 import { GeoLocation, UsGeography } from './types'
 import { isCountryCode } from './country'
+import { GuestLimitError, isGuestLimitResponse } from './guest'
 
 export async function geocodeAddress(address: string): Promise<GeoLocation | null> {
   const res = await fetch(`/api/geocoding?address=${encodeURIComponent(address)}`)
+  // A guest over the limit: say so (with sign-up), never "address not found"
+  if (isGuestLimitResponse(res)) throw new GuestLimitError()
   const data = await res.json()
 
   if (data.status !== 'OK' || !data.results?.length) return null

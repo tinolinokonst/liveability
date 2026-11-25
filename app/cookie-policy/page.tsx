@@ -19,7 +19,7 @@ export default function CookiePolicyPage() {
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Cookie Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 1, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 25, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -27,7 +27,9 @@ export default function CookiePolicyPage() {
             you sign in. It keeps you logged in. We use no analytics, advertising, or
             tracking cookies. The only things kept in your browser besides it are the
             household you enter for the Monthly Budget and whether you dismissed the
-            &ldquo;Now live in the US&rdquo; note, both in this tab&apos;s session storage.
+            &ldquo;Now live in the US&rdquo; note, both in this tab&apos;s session storage,
+            and — only if you start signing up to save a place — a note of that place in
+            local storage, so it can be saved once you&apos;re signed in.
             This policy sits alongside our{" "}
             <Link href="/privacy" className="text-[#f97316] underline">
               Privacy Policy
@@ -82,7 +84,14 @@ export default function CookiePolicyPage() {
                   Local storage and session storage
                 </p>
                 <p className="text-sm">
-                  Local storage is not used. Session storage holds at most two entries.{" "}
+                  Local storage holds at most one entry, and only if, as a guest, you click
+                  &ldquo;Create free account&rdquo; or &ldquo;Log in&rdquo; while saving a place
+                  or turning on a construction watch:{" "}
+                  <code className="text-[#f97316]">liveability:pending-action</code> names
+                  that address or area so it can be saved once you&apos;re signed in, even if
+                  the confirmation email opens in a new tab. It is deleted as soon as
+                  that&apos;s done, or after a day, and is never sent to our database.
+                  Session storage holds at most two entries.{" "}
                   <code className="text-[#f97316]">liveability:household</code>: the income,
                   marital status and household size you enter for the Monthly Budget, so it
                   survives switching tabs and reloading.{" "}
@@ -110,7 +119,7 @@ export default function CookiePolicyPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 <span className="text-white">Google Maps JavaScript API</span> — loaded only
-                on the signed-in dashboard, and only to power address autocomplete in the
+                on the dashboard, and only to power address autocomplete in the
                 search box. It is served from Google&apos;s cookieless API domains
                 (<code>maps.googleapis.com</code>, <code>maps.gstatic.com</code>) and sets
                 no cookies. See{" "}

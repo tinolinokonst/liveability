@@ -9,9 +9,10 @@ interface MotionLinkProps {
   className?: string
   style?: CSSProperties
   children: ReactNode
+  onClick?: () => void
 }
 
-export default function MotionLink({ href, className, style, children }: MotionLinkProps) {
+export default function MotionLink({ href, className, style, children, onClick }: MotionLinkProps) {
   return (
     <motion.div
       whileHover={{ scale: 1.03 }}
@@ -22,7 +23,7 @@ export default function MotionLink({ href, className, style, children }: MotionL
       {/* block, not the default inline: vertical padding on an inline <a>
           paints outside the wrapper's box, so stacked buttons overlapped.
           h-full keeps side-by-side buttons equal height in a stretched row. */}
-      <Link href={href} className={`block h-full ${className ?? ''}`} style={style}>
+      <Link href={href} onClick={onClick} className={`block h-full ${className ?? ''}`} style={style}>
         {children}
       </Link>
     </motion.div>

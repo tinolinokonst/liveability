@@ -22,9 +22,20 @@ import posthog from 'posthog-js'
 import type { CapturedNetworkRequest, CaptureResult, PostHogConfig } from 'posthog-js'
 
 /** Every event and the only properties it may carry. */
+type SignupFeatureName = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit'
+
 export interface AnalyticsEvents {
-  signup_completed: undefined
-  address_search_completed: undefined
+  /** from_feature: the sign-up prompt that led here, if any */
+  signup_completed: { from_feature: string | null }
+  address_search_completed: { guest: boolean }
+  landing_cta_clicked: { cta: 'header' | 'hero' | 'footer' }
+  signup_prompt_shown: { feature: SignupFeatureName }
+  signup_prompt_clicked: { feature: SignupFeatureName; button: 'signup' | 'login' }
+  auth_page_viewed: { mode: string; from_feature: string | null }
+  /** First page after following the sign-up confirmation link */
+  email_confirmed: undefined
+  /** A guest hit a route's per-IP limit (or a daily guest cap) */
+  guest_limit_hit: { route: string }
   search_validation_failed: undefined
   metric_opened: { metric: string }
   map_fullscreen_opened: undefined

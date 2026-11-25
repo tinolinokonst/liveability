@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { NearestEssentialItem, NearestEssentials } from '@/lib/types'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { roundKm } from '@/lib/format'
 
@@ -77,7 +77,7 @@ const EMPTY_RESULT: Omit<NearestEssentials, 'searchRadiusKm'> = {
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('nearest', 60, 3600)
+  const guard = await guardRequestOrGuest('nearest', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const { searchParams } = request.nextUrl

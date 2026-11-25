@@ -6,6 +6,9 @@ import { ArrowLeft, Bookmark, Check, MapPin } from 'lucide-react'
 import { Neighborhood, WeightConfig, Profile, PROFILE_WEIGHTS, AddressMetrics, SavedAddress } from '@/lib/types'
 import { fetchFullMetrics } from '@/lib/metrics'
 import { fetchSavedAddresses, isUsArea, saveAddress } from '@/lib/savedAddresses'
+import { clearPendingAction, dashboardPath, getPendingAction } from '@/lib/guest'
+import { useSignupPrompt } from './SignupPrompt'
+import { notify } from './Toast'
 import { capture } from '@/lib/analytics'
 import LocalNews from './LocalNews'
 import AddressResults from './AddressResults'
@@ -125,6 +128,7 @@ const MIN_RENT = 1000
 const MAX_RENT = 3000
 
 export default function NeighborhoodFinder({ userId, initialNeighborhoodName, onBack, backLabel, onViewAddress }: NeighborhoodFinderProps) {
+  const promptSignup = useSignupPrompt()
   const [weights, setWeights] = useState<WeightConfig>(DEFAULT_WEIGHTS)
   const [activePreset, setActivePreset] = useState('Balanced')
   const [expandedNews, setExpandedNews] = useState<string | null>(null)
@@ -214,20 +218,32 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
     setSelectedName(n.name) // triggers the fetch useEffect
   }
 
-  async function handleSaveNeighborhood() {
-    if (!metrics || !userId) return
+  async function handleSaveNeighborhood(): Promise<boolean> {
+    if (!metrics || !userId) return false
 
     setSaving(true)
     try {
       await saveAddress(userId, metrics)
       setSaved(true)
       capture('address_saved')
+      return true
     } catch (err) {
       setMetricsError(err instanceof Error ? err.message : 'Failed to save area')
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  // Back from sign-up on the area a guest asked to save: save it, once
+  useEffect(() => {
+    if (!userId || !metrics || !selectedName) return
+    const pending = getPendingAction()
+    if (pending?.action !== 'save-area' || pending.name !== selectedName) return
+    clearPendingAction()
+    handleSaveNeighborhood().then(ok => { if (ok) notify('Area saved') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, metrics, selectedName])
 
   const selectedArea = selectedName ? ALL_AREAS.find(n => n.name === selectedName) ?? null : null
 
@@ -305,9 +321,15 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                   <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
                   <p className="text-2xl font-bold" style={{ color: '#f97316' }}>{metrics.overallScore}</p>
                 </div>
-                {userId && (
+                {(
                   <button
-                    onClick={handleSaveNeighborhood}
+                    onClick={() => userId
+                      ? handleSaveNeighborhood()
+                      : promptSignup('save', {
+                          title: 'Save this area',
+                          next: dashboardPath({ tab: 'neighborhoods', area: selectedName ?? undefined }),
+                          pending: { action: 'save-area', name: selectedName! },
+                        })}
                     disabled={saving || saved}
                     className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
                     style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}

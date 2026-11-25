@@ -30,8 +30,8 @@ export function sameUsArea(a: UsSavedArea, location: GeoLocation): boolean {
   return Math.abs(a.lat - location.lat) < 0.001 && Math.abs(a.lng - location.lng) < 0.001
 }
 
-export async function saveUsArea(userId: string, area: { label: string; state: string; location: GeoLocation }): Promise<UsSavedArea> {
-  const metrics: SavedUsArea = { kind: 'us-area', label: area.label, state: area.state, location: area.location, savedAt: new Date().toISOString() }
+export async function saveUsArea(userId: string, area: { label: string; state: string; location: GeoLocation; place?: 'address' | 'area' }): Promise<UsSavedArea> {
+  const metrics: SavedUsArea = { kind: 'us-area', label: area.label, state: area.state, location: area.location, savedAt: new Date().toISOString(), place: area.place ?? 'area' }
   const supabase = createClient()
   const { data, error } = await supabase
     .from('saved_addresses')

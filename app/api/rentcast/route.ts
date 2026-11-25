@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { areaDisplayName, nearestMatchableArea } from '@/lib/neighborhoods'
 
@@ -17,7 +17,7 @@ import { areaDisplayName, nearestMatchableArea } from '@/lib/neighborhoods'
 //   lat=...&lng=...→ coordinate to resolve the area from
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('rentcast', 30, 3600)
+  const guard = await guardRequestOrGuest('rentcast', 30, 20, 3600)
   if ('response' in guard) return guard.response
 
   const sp = request.nextUrl.searchParams

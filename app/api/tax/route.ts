@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { readJsonBody } from '@/lib/validate'
 import { estimateIncomeTax, MaritalStatus } from '@/lib/tax'
 import { employeeSocialContributions } from '@/lib/socialContributions'
@@ -36,7 +36,7 @@ function parseBody(raw: unknown):
 }
 
 export async function POST(request: NextRequest) {
-  const guard = await guardRequest('tax', 30, 3600)
+  const guard = await guardRequestOrGuest('tax', 30, 10, 3600)
   if ('response' in guard) return guard.response
 
   const body = await readJsonBody(request)

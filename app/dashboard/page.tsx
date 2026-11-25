@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { Sparkles } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import AddressSearch from '@/components/AddressSearch'
@@ -20,12 +19,33 @@ import { useFeatureFlags } from '@/components/FeatureFlags'
 import { AddressMetrics, AiMatchListingsState } from '@/lib/types'
 import { APP_WIDTH } from '@/components/appLayout'
 import { Expand, StaggerItem, ViewSwap } from '@/components/motion'
+import { SignupButtons, SignupPromptProvider, PROMPT_COPY } from '@/components/SignupPrompt'
+import { notify, ToastHost } from '@/components/Toast'
+import { capture } from '@/lib/analytics'
+import { clearPendingAction, getPendingAction } from '@/lib/guest'
+import { saveUsArea } from '@/lib/savedAddresses'
 
 type Tab = 'search' | 'neighborhoods' | 'saved' | 'ai-match'
 const TAB_ORDER: Tab[] = ['search', 'neighborhoods', 'saved', 'ai-match']
 
+// Resume parameters (lib/guest.ts dashboardPath): what a guest was looking
+// at before signing up, and ?confirmed=1 from the sign-up confirmation link
+function readResumeParams() {
+  if (typeof window === 'undefined') return null
+  const q = new URLSearchParams(window.location.search)
+  const tab = q.get('tab')
+  const radius = Number(q.get('radius'))
+  return {
+    tab: (TAB_ORDER as string[]).includes(tab ?? '') ? (tab as Tab) : null,
+    address: q.get('address'),
+    radius: [400, 800, 1600, 3000].includes(radius) ? radius : null,
+    area: q.get('area'),
+    areas: q.get('areas') === 'US' ? 'US' as const : q.get('areas') === 'CH' ? 'CH' as const : null,
+    confirmed: q.get('confirmed') === '1',
+  }
+}
+
 function Dashboard() {
-  const router = useRouter()
   const { us } = useFeatureFlags()
   const [userId, setUserId] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('search')
@@ -43,6 +63,7 @@ function Dashboard() {
   const [targetAddress, setTargetAddress] = useState<string | null>(null)
   // Address to pre-fill in Search when navigating from Neighborhoods (no "back" button shown)
   const [neighborhoodSearchAddress, setNeighborhoodSearchAddress] = useState<string | null>(null)
+  const [initialRadius, setInitialRadius] = useState<number | null>(null)
   // Slide direction for the tab swap: following a link into a detail view goes
   // forward, its "Back to ..." goes back; plain tab clicks follow tab order
   const [navDir, setNavDir] = useState<1 | -1 | undefined>(undefined)
@@ -57,17 +78,39 @@ function Dashboard() {
     setTab(next)
   }
 
+  // Signed out is fine: the dashboard runs in guest mode (userId null), and
+  // features that need an account ask for one (components/SignupPrompt.tsx)
   useEffect(() => {
+    const resume = readResumeParams()
+    if (resume) {
+      if (resume.tab) setTab(resume.tab)
+      if (resume.address) setNeighborhoodSearchAddress(resume.address)
+      if (resume.radius) setInitialRadius(resume.radius)
+      if (resume.area) setTargetNeighborhood(resume.area)
+      if (resume.areas) setAreaCountry(resume.areas)
+      if (resume.confirmed) capture('email_confirmed')
+      // Once read, a refresh shouldn't redo them
+      if (window.location.search) window.history.replaceState(null, '', '/dashboard')
+    }
     const supabase = createClient()
     supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        router.replace('/auth')
-      } else {
-        setUserId(data.session.user.id)
-        setLoading(false)
-      }
+      setUserId(data.session?.user.id ?? null)
+      setLoading(false)
     })
-  }, [router])
+  }, [])
+
+  // A US area a guest asked to save: saved once they're signed in. (Addresses
+  // and Swiss areas are finished by AddressSearch / NeighborhoodFinder, which
+  // have the results to save.)
+  useEffect(() => {
+    if (!userId) return
+    const pending = getPendingAction()
+    if (pending?.action !== 'save-us-area') return
+    clearPendingAction()
+    saveUsArea(userId, pending)
+      .then(() => notify('Area saved'))
+      .catch(() => notify("Couldn't save the area. Please try again."))
+  }, [userId])
 
   function addToCompare(metrics: AddressMetrics) {
     setCompared(prev => {
@@ -128,8 +171,9 @@ function Dashboard() {
   }
 
   return (
+    <SignupPromptProvider guest={!userId}>
     <div className="min-h-screen" style={{ backgroundColor: '#0f0f0f' }}>
-      <AppHeader currentPage="dashboard" />
+      <AppHeader currentPage="dashboard" guest={!userId} />
 
       <div className={`${APP_WIDTH} mx-auto px-6 pt-8 pb-24 sm:pb-8`}>
         {/* Page title */}
@@ -197,6 +241,7 @@ function Dashboard() {
                 compareCount={compared.length}
                 userId={userId}
                 initialAddress={targetAddress ?? neighborhoodSearchAddress}
+                initialRadius={initialRadius}
                 onBack={targetAddress ? () => navigate('ai-match', -1) : undefined}
               />
             </div>
@@ -298,7 +343,9 @@ function Dashboard() {
             <p style={{ color: '#a0a0a0' }} className="text-xs mb-6">
               Addresses you&apos;ve saved, with their last-fetched metrics
             </p>
-            <SavedAddresses onAdd={addToCompare} compareCount={compared.length} onViewNeighborhood={handleViewNeighborhoodFromSaved} />
+            {userId
+              ? <SavedAddresses onAdd={addToCompare} compareCount={compared.length} onViewNeighborhood={handleViewNeighborhoodFromSaved} />
+              : <GuestFeaturePanel feature="saved_tab" next="/dashboard?tab=saved" />}
           </div>
         )}
 
@@ -307,7 +354,7 @@ function Dashboard() {
             className="rounded-2xl p-4 sm:p-6"
             style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
           >
-            <AiMatch
+            {!userId ? <GuestFeaturePanel feature="ai_match" next="/dashboard?tab=ai-match" /> : <AiMatch
               description={aiDescription}
               response={aiResponse}
               listingsState={aiListingsState}
@@ -316,13 +363,59 @@ function Dashboard() {
               onListingsChange={setAiListingsState}
               onViewNeighborhood={handleViewNeighborhood}
               onViewAddress={handleViewAddress}
-            />
+            />}
           </div>
         )}
         </ViewSwap>
       </div>
 
       {userId && <FeedbackButton userId={userId} page={`/dashboard?tab=${tab}`} />}
+      <ToastHost />
+    </div>
+    </SignupPromptProvider>
+  )
+}
+
+const AI_MATCH_EXAMPLES = [
+  'Quiet, green and close to good schools, under CHF 2,500 a month',
+  'Walkable, lively, near a train station, clean air',
+  'Safe family neighbourhood in the US with short commutes',
+]
+
+/**
+ * The AI Match and Saved Addresses tabs for guests: what the feature does,
+ * then the sign-up buttons (the same as the sign-up prompt's).
+ */
+function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab'; next: string }) {
+  useEffect(() => { capture('signup_prompt_shown', { feature }) }, [feature])
+  const copy = PROMPT_COPY[feature]
+  return (
+    <div className="flex flex-col gap-5 max-w-xl">
+      <div className="flex items-start gap-3">
+        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#f973161a', color: '#f97316' }}>
+          <copy.icon size={17} />
+        </span>
+        <div>
+          <h2 className="text-white font-bold">{feature === 'ai_match' ? 'Describe your ideal area' : 'Nothing saved yet'}</h2>
+          <p className="text-sm mt-1 leading-relaxed" style={{ color: '#a0a0a0' }}>{copy.body}</p>
+        </div>
+      </div>
+      {feature === 'ai_match' ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#6b6b6b' }}>For example</p>
+          {AI_MATCH_EXAMPLES.map(ex => (
+            <p key={ex} className="text-sm rounded-xl px-4 py-2.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: '#e0e0e0' }}>&ldquo;{ex}&rdquo;</p>
+          ))}
+          <p className="text-xs" style={{ color: '#a0a0a0' }}>It matches your words against real Swiss and US data and explains each pick.</p>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-1.5 text-sm" style={{ color: '#a0a0a0' }}>
+          <li>· Keep addresses and areas you&apos;re considering in one place</li>
+          <li>· Refresh their data any time, and compare them side by side</li>
+          <li>· Get an email when construction starts near a saved Swiss address</li>
+        </ul>
+      )}
+      <SignupButtons feature={feature} next={next} />
     </div>
   )
 }

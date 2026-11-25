@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { wmsPointValue } from '@/lib/geoAdmin'
 import { categoryFor, scoreForAqi } from '@/lib/aqiScale'
@@ -59,7 +59,9 @@ async function fetchOpenMeteoFallback(lat: number, lng: number) {
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('airquality', 60, 3600)
+  // Guests: 40, not a third of 60, because one search calls this twice (the
+  // address and the city reference), so a guest still gets ~20 searches an hour
+  const guard = await guardRequestOrGuest('airquality', 60, 40, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams

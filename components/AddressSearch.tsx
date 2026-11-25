@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, HardHat } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { capture } from '@/lib/analytics'
 import { useFeatureFlags } from './FeatureFlags'
@@ -10,7 +10,10 @@ import { AQIResult } from '@/lib/airquality'
 import { countryOf } from '@/lib/country'
 import { providersFor } from '@/lib/providers'
 import { loadGoogleMapsScript } from '@/lib/googleMaps'
-import { saveAddress } from '@/lib/savedAddresses'
+import { saveAddress, saveUsArea, setWatch } from '@/lib/savedAddresses'
+import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
+import { SignupButtons, useSignupPrompt } from './SignupPrompt'
+import { notify } from './Toast'
 import { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from '@/lib/types'
 import AddressResults from './AddressResults'
 import CoverageComingSoon from './CoverageComingSoon'
@@ -21,6 +24,8 @@ interface AddressSearchProps {
   compareCount?: number
   userId?: string | null
   initialAddress?: string | null
+  /** With initialAddress: the amenity radius to search with (resuming after sign-up) */
+  initialRadius?: number | null
   onBack?: () => void
 }
 
@@ -43,7 +48,12 @@ function isValidAddress(addr: string, allowUs = false): boolean {
   return allowUs && /^\d+[A-Za-z]?\s+(?:[NSEW]\.?\s+)?\S{2,}/i.test(trimmed)
 }
 
-export default function AddressSearch({ onAdd, compareCount = 0, userId, initialAddress, onBack }: AddressSearchProps) {
+export default function AddressSearch({ onAdd, compareCount = 0, userId, initialAddress, initialRadius, onBack }: AddressSearchProps) {
+  const promptSignup = useSignupPrompt()
+  // The address as searched (the query, not Google's formatting): what a
+  // pending save is matched against after sign-up
+  const [searchedAddress, setSearchedAddress] = useState<string | null>(null)
+  const [guestLimited, setGuestLimited] = useState(false)
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [radiusLoading, setRadiusLoading] = useState(false)
@@ -115,7 +125,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   useEffect(() => {
     if (!initialAddress) return
     setQuery(initialAddress)
-    runSearch(initialAddress, true)
+    const r = initialRadius ?? radius
+    if (initialRadius) setRadius(initialRadius)
+    runSearch(initialAddress, true, r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAddress])
 
@@ -125,7 +137,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     capture('search_validation_failed')
   }
 
-  async function runSearch(address: string, bypass = false) {
+  async function runSearch(address: string, bypass = false, searchRadius = radius) {
     const trimmed = address.trim()
     if (!trimmed) return
     if (!bypass && !isValidAddress(trimmed, flags.us)) {
@@ -136,6 +148,8 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     setValidationError(false)
     setLoading(true)
     setError(null)
+    setGuestLimited(false)
+    setSearchedAddress(trimmed)
     setResult(null)
     setUnscored(null)
     setSaved(false)
@@ -160,7 +174,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       const [aqi, cityAqiResult, amenity, crime, sunlight, noise, census, nearest, transitCh, risks] = await Promise.all([
         providers.airQuality(lat, lng),
         providers.referenceAirQuality(lat, lng),
-        providers.amenities(lat, lng, radius),
+        providers.amenities(lat, lng, searchRadius),
         providers.safety(lat, lng),
         providers.sunlight(lat, lng),
         providers.noise(lat, lng),
@@ -175,8 +189,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       setCrimeData(crime)
       const baseResult = buildMetrics(address.trim(), location, aqi, amenity, crime, sunlight, noise, census, nearest, transitCh, undefined, risks)
       setResult(cityAqiResult != null ? { ...baseResult, cityAqi: cityAqiResult.aqi, cityAqiName: cityAqiResult.name } : baseResult)
-      capture('address_search_completed')
+      capture('address_search_completed', { guest: !userId })
     } catch (err) {
+      if (err instanceof GuestLimitError) setGuestLimited(true)
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
     } finally {
       setLoading(false)
@@ -239,20 +254,66 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     if (result && onAdd) onAdd(result)
   }
 
-  async function handleSave() {
-    if (!result || !userId) return
+  async function handleSave(opts: { watch?: boolean } = {}): Promise<boolean> {
+    if (!userId || (!result && !unscored)) return false
 
     setSaving(true)
     try {
-      await saveAddress(userId, result)
+      if (result) {
+        const row = await saveAddress(userId, result)
+        if (opts.watch) await setWatch(row.id, true)
+      } else if (unscored) {
+        // US addresses: stored like a US area, reopened with live US data
+        await saveUsArea(userId, { label: unscored.formattedAddress, state: unscored.us?.stateAbbr ?? '', location: unscored, place: 'address' })
+      }
       setSaved(true)
       capture('address_saved')
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save address')
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  // Guests: Save and Watch ask for an account, remembering what to do after
+  const resumePath = () => dashboardPath({ tab: 'search', address: searchedAddress ?? undefined, radius })
+  function guestSave() {
+    if (!searchedAddress) return
+    promptSignup('save', { next: resumePath(), pending: { action: 'save', country: result ? 'CH' : 'US', address: searchedAddress } })
+  }
+  function guestWatch() {
+    if (!searchedAddress) return
+    promptSignup('watch', { next: resumePath(), pending: { action: 'watch', address: searchedAddress } })
+  }
+
+  // Back from sign-up with the same address loaded: finish what they asked for, once
+  useEffect(() => {
+    if (!userId || !searchedAddress || loading || (!result && !unscored)) return
+    const pending = getPendingAction()
+    if (!pending || (pending.action !== 'save' && pending.action !== 'watch')) return
+    if (pending.address.trim().toLowerCase() !== searchedAddress.toLowerCase()) return
+    if (pending.action === 'watch' && !result) return
+    clearPendingAction()
+    const watch = pending.action === 'watch'
+    handleSave({ watch }).then(ok => {
+      if (ok) notify(watch ? 'Address saved, construction watch on' : 'Address saved')
+    })
+    // handleSave reads the current result; these are the triggers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, searchedAddress, loading, result, unscored])
+
+  const saveButton = (
+    <button
+      onClick={() => (userId ? handleSave() : guestSave())}
+      disabled={saving || saved}
+      className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
+      style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
+    >
+      {saved ? <>Saved <Check size={14} /></> : saving ? 'Saving...' : 'Save this address'}
+    </button>
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -327,14 +388,24 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         )}
       </form>
 
-      {error && (
+      {error && guestLimited ? (
+        <div className="rounded-xl px-4 py-4 flex flex-col gap-3" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633' }}>
+          <p className="text-sm font-semibold" style={{ color: '#f97316' }}>{GUEST_LIMIT_MESSAGE}</p>
+          <div className="max-w-sm"><SignupButtons feature="rate_limit" next={resumePath()} /></div>
+        </div>
+      ) : error && (
         <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}
         </div>
       )}
 
       {/* Resolved in a country that isn't fully scored yet (the US, for now) */}
-      {unscored && !loading && <CoverageComingSoon location={unscored} />}
+      {unscored && !loading && (
+        <>
+          <div className="flex justify-end">{saveButton}</div>
+          <CoverageComingSoon location={unscored} />
+        </>
+      )}
 
       {loading && (
         <div className="flex flex-col gap-4 animate-pulse">
@@ -368,14 +439,15 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           <ResultsHeader
             title={result.location.formattedAddress}
             actions={<>
-              {userId && (
+              {saveButton}
+              {/* Signed in, the watch is switched on from Saved Addresses */}
+              {!userId && (
                 <button
-                  onClick={handleSave}
-                  disabled={saving || saved}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
+                  onClick={guestWatch}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all inline-flex items-center gap-1.5"
                   style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
                 >
-                  {saved ? <>Saved <Check size={14} /></> : saving ? 'Saving...' : 'Save this address'}
+                  <HardHat size={14} /> Watch for construction
                 </button>
               )}
               {onAdd && compareCount < 3 && (

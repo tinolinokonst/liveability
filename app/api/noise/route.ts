@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { roundKm } from '@/lib/format'
 import { wmsPointValue } from '@/lib/geoAdmin'
@@ -153,7 +153,7 @@ out geom tags;`
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('noise', 60, 3600)
+  const guard = await guardRequestOrGuest('noise', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams

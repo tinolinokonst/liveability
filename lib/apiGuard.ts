@@ -173,3 +173,56 @@ export async function guardRequest(
 
   return { user }
 }
+
+// ─── guest access ────────────────────────────────────────────────────────────
+//
+// The search works without an account. Signed-in users keep their per-user
+// limit; guests are limited per IP (the HMAC'd key above, never the raw IP),
+// at roughly a third of the signed-in limit. A guest 429 carries the
+// X-Guest-Limit header and code 'guest_limit', so the app can offer sign-up
+// instead of showing an error (components/SignupPrompt.tsx).
+
+export const GUEST_LIMIT_HEADER = 'X-Guest-Limit'
+
+export function guestLimited(route: string): NextResponse {
+  return NextResponse.json(
+    { error: "You've hit the guest limit. Create a free account to keep searching.", code: 'guest_limit', route },
+    { status: 429, headers: { [GUEST_LIMIT_HEADER]: '1' } }
+  )
+}
+
+/**
+ * A daily budget shared by all guests together, for upstreams billed per call
+ * (Google Geocoding, Google Solar), so a burst of guest traffic can't run up
+ * the bill. Signed-in users never draw from it. False when spent.
+ */
+export async function guestDailyQuota(route: string, cap: number): Promise<boolean> {
+  return consumeSharedQuota(`guest-daily:${route}`, cap, 24 * 60 * 60)
+}
+
+/**
+ * Like guardRequest, but a signed-out caller is let through as a guest with
+ * its own per-IP limit instead of getting a 401. Returns { user } (null for a
+ * guest) or the 429 response to return. With guestDailyCap, guests also draw
+ * from guestDailyQuota and get the guest 429 once it is spent.
+ */
+export async function guardRequestOrGuest(
+  route: string,
+  userLimit: number,
+  guestLimit: number,
+  windowSeconds: number,
+  opts: { guestDailyCap?: number } = {}
+): Promise<{ user: User | null } | { response: NextResponse }> {
+  const user = await getAuthedUser()
+  if (user) {
+    const allowed = await checkRateLimit(user.id, route, userLimit, windowSeconds)
+    return allowed ? { user } : { response: RATE_LIMITED() }
+  }
+  if (!(await checkRateLimit(await ipRateLimitKey(), route, guestLimit, windowSeconds))) {
+    return { response: guestLimited(route) }
+  }
+  if (opts.guestDailyCap !== undefined && !(await guestDailyQuota(route, opts.guestDailyCap))) {
+    return { response: guestLimited(route) }
+  }
+  return { user: null }
+}

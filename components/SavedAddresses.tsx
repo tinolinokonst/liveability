@@ -276,7 +276,8 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
         const swiss = addresses.filter(isSwissSaved)
         const streetAddresses = swiss.filter(a => !NEIGHBORHOOD_NAMES.has(a.address))
         const savedNeighborhoods = swiss.filter(a => NEIGHBORHOOD_NAMES.has(a.address))
-        const usAreas = addresses.filter(isUsArea)
+        const usAreas = addresses.filter(isUsArea).filter(a => a.metrics.place !== 'address')
+        const usAddresses = addresses.filter(isUsArea).filter(a => a.metrics.place === 'address')
 
         const renderUsCard = (saved: UsSavedArea) => (
           <div
@@ -286,7 +287,9 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
             style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
           >
             <div className="flex items-start gap-2 min-w-0">
-              <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+              {saved.metrics.place === 'address'
+                ? <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
+                : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />}
               <div className="min-w-0">
                 <p className="text-white font-semibold text-sm leading-tight">{saved.metrics.label}</p>
                 <p className="text-xs mt-0.5" style={{ color: '#a0a0a0' }}>
@@ -443,7 +446,7 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
 
         return (
           <>
-            {streetAddresses.length > 0 && (
+            {streetAddresses.length + usAddresses.length > 0 && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                   <MapPin size={13} style={{ color: '#a0a0a0' }} />
@@ -451,7 +454,10 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
                     Saved Addresses
                   </span>
                 </div>
-                {renderStreetAddresses()}
+                {streetAddresses.length > 0 && renderStreetAddresses()}
+                {usAddresses.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{usAddresses.map(renderUsCard)}</div>
+                )}
               </div>
             )}
 

@@ -2,7 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildCsp } from '@/lib/csp'
 
-const PROTECTED_PREFIXES = ['/dashboard', '/settings']
+// /dashboard is open to guests (the search works without an account);
+// settings are account-only
+const PROTECTED_PREFIXES = ['/settings']
 
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl

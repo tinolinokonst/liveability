@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { readJsonBody } from '@/lib/validate'
 import { parseCoords } from '@/lib/coords'
 import { findCommune } from '@/lib/geoAdmin'
@@ -15,7 +15,7 @@ import { computeMonthlyBudget, parseHousehold } from '@/lib/budget'
 // bfsNumber is optional; without it the commune is resolved from the coordinate.
 
 export async function POST(request: NextRequest) {
-  const guard = await guardRequest('budget', 120, 3600)
+  const guard = await guardRequestOrGuest('budget', 120, 40, 3600)
   if ('response' in guard) return guard.response
 
   const body = await readJsonBody(request)

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { usEnabled } from '@/lib/flags'
 import { readJsonBody } from '@/lib/validate'
 import { parseHousehold } from '@/lib/budget'
@@ -16,7 +16,7 @@ import { parseUsCoords } from '@/lib/usUpstream'
 // Body: { lat, lng, household: { grossIncome, status, adults, children } }
 export async function POST(request: NextRequest) {
   if (!usEnabled()) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const guard = await guardRequest('us-budget', 120, 3600)
+  const guard = await guardRequestOrGuest('us-budget', 120, 40, 3600)
   if ('response' in guard) return guard.response
 
   const body = await readJsonBody(request)

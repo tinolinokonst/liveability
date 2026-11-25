@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest, guestDailyQuota } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 
 // Swiss range for max annual rooftop sunshine hours, used to scale to a 0-100 score.
@@ -17,8 +17,13 @@ const MAX_HOURS = 1350
 
 const UNAVAILABLE = { score: null, hoursPerYear: null, available: false, message: 'Solar data not available for this building' }
 
+// Google Solar is billed per call: all guests together get this many a day.
+// Once spent, guests quietly get "not available" (the search still works);
+// signed-in users are never affected.
+const GUEST_DAILY_CAP = 1000
+
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('sunlight', 60, 3600)
+  const guard = await guardRequestOrGuest('sunlight', 60, 20, 3600)
   if ('response' in guard) return guard.response
 
   const searchParams = request.nextUrl.searchParams
@@ -30,6 +35,10 @@ export async function GET(request: NextRequest) {
 
   const apiKey = process.env.GOOGLE_MAPS_SERVER_KEY
   if (!apiKey) {
+    return NextResponse.json(UNAVAILABLE)
+  }
+
+  if (guard.user === null && !(await guestDailyQuota('sunlight', GUEST_DAILY_CAP))) {
     return NextResponse.json(UNAVAILABLE)
   }
 

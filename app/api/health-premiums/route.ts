@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { estimateHealthPremiums } from '@/lib/healthPremiums'
 
 // Monthly mandatory basic health insurance (OKP) cost for a household in a
@@ -18,7 +18,7 @@ function parseCount(raw: string | null): number | null {
 }
 
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('health-premiums', 120, 3600)
+  const guard = await guardRequestOrGuest('health-premiums', 120, 40, 3600)
   if ('response' in guard) return guard.response
 
   const params = request.nextUrl.searchParams

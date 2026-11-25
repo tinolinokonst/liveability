@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { guardRequest } from '@/lib/apiGuard'
+import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { resolveAddress, UpstreamError } from '@/lib/geocodeServer'
 import { cleanQueryText, MAX_ADDRESS_LENGTH } from '@/lib/validate'
 
 // Address → coordinates (+ Census FIPS for US addresses). The logic, and why
 // Switzerland is tried first, is in lib/geocodeServer.ts.
 export async function GET(request: NextRequest) {
-  const guard = await guardRequest('geocoding', 60, 3600)
+  const guard = await guardRequestOrGuest('geocoding', 60, 20, 3600, { guestDailyCap: 2000 })
   if ('response' in guard) return guard.response
 
   const address = cleanQueryText(request.nextUrl.searchParams.get('address'), MAX_ADDRESS_LENGTH)

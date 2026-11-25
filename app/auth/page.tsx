@@ -3,7 +3,8 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
-import { authCallbackUrl } from '@/lib/site'
+import { authCallbackUrl, safeNextPath } from '@/lib/site'
+import { withParam } from '@/lib/guest'
 import { capture } from '@/lib/analytics'
 import Link from 'next/link'
 import CoverageNote from '@/components/CoverageNote'
@@ -47,6 +48,16 @@ function AuthForm() {
   })
   const [sent, setSent] = useState<Sent | null>(null)
   const view: View = sent ?? mode
+  // Where to go once signed in (validated: same-site paths only), and which
+  // sign-up prompt sent them here, for analytics
+  const next = safeNextPath(searchParams.get('next')) ?? '/dashboard'
+  const fromFeature = searchParams.get('from')
+
+  useEffect(() => {
+    capture('auth_page_viewed', { mode: initialMode(searchParams.get('mode')), from_feature: fromFeature })
+    // Once per visit to the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function goTo(m: Mode) {
     setMode(m)
@@ -57,9 +68,9 @@ function AuthForm() {
   useEffect(() => {
     const supabase = createClient()
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace('/dashboard')
+      if (data.session) router.replace(next)
     })
-  }, [router])
+  }, [router, next])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -86,7 +97,7 @@ function AuthForm() {
       if (error) {
         setError(error.message)
       } else {
-        router.push('/dashboard')
+        router.push(next)
       }
     } else {
       if (password.length < 8) {
@@ -94,19 +105,22 @@ function AuthForm() {
         setLoading(false)
         return
       }
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         // Send the confirmation link to the callback route, which exchanges the
         // one-time code for a session. Without this Supabase falls back to the
-        // site root, where nothing consumes the code.
-        options: { emailRedirectTo: authCallbackUrl() },
+        // site root, where nothing consumes the code. It then forwards to
+        // `next` (back to what they were doing), flagged as a confirmation.
+        options: { emailRedirectTo: authCallbackUrl(withParam(next, 'confirmed', '1')) },
       })
       if (error) {
         setError(error.message)
       } else {
-        capture('signup_completed')
-        setSent('check-email')
+        capture('signup_completed', { from_feature: fromFeature })
+        // Projects without email confirmation sign the user in straight away
+        if (data.session) router.push(next)
+        else setSent('check-email')
       }
     }
 

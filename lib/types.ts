@@ -750,6 +750,8 @@ export interface SavedUsArea {
   /** The geocoded area, with its Census geographies */
   location: GeoLocation
   savedAt: string
+  /** A US street address from Address Search, or (default) an area from the Areas tab */
+  place?: 'address' | 'area'
 }
 
 export interface SavedAddress {
