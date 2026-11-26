@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { pageMetadata } from "@/lib/seo";
+import { radonEnabled } from "@/lib/flags";
+import { PNNL_ATLAS } from "@/lib/dataCenters";
+import { THIRD_PARTY_SERVICES, thirdPartyCountWord } from "@/lib/legal/thirdPartyServices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
@@ -12,12 +15,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function PrivacyPage() {
+  const radon = radonEnabled();
   return (
     <>
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 25, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 26, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -160,11 +164,19 @@ export default function PrivacyPage() {
               or after a day, and is never sent to our database.
             </p>
             <p>
-              Three third-party services load in your browser — the Google Maps
-              JavaScript API (on the dashboard, for address autocomplete),
-              map tiles from the Swiss Federal Office of Topography (swisstopo) for the
-              maps on Swiss result pages, and map tiles from the USGS National Map for
-              maps of US addresses. We verified that none of them sets cookies. See our{" "}
+              {thirdPartyCountWord()} third-party services run in, or are contacted by, your
+              browser:
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              {THIRD_PARTY_SERVICES.map(svc => (
+                <li key={svc.id}>
+                  <span className="text-white">{svc.name}</span> — {svc.summary}
+                </li>
+              ))}
+            </ul>
+            <p>
+              We verified that none of them sets a cookie of its own; the only cookie is the
+              sign-in cookie above. See our{" "}
               <Link href="/cookie-policy" className="text-[#f97316] underline">
                 Cookie Policy
               </Link>{" "}
@@ -216,12 +228,19 @@ export default function PrivacyPage() {
               personal information) to public and third-party data providers:
             </p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Swiss Federal Office for the Environment (BAFU) — air quality and sonBASE noise data</li>
+              <li>Swiss Federal Office for the Environment (FOEN / BAFU) — air quality and sonBASE noise data</li>
+              <li>Open-Meteo — air quality, as a fallback when the federal data has no reading</li>
               <li>Federal Office of Topography swisstopo — commune boundaries</li>
               <li>Swiss Federal Statistical Office (FSO) — canton-level crime statistics</li>
               <li>transport.opendata.ch — public transport stations and departures</li>
               <li>OpenStreetMap — nearby amenities</li>
               <li>Google Maps Platform — geocoding and rooftop sunlight modelling</li>
+              <li>Google News — recent local news, searched by the commune or area name (or, when the commune isn&apos;t known, the searched address), never with anything about you</li>
+              <li>
+                Swiss Federal Tax Administration (ESTV) — income tax for the Monthly Budget, as
+                described above. Health insurance premiums come from Federal Office of Public
+                Health (FOPH) regional averages we import, so no request is sent for them
+              </li>
               <li>
                 geodienste.ch (the cantons&apos; shared geodata platform) — cantonal hazard
                 maps and cadastres of contaminated sites, for the Risks section
@@ -231,6 +250,17 @@ export default function PrivacyPage() {
                 civil airfield and military land, and swisstopo&apos;s address search to
                 place building-permit notices on the map
               </li>
+              <li>
+                Federal hazard maps, queried through geo.admin.ch, for the Risks section: FOEN
+                (overland flow, seismic zones and subsoil, windstorm) and MeteoSwiss (hail
+                hazard)
+              </li>
+              {radon && (
+                <li>
+                  Federal Office of Public Health (FOPH / BAG) — the radon map, queried through
+                  geo.admin.ch
+                </li>
+              )}
               <li>
                 amtsblattportal.ch (operated by SECO) — building-permit notices from the
                 cantonal official gazettes, for construction watch. We only read from it;
@@ -247,8 +277,17 @@ export default function PrivacyPage() {
                 the USDA Food Access Research Atlas, and the CDC (PLACES health estimates and
                 the Social Vulnerability Index), the FBI Crime Data Explorer, HUD Fair Market
                 Rents and the Census Bureau&apos;s American Community Survey. Broadband,
-                upward-mobility (Opportunity Atlas) and income tax figures come from tables
-                we build from public data, so no request is sent for them
+                upward-mobility (Opportunity Atlas), income tax and data-center figures come
+                from tables we build from public data, so no request is sent for them; the
+                data centers come from the PNNL IM3 Data Center Atlas (
+                <a href={PNNL_ATLAS.url} target="_blank" rel="noopener noreferrer" className="text-[#f97316] underline">
+                  Data Center Atlas
+                </a>{" "}
+                &copy; Pacific Northwest National Laboratory (IM3), licensed under{" "}
+                <a href={PNNL_ATLAS.licenceUrl} target="_blank" rel="noopener noreferrer" className="text-[#f97316] underline">
+                  {PNNL_ATLAS.licence}
+                </a>
+                , {PNNL_ATLAS.version})
               </li>
             </ul>
             <p>
@@ -283,7 +322,10 @@ export default function PrivacyPage() {
               and database, PostHog (EU) for product analytics and session replays,
               Resend for sending construction-watch emails (it receives your email address
               and the alert&apos;s content), and Anthropic for the AI Match feature — and they may
-              process information on our behalf. We may also disclose information
+              process information on our behalf. If you enter a Monthly Budget household for a
+              Swiss address, the Swiss Federal Tax Administration (ESTV) receives your income
+              rounded to the nearest CHF 5,000, with the commune, marital status and number of
+              children, to calculate the tax; nothing that identifies you is sent with it. We may also disclose information
               where required by law, to enforce our terms, or to protect the rights
               and safety of our users or the public.
             </p>

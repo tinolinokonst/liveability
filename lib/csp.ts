@@ -14,10 +14,11 @@
 // carry a nonce. Inline styles cannot execute script, so this is the accepted
 // trade-off.
 //
-// Scope note: only four third parties run in the browser — the Google Maps JS
-// SDK (Places autocomplete, dashboard only), swisstopo map tiles, cantonal
-// hazard-map tiles from geodienste.ch (img-src only), and PostHog
-// (EU cloud, product analytics + session replay; see lib/analytics.ts). PostHog
+// Scope note: the third parties that run in or are contacted by the browser
+// are listed once in lib/legal/thirdPartyServices.ts (rendered on the Privacy
+// and Cookie Policy pages): Google Maps JS SDK, swisstopo tiles, geo.admin.ch
+// hazard overlays, geodienste.ch hazard overlays, USGS tiles, Supabase and
+// PostHog. Adding an origin here means adding it there too. PostHog
 // is reached through /ingest on our own origin (next.config.ts rewrites), so
 // 'self' covers it and no PostHog host is listed. Every data
 // API (geo.admin.ch, geodienste.ch hazard/cadastre queries, Overpass, transport.opendata.ch, Open-Meteo, ESTV) is

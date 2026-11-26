@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { pageMetadata } from "@/lib/seo";
+import { COOKIE_SETTING_SERVICES, THIRD_PARTY_SERVICES, thirdPartyCountWord } from "@/lib/legal/thirdPartyServices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
@@ -19,7 +20,7 @@ export default function CookiePolicyPage() {
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Cookie Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 25, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 26, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -113,66 +114,31 @@ export default function CookiePolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-white">Third-party content</h2>
             <p>
-              Four third-party services load in your browser. We checked all four: none
-              sets any cookie or writes to your browser&apos;s storage.
+              {thirdPartyCountWord()} third-party services run in, or are contacted by, your
+              browser. We checked each one: only {COOKIE_SETTING_SERVICES.map(s => s.name).join(", ")}{" "}
+              is involved in setting a cookie (our own sign-in cookie, above), and none of
+              them writes to your browser&apos;s storage.
             </p>
             <ul className="list-disc space-y-2 pl-5">
-              <li>
-                <span className="text-white">Google Maps JavaScript API</span> — loaded only
-                on the dashboard, and only to power address autocomplete in the
-                search box. It is served from Google&apos;s cookieless API domains
-                (<code>maps.googleapis.com</code>, <code>maps.gstatic.com</code>) and sets
-                no cookies. See{" "}
-                <a
-                  href="https://policies.google.com/technologies/cookies"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#f97316] underline"
-                >
-                  Google&apos;s cookie policy
-                </a>
-                .
-              </li>
-              <li>
-                <span className="text-white">swisstopo map tiles</span> — the map images on
-                result pages, requested from <code>wmts.geo.admin.ch</code>, the Swiss
-                Federal Office of Topography&apos;s public map service. Tile requests set no
-                cookies. See the{" "}
-                <a
-                  href="https://www.geo.admin.ch/en/general-terms-of-use-fsdi"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#f97316] underline"
-                >
-                  geo.admin.ch terms of use
-                </a>
-                .
-              </li>
-              <li>
-                <span className="text-white">USGS map tiles</span> — the map images for US
-                addresses, requested from <code>basemap.nationalmap.gov</code>, the US
-                Geological Survey&apos;s public National Map service. Tile requests set no
-                cookies.
-              </li>
-              <li>
-                <span className="text-white">Cantonal hazard maps</span> — when you open
-                the Natural Hazards card, the canton&apos;s official hazard map is shown over
-                the map, as images requested from <code>geodienste.ch</code>, the cantons&apos;
-                shared geodata platform. Those requests set no cookies.
-              </li>
-              <li>
-                <span className="text-white">PostHog (EU cloud)</span> — product analytics
-                and session replays, used to improve the product. It runs in cookieless mode:
-                its identifiers live only in the page&apos;s memory and are gone when you
-                reload or close the tab. Its data goes through our own domain
-                (<code>liveability.live/ingest</code>) to PostHog&apos;s EU cloud. If your
-                browser sends Do Not Track or Global Privacy Control, PostHog records
-                nothing. See the{" "}
-                <Link href="/privacy" className="text-[#f97316] underline">
-                  Privacy Policy
-                </Link>{" "}
-                for what it records and what it never sees.
-              </li>
+              {THIRD_PARTY_SERVICES.map(s => (
+                <li key={s.id}>
+                  <span className="text-white">{s.name}</span> — {s.purpose}{" "}
+                  Requested from{" "}
+                  {s.hosts.map((h, i) => (
+                    <span key={h}>{i > 0 && ", "}<code>{h}</code></span>
+                  ))}
+                  . {s.setsCookies ? s.cookieNote : "Sets no cookies."}
+                  {s.link && (
+                    <>
+                      {" "}See{" "}
+                      <a href={s.link.href} target="_blank" rel="noopener noreferrer" className="text-[#f97316] underline">
+                        {s.link.label}
+                      </a>
+                      .
+                    </>
+                  )}
+                </li>
+              ))}
             </ul>
             <p>
               Maps are rendered with Leaflet using swisstopo tiles (USGS tiles for US

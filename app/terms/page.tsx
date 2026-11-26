@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
-import { usEnabled } from "@/lib/flags";
+import { radonEnabled, usEnabled } from "@/lib/flags";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,12 +13,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function TermsPage() {
   const us = usEnabled();
+  const radon = radonEnabled();
   return (
     <>
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Terms of Use</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: October 31, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 26, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <section className="space-y-3">
@@ -127,9 +128,13 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-white">Third-party data and links</h2>
             <p>
               Liveability relies on data from third-party and public sources, including
-              the Swiss Federal Office for the Environment (BAFU), the Federal Office of
-              Topography swisstopo, the Swiss Federal Statistical Office,
-              transport.opendata.ch, OpenStreetMap, and Google Maps Platform{us && (
+              the Swiss Federal Office for the Environment (FOEN / BAFU), MeteoSwiss, the
+              Federal Office of Topography swisstopo and the federal geoportal geo.admin.ch,
+              the Swiss Federal Statistical Office, the Swiss Federal Tax Administration
+              (ESTV), the Federal Office of Public Health (FOPH){radon ? " (including its radon map)" : ""},
+              the cantons&apos; hazard maps and cadastres via geodienste.ch, the cantonal
+              official gazettes via amtsblattportal.ch, transport.opendata.ch, OpenStreetMap,
+              Open-Meteo, Google News and Google Maps Platform{us && (
                 <>
                   ; and, for US addresses, the US Census Bureau, the Environmental
                   Protection Agency (including AirNow), the National Weather Service,
@@ -139,8 +144,9 @@ export default function TermsPage() {
                   for Education Statistics, the USDA Economic Research Service, the
                   Federal Communications Commission, the Bureau of Transportation
                   Statistics, the National Laboratory of the Rockies, Opportunity
-                  Insights, the Mobility Database, and the US Geological Survey (The
-                  National Map)
+                  Insights, the Mobility Database, the US Geological Survey (The
+                  National Map), and the Pacific Northwest National Laboratory (IM3 Data
+                  Center Atlas, ODbL 1.0)
                 </>
               )}. The AI Match feature is powered by Anthropic. We do not control these sources and
               are not responsible for the accuracy, completeness, or availability of
