@@ -13,6 +13,7 @@ const SONBASE_SOURCE = 'Swiss Federal Office for the Environment (sonBASE)'
 
 const OVERPASS_URLS = [
   'https://overpass.osm.ch/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ]

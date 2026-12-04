@@ -21,7 +21,7 @@
 import { unstable_cache } from 'next/cache'
 import broadbandData from './data/us-broadband.json'
 import { censusUnits } from './usGeography'
-import { fetchJson, fetchUpstream, haversineKm, orError, roundCoord, UsLookupError } from './usUpstream'
+import { fetchJson, fetchUpstream, haversineKm, orError, roundCoord, USER_AGENT, UsLookupError } from './usUpstream'
 import type {
   BroadbandArea,
   HealthMeasure,
@@ -108,8 +108,23 @@ export async function getUsWalkability(lat: number, lng: number): Promise<UsWalk
 
 // ─── OpenStreetMap: transit stops and grocery stores (Overpass) ──────────────
 
-// overpass.osm.ch (used for Swiss addresses) only holds Swiss data
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+// overpass.osm.ch (used for Swiss addresses) only holds Swiss data.
+//
+// The public Overpass instances are individually unreliable: in December 2026
+// overpass-api.de took ~40 s on a dense city query (past any sane timeout),
+// while kumi.systems and private.coffee intermittently answered 200 with an
+// HTML "runtime error" page. Trying them strictly one after another failed
+// every US transit and grocery card. So requests are hedged: the first mirror
+// starts at once, the next one joins every HEDGE_MS while none has answered,
+// the first valid JSON wins and the rest are aborted. Results are cached for a
+// week per location (cachedOsm), so the extra requests are rare.
+const OVERPASS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+]
+const HEDGE_MS = 3000
 export const TRANSIT_RADIUS_KM = 0.5 * KM_PER_MILE
 export const GROCERY_RADIUS_KM = 1 * KM_PER_MILE // USDA's urban low-access distance
 const TRANSIT_FAR_M = 5000
@@ -138,26 +153,54 @@ function groceryKind(t: Record<string, string>): string {
   return t.shop === 'supermarket' ? 'Supermarket' : t.shop === 'greengrocer' ? 'Greengrocer' : 'Grocery store'
 }
 
+
+async function overpassOnce(url: string, query: string, signal: AbortSignal): Promise<OsmElement[]> {
+  const timeoutMs = Number(process.env.OVERPASS_TIMEOUT_MS) || 25000
+  const res = await fetch(url, {
+    method: 'POST',
+    body: new URLSearchParams({ data: query }).toString(),
+    headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded' },
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+  })
+  if (!res.ok) throw new UsLookupError(`Overpass ${res.status}`)
+  const text = await res.text()
+  // A broken instance answers 200 with an HTML error page
+  if (!text.trimStart().startsWith('{')) throw new UsLookupError('Overpass: not JSON')
+  const data = JSON.parse(text) as { elements?: OsmElement[]; remark?: string }
+  // A timed-out query still answers 200, with a remark and partial data
+  if (!Array.isArray(data.elements) || data.remark?.includes('error')) throw new UsLookupError(`Overpass: ${data.remark ?? 'unexpected response'}`)
+  return data.elements
+}
+
 async function overpass(query: string): Promise<OsmElement[]> {
-  let last: unknown = null
-  for (const url of OVERPASS) {
-    try {
-      const res = await fetchUpstream(url, {
-        // Build scripts (scripts/build-us-areas.mts) may wait longer than a request should
-        timeoutMs: Number(process.env.OVERPASS_TIMEOUT_MS) || 15000,
-        method: 'POST',
-        body: new URLSearchParams({ data: query }).toString(),
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      })
-      const data = (await res.json()) as { elements?: OsmElement[]; remark?: string }
-      // A timed-out query still answers 200, with a remark and partial data
-      if (!Array.isArray(data.elements) || data.remark?.includes('error')) throw new UsLookupError(`Overpass: ${data.remark ?? 'unexpected response'}`)
-      return data.elements
-    } catch (err) {
-      last = err
+  const controller = new AbortController()
+  return new Promise<OsmElement[]>((resolve, reject) => {
+    let started = 0
+    let failed = 0
+    let done = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const finish = () => { done = true; if (timer) clearTimeout(timer); controller.abort() }
+    const startNext = () => {
+      if (done || started >= OVERPASS.length) return
+      const url = OVERPASS[started++]
+      overpassOnce(url, query, controller.signal).then(
+        elements => { if (!done) { finish(); resolve(elements) } },
+        err => {
+          if (done) return
+          console.error(`[us-osm] ${new URL(url).host}: ${err instanceof Error ? err.message : err}`)
+          failed++
+          if (failed === OVERPASS.length) { finish(); reject(new UsLookupError('Overpass unavailable')) }
+          else startNext() // a failure hands over at once, without waiting for the hedge
+        }
+      )
+      if (started < OVERPASS.length) {
+        if (timer) clearTimeout(timer)
+        timer = setTimeout(startNext, HEDGE_MS)
+      }
     }
-  }
-  throw last instanceof Error ? last : new UsLookupError('Overpass unavailable')
+    startNext()
+  })
 }
 
 function toPlaces(elements: OsmElement[], lat: number, lng: number, kind: (t: Record<string, string>) => string): UsPlace[] {

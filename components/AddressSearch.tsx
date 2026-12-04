@@ -9,7 +9,7 @@ import { buildMetrics } from '@/lib/metrics'
 import { AQIResult } from '@/lib/airquality'
 import { countryOf } from '@/lib/country'
 import { providersFor } from '@/lib/providers'
-import { loadGoogleMapsScript } from '@/lib/googleMaps'
+import { googleMapsFailed, isAutocompleteErrorState, loadGoogleMapsScript, markGoogleMapsFailed, onGoogleMapsFailure, releaseAutocompleteInput } from '@/lib/googleMaps'
 import { saveAddress, saveUsArea, setWatch } from '@/lib/savedAddresses'
 import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { SignupButtons, useSignupPrompt } from './SignupPrompt'
@@ -74,19 +74,43 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   const autocompleteSelectedRef = useRef(false)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const autocompleteRef = useRef<any>(null)
+  const placeholder = flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'
+  const placeholderRef = useRef(placeholder)
+  placeholderRef.current = placeholder
 
   // Wire up Google Places Autocomplete on the address input
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let listener: any
     let cancelled = false
+    let observer: MutationObserver | null = null
+
+    // If Maps fails (lib/googleMaps.ts), the widget disables this input
+    // mid-typing. Give it back, keep the focus, and carry on without
+    // suggestions: the search itself doesn't need Google in the browser.
+    const release = () => {
+      const input = inputRef.current
+      if (!input) return
+      const hadFocus = document.activeElement === input || input.disabled
+      listener?.remove()
+      listener = null
+      autocompleteRef.current = null
+      observer?.disconnect()
+      releaseAutocompleteInput(input, placeholderRef.current)
+      if (hadFocus) {
+        input.focus()
+        const end = input.value.length
+        input.setSelectionRange(end, end)
+      }
+    }
+    const unsubscribe = onGoogleMapsFailure(release)
 
     loadGoogleMapsScript()
       .then(() => {
         // A setup run that was already cleaned up must not attach anything:
         // React runs effects twice in development, and a second
         // place_changed listener would run every selected search twice
-        if (cancelled || !inputRef.current || !window.google) return
+        if (cancelled || !inputRef.current || !window.google || googleMapsFailed()) return
 
         // Autocomplete has no destroy(), so create it once per input and
         // reuse it. A second instance on the same input doubles every
@@ -97,6 +121,13 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           componentRestrictions: { country: flags.us ? ['ch', 'us'] : 'ch' },
         })
         const autocomplete = autocompleteRef.current
+
+        // The widget's error state is the one signal every key failure gives
+        // (gm_authFailure doesn't fire for all of them)
+        observer = new MutationObserver(() => {
+          if (inputRef.current && isAutocompleteErrorState(inputRef.current)) markGoogleMapsFailed('autocomplete error state')
+        })
+        observer.observe(inputRef.current, { attributes: true, attributeFilter: ['class', 'disabled'] })
 
         listener = autocomplete.addListener('place_changed', () => {
           const place = autocomplete!.getPlace()
@@ -112,11 +143,13 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           }
         })
       })
-      .catch(err => console.log('Google Maps script failed to load:', err))
+      .catch(() => { /* reported by lib/googleMaps.ts; the search works without it */ })
 
     return () => {
       cancelled = true
       listener?.remove()
+      observer?.disconnect()
+      unsubscribe()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -347,7 +380,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
               // form with the half-typed text — two searches, last one wins
               if (e.key === 'Enter' && document.querySelector('.pac-container .pac-item-selected')) e.preventDefault()
             }}
-            placeholder={flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'}
+            placeholder={placeholder}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
