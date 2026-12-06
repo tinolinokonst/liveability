@@ -67,8 +67,9 @@ export default function PrivacyPage() {
             <p>
               If you use <strong className="text-white">Share</strong> on a report, we create a
               link (liveability.live/r/&hellip;) and store only what is needed to rebuild the
-              report: the address as shown, its coordinates, the country, the time the link
-              was created and, if you are signed in, your account&apos;s internal ID (as a
+              report: the address found at those coordinates (we look it up on our server,
+              so it can differ slightly from what you searched), the coordinates, the
+              country, the time the link was created and, if you are signed in, your account&apos;s internal ID (as a
               guest, no ID is stored). The report itself is not stored; it is fetched fresh
               each time the link is opened. Anyone who has the link can open the report,
               without an account, so share it only with people you are happy to show that
@@ -263,7 +264,9 @@ export default function PrivacyPage() {
               <li>Swiss Federal Statistical Office (FSO) — canton-level crime statistics</li>
               <li>transport.opendata.ch — public transport stations and departures</li>
               <li>OpenStreetMap — nearby amenities</li>
-              <li>Google Maps Platform — geocoding and rooftop sunlight modelling</li>
+              <li>Google Maps Platform — geocoding and rooftop sunlight modelling, and, when a
+                share link is made for a US address, looking up the address at its
+                coordinates</li>
               <li>Google News — recent local news, searched by the commune or area name (or, when the commune isn&apos;t known, the searched address), never with anything about you</li>
               <li>
                 Swiss Federal Tax Administration (ESTV) — income tax for the Monthly Budget, as
@@ -276,8 +279,10 @@ export default function PrivacyPage() {
               </li>
               <li>
                 geo.admin.ch — the federal cadastres of contaminated sites for railway,
-                civil airfield and military land, and swisstopo&apos;s address search to
-                place building-permit notices on the map
+                civil airfield and military land, swisstopo&apos;s address search to
+                place building-permit notices on the map, and the federal building register
+                to look up the address at a point&apos;s coordinates when a share link is made
+                for a Swiss address
               </li>
               <li>
                 Federal hazard maps, queried through geo.admin.ch, for the Risks section: FOEN
