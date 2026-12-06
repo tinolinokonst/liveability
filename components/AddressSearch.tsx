@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { ArrowLeft, Check, HardHat } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { capture } from '@/lib/analytics'
@@ -9,7 +9,8 @@ import { buildMetrics } from '@/lib/metrics'
 import { AQIResult } from '@/lib/airquality'
 import { countryOf } from '@/lib/country'
 import { providersFor } from '@/lib/providers'
-import { googleMapsFailed, isAutocompleteErrorState, loadGoogleMapsScript, markGoogleMapsFailed, onGoogleMapsFailure, releaseAutocompleteInput } from '@/lib/googleMaps'
+import { usePlaceSuggestions, type PlaceSuggestion } from '@/lib/usePlaceSuggestions'
+import SuggestionList from './SuggestionList'
 import { saveAddress, saveUsArea, setWatch } from '@/lib/savedAddresses'
 import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { SignupButtons, useSignupPrompt } from './SignupPrompt'
@@ -70,89 +71,35 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  const inputRef = useRef<HTMLInputElement>(null)
   const autocompleteSelectedRef = useRef(false)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const autocompleteRef = useRef<any>(null)
   const placeholder = flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'
-  const placeholderRef = useRef(placeholder)
-  placeholderRef.current = placeholder
 
-  // Wire up Google Places Autocomplete on the address input
-  useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let listener: any
-    let cancelled = false
-    let observer: MutationObserver | null = null
+  // Address suggestions (Google Places, New). `typed` is what the person
+  // typed, as opposed to `query`, which a pick or a resumed search also sets:
+  // only typing asks Google for suggestions.
+  const listId = useId()
+  const [typed, setTyped] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const { suggestions, resolve } = usePlaceSuggestions(typed, {
+    // US only while US_ENABLED is on
+    regionCodes: flags.us ? ['ch', 'us'] : ['ch'],
+    minLength: 3,
+  })
+  const showList = open && suggestions.length > 0
+  useEffect(() => { setActive(-1) }, [suggestions])
 
-    // If Maps fails (lib/googleMaps.ts), the widget disables this input
-    // mid-typing. Give it back, keep the focus, and carry on without
-    // suggestions: the search itself doesn't need Google in the browser.
-    const release = () => {
-      const input = inputRef.current
-      if (!input) return
-      const hadFocus = document.activeElement === input || input.disabled
-      listener?.remove()
-      listener = null
-      autocompleteRef.current = null
-      observer?.disconnect()
-      releaseAutocompleteInput(input, placeholderRef.current)
-      if (hadFocus) {
-        input.focus()
-        const end = input.value.length
-        input.setSelectionRange(end, end)
-      }
-    }
-    const unsubscribe = onGoogleMapsFailure(release)
-
-    loadGoogleMapsScript()
-      .then(() => {
-        // A setup run that was already cleaned up must not attach anything:
-        // React runs effects twice in development, and a second
-        // place_changed listener would run every selected search twice
-        if (cancelled || !inputRef.current || !window.google || googleMapsFailed()) return
-
-        // Autocomplete has no destroy(), so create it once per input and
-        // reuse it. A second instance on the same input doubles every
-        // Places request (billed) and stacks two suggestion lists.
-        autocompleteRef.current ??= new window.google.maps.places.Autocomplete(inputRef.current, {
-          fields: ['formatted_address', 'geometry', 'name'],
-          // Places allows up to five countries; US only while US_ENABLED is on
-          componentRestrictions: { country: flags.us ? ['ch', 'us'] : 'ch' },
-        })
-        const autocomplete = autocompleteRef.current
-
-        // The widget's error state is the one signal every key failure gives
-        // (gm_authFailure doesn't fire for all of them)
-        observer = new MutationObserver(() => {
-          if (inputRef.current && isAutocompleteErrorState(inputRef.current)) markGoogleMapsFailed('autocomplete error state')
-        })
-        observer.observe(inputRef.current, { attributes: true, attributeFilter: ['class', 'disabled'] })
-
-        listener = autocomplete.addListener('place_changed', () => {
-          const place = autocomplete!.getPlace()
-          // A real autocomplete selection always has formatted_address.
-          // If only place.name is set, the user pressed Enter without selecting
-          // from the dropdown — treat that as manual input and validate normally.
-          const isRealSelection = !!place.formatted_address
-          const address = place.formatted_address || place.name
-          if (address) {
-            autocompleteSelectedRef.current = isRealSelection
-            setQuery(address)
-            runSearch(address, isRealSelection)
-          }
-        })
-      })
-      .catch(() => { /* reported by lib/googleMaps.ts; the search works without it */ })
-
-    return () => {
-      cancelled = true
-      listener?.remove()
-      observer?.disconnect()
-      unsubscribe()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  async function pickSuggestion(s: PlaceSuggestion) {
+    setOpen(false)
+    setTyped('')
+    setQuery(s.text)
+    setValidationError(false)
+    // A picked suggestion is a real place: skip the street-and-number check
+    autocompleteSelectedRef.current = true
+    const address = await resolve(s)
+    setQuery(address)
+    runSearch(address, true)
+  }
 
   // Auto-search when navigated from AI Match with a pre-filled address
   useEffect(() => {
@@ -233,6 +180,8 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
+    setOpen(false)
+    setTyped('')
     const bypass = autocompleteSelectedRef.current
     if (!bypass && !isValidAddress(query, flags.us)) {
       failValidation()
@@ -363,31 +312,43 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           at 375px left the input too narrow to show more than a few words. */}
       <form onSubmit={handleSearch} className="flex flex-wrap sm:flex-nowrap gap-3 items-start">
         <div className="basis-full sm:basis-auto sm:flex-1 min-w-0 flex flex-col gap-1">
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={e => {
-              setQuery(e.target.value)
-              setValidationError(false)
-              autocompleteSelectedRef.current = false
-            }}
-            // Capture phase: Google's own keydown listener on this input runs
-            // before a bubbling handler and clears the highlight first
-            onKeyDownCapture={e => {
-              // Enter on a highlighted suggestion is a selection, which Google's
-              // place_changed handler searches; without this it also submitted the
-              // form with the half-typed text — two searches, last one wins
-              if (e.key === 'Enter' && document.querySelector('.pac-container .pac-item-selected')) e.preventDefault()
-            }}
-            placeholder={placeholder}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316] transition-all"
-            style={{ backgroundColor: '#1a1a1a', border: `1px solid ${validationError ? '#ef4444' : '#2a2a2a'}` }}
-          />
+          <div className="relative">
+            <input
+              type="text"
+              role="combobox"
+              aria-expanded={showList}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={showList && active >= 0 ? `${listId}-opt-${active}` : undefined}
+              aria-label="Address"
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value)
+                setTyped(e.target.value)
+                setOpen(true)
+                setValidationError(false)
+                autocompleteSelectedRef.current = false
+              }}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setTimeout(() => setOpen(false), 120)}
+              onKeyDown={e => {
+                if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i + 1) % suggestions.length) }
+                else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i <= 0 ? suggestions.length - 1 : i - 1)) }
+                else if (e.key === 'Escape') setOpen(false)
+                // Enter on a highlighted suggestion picks it; with none
+                // highlighted it submits the form with the typed text
+                else if (e.key === 'Enter' && showList && suggestions[active]) { e.preventDefault(); pickSuggestion(suggestions[active]) }
+              }}
+              placeholder={placeholder}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316] transition-all"
+              style={{ backgroundColor: '#1a1a1a', border: `1px solid ${validationError ? '#ef4444' : '#2a2a2a'}` }}
+            />
+            <SuggestionList id={listId} show={showList} suggestions={suggestions} active={active} onPick={pickSuggestion} onHover={setActive} />
+          </div>
           {validationError && (
             <p className="text-xs px-1" style={{ color: '#ef4444' }}>
               Please enter a full street address (e.g. Bahnhofstrasse 1, 8001 Zürich{flags.us ? ' or 350 5th Ave, New York, NY' : ''})

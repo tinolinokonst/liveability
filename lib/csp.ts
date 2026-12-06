@@ -53,8 +53,8 @@ export function buildCsp(nonce: string, opts: { allowEval: boolean }): string {
     "img-src 'self' data: blob: https://wmts.geo.admin.ch https://wms.geo.admin.ch https://geodienste.ch https://basemap.nationalmap.gov https://*.googleapis.com https://*.gstatic.com",
     // Browser-initiated requests only: our own API routes and PostHog proxy
     // ('self'), Supabase (auth + database via the browser SDK), and Google
-    // Places autocomplete XHR.
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com",
+    // Places (New) autocomplete and place details requests.
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://places.googleapis.com",
     "worker-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",

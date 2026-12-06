@@ -33,7 +33,7 @@ export const THIRD_PARTY_SERVICES: ThirdPartyService[] = [
     summary: 'address and place suggestions in the dashboard search boxes',
     purpose:
       'Loaded only on the dashboard, to suggest addresses as you type in the search box and places in the US area finder. It is served from Google’s cookieless API domains and draws no Google map.',
-    hosts: ['maps.googleapis.com', 'maps.gstatic.com'],
+    hosts: ['maps.googleapis.com', 'places.googleapis.com', 'maps.gstatic.com'],
     link: { label: 'Google’s cookie policy', href: 'https://policies.google.com/technologies/cookies' },
     setsCookies: false,
   },

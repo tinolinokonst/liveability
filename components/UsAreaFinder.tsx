@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, Check, MapPin, Search } from 'lucide-react'
+import { ArrowLeft, Check, Search } from 'lucide-react'
 import UsResults from './UsResults'
-import { panelMotion, ViewSwap } from './motion'
-import { loadGoogleMapsScript } from '@/lib/googleMaps'
+import { ViewSwap } from './motion'
+import SuggestionList from './SuggestionList'
+import { usePlaceSuggestions, type PlaceSuggestion } from '@/lib/usePlaceSuggestions'
 import { geocodeAddress } from '@/lib/geocoding'
 import { dashboardPath, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { useSignupPrompt } from './SignupPrompt'
@@ -15,10 +15,8 @@ import { predictionInState, US_STATES, usStateByAbbr, type UsState } from '@/lib
 import { US_AREA_REFS } from '@/lib/usAreaIndex'
 import type { GeoLocation } from '@/lib/types'
 
-const DEBOUNCE_MS = 250
 const MAX_SUGGESTIONS = 6
 
-interface Suggestion { id: string; main: string; secondary: string; description: string }
 interface OpenArea { label: string; state: string; location: GeoLocation }
 type SaveState = 'idle' | 'checking' | 'saving' | 'saved' | 'error'
 
@@ -35,21 +33,16 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
   const promptSignup = useSignupPrompt()
   const [stateAbbr, setStateAbbr] = useState('')
   const [query, setQuery] = useState('')
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  // What the person typed (a pick sets `query` too, but mustn't ask Google again)
+  const [typed, setTyped] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [area, setArea] = useState<OpenArea | null>(null)
   const [save, setSave] = useState<SaveState>('idle')
-  const reduce = useReducedMotion()
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sessionToken = useRef<any>(null)
-  const requestId = useRef(0)
 
   const state = usStateByAbbr(stateAbbr)
   const profiled = state ? US_AREA_REFS.filter(a => a.state === state.abbr) : []
@@ -77,49 +70,22 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
     }
   }
 
-  useEffect(() => {
-    loadGoogleMapsScript()
-      .then(() => { service.current ??= new window.google.maps.places.AutocompleteService() })
-      .catch(err => console.log('Google Maps script failed to load:', err))
-  }, [])
-
   // Suggestions for the typed text, within the chosen state. The state's name
-  // goes into the query so Google looks there first; predictions elsewhere are
-  // then dropped. A newer keystroke supersedes an older answer.
-  useEffect(() => {
-    const text = query.trim()
-    if (!state || text.length < 2) { setSuggestions([]); return }
-    const id = ++requestId.current
-    const timer = setTimeout(() => {
-      const google = window.google
-      if (!service.current || !google) return
-      sessionToken.current ??= new google.maps.places.AutocompleteSessionToken()
-      service.current.getPlacePredictions(
-        { input: `${text}, ${state.name}`, types: ['(regions)'], componentRestrictions: { country: 'us' }, sessionToken: sessionToken.current },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (predictions: any[] | null) => {
-          if (id !== requestId.current) return
-          const inState = (predictions ?? [])
-            .filter(p => predictionInState((p.terms ?? []).map((t: { value: string }) => t.value), state))
-            .slice(0, MAX_SUGGESTIONS)
-            .map(p => ({
-              id: p.place_id,
-              main: p.structured_formatting?.main_text ?? p.description,
-              secondary: p.structured_formatting?.secondary_text ?? '',
-              description: p.description,
-            }))
-          setSuggestions(inState)
-          setActive(inState.length ? 0 : -1)
-        }
-      )
-    }, DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [query, state])
+  // goes into the query so Google looks there first; suggestions elsewhere
+  // are then dropped.
+  const { suggestions: found, resolve } = usePlaceSuggestions(state ? `${typed.trim()}, ${state.name}` : '', state && typed.trim().length >= 2 ? {
+    regionCodes: ['us'],
+    primaryTypes: ['(regions)'],
+    filter: s => predictionInState(s.text.split(','), state),
+    max: MAX_SUGGESTIONS,
+  } : null)
+  const suggestions = found.map(s => ({ ...s, secondary: s.secondary.replace(/, USA$/, '') }))
+  useEffect(() => { setActive(found.length ? 0 : -1) }, [found])
 
   function chooseState(abbr: string) {
     setStateAbbr(abbr)
     setQuery('')
-    setSuggestions([])
+    setTyped('')
     setError(null)
     // Straight on to the second step
     if (abbr) requestAnimationFrame(() => inputRef.current?.focus())
@@ -129,7 +95,6 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
     setOpen(false)
     setOpening(true)
     setError(null)
-    sessionToken.current = null
     try {
       const location = await geocodeAddress(address)
       if (!location || location.country !== 'US') {
@@ -150,10 +115,14 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
     }
   }
 
-  function pick(sugg: Suggestion) {
+  async function pick(sugg: PlaceSuggestion) {
     if (!state) return
+    const s = state
+    setOpen(false)
+    setTyped('')
     setQuery(sugg.main)
-    openArea(sugg.secondary ? `${sugg.main}, ${sugg.secondary.replace(/, USA$/, '')}` : sugg.main, sugg.description, state)
+    const label = sugg.secondary ? `${sugg.main}, ${sugg.secondary}` : sugg.main
+    openArea(label, await resolve(sugg), s)
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -238,7 +207,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                     autoComplete="off"
                     disabled={!state || opening}
                     value={query}
-                    onChange={e => { setQuery(e.target.value); setOpen(true); setError(null) }}
+                    onChange={e => { setQuery(e.target.value); setTyped(e.target.value); setOpen(true); setError(null) }}
                     onFocus={() => setOpen(true)}
                     onBlur={() => setTimeout(() => setOpen(false), 120)}
                     onKeyDown={onKeyDown}
@@ -247,38 +216,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                   />
                 </div>
 
-                <AnimatePresence>
-                  {showList && (
-                    <motion.ul
-                      key="list"
-                      id={`${listId}-list`}
-                      role="listbox"
-                      className="absolute left-0 right-0 top-full mt-1 rounded-xl overflow-hidden z-20 origin-top"
-                      style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
-                      {...panelMotion(reduce)}
-                    >
-                      {suggestions.map((s, i) => (
-                        <li
-                          key={s.id}
-                          id={`${listId}-opt-${i}`}
-                          role="option"
-                          aria-selected={i === active}
-                          // mousedown, not click: it fires before the input's blur closes the list
-                          onMouseDown={e => { e.preventDefault(); pick(s) }}
-                          onMouseEnter={() => setActive(i)}
-                          className="px-4 py-2.5 cursor-pointer flex items-center gap-2.5"
-                          style={{ backgroundColor: i === active ? '#2a2a2a' : 'transparent' }}
-                        >
-                          <MapPin size={13} className="shrink-0" style={{ color: '#f97316' }} />
-                          <span className="min-w-0">
-                            <span className="text-sm text-white">{s.main}</span>
-                            {s.secondary && <span className="text-xs ml-1.5" style={{ color: '#6b6b6b' }}>{s.secondary.replace(/, USA$/, '')}</span>}
-                          </span>
-                        </li>
-                      ))}
-                    </motion.ul>
-                  )}
-                </AnimatePresence>
+                <SuggestionList id={`${listId}-list`} show={showList} suggestions={suggestions} active={active} onPick={pick} onHover={setActive} />
               </div>
             </div>
           </div>

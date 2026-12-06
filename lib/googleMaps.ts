@@ -2,74 +2,59 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     google?: any
-    /** Called by the Maps JS API when the key is rejected (see below) */
+    /** Called by the Maps JS API when the key is rejected */
     gm_authFailure?: () => void
+    /** The loader's callback (loading=async needs one) */
+    __liveabilityMapsReady?: () => void
   }
 }
 
-// Google Maps only powers the suggestions under the search boxes; the search
-// itself is geocoded on our server. So a Maps failure must never block the
-// search. When the key is rejected (API not enabled on the project, referrer
-// not allowed, billing off, quota spent), the Places Autocomplete widget
-// disables its input, replaces the placeholder with "Oops! Something went
-// wrong." and shows a warning icon in it, which mid-typing looks like the box
-// froze. We detect that, hand the input back to the person, and stop using
-// Maps for the rest of the page's life.
+// Google Maps only powers the suggestions under the search boxes, through the
+// Places API (New) data API (AutocompleteSuggestion). The search itself is
+// geocoded on our server, and our own input and suggestion list render
+// everything, so a Maps failure can only ever mean "no suggestions": nothing
+// Google does can disable the input. Once the key is rejected we stop calling
+// Google for the rest of the page's life.
 
-let loadPromise: Promise<void> | null = null
+// The parts of the places library we use. Typed loosely: @types/google.maps
+// isn't a dependency, and these two classes are the whole surface.
+export interface PlacesLibrary {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  AutocompleteSuggestion: { fetchAutocompleteSuggestions(request: Record<string, unknown>): Promise<{ suggestions: any[] }> }
+  AutocompleteSessionToken: new () => unknown
+}
+
+let scriptPromise: Promise<void> | null = null
+let placesPromise: Promise<PlacesLibrary> | null = null
 let failed = false
-const failureListeners = new Set<() => void>()
 
 export function googleMapsFailed(): boolean {
   return failed
-}
-
-/** Runs cb once Maps has failed (immediately if it already has). Returns an unsubscribe. */
-export function onGoogleMapsFailure(cb: () => void): () => void {
-  if (failed) {
-    cb()
-    return () => {}
-  }
-  failureListeners.add(cb)
-  return () => { failureListeners.delete(cb) }
 }
 
 export function markGoogleMapsFailed(reason: string): void {
   if (failed) return
   failed = true
   console.warn(`[maps] Google Maps unavailable (${reason}); address suggestions are off, search still works`)
-  for (const cb of failureListeners) {
-    try { cb() } catch { /* one listener must not stop the rest */ }
-  }
-  failureListeners.clear()
-}
-
-/** True when the Autocomplete widget has put this input into its error state */
-export function isAutocompleteErrorState(input: HTMLInputElement): boolean {
-  return input.classList.contains('gm-err-autocomplete') || input.disabled
 }
 
 /**
- * Undo what a failed Autocomplete did to the input: detach Google's listeners,
- * remove its suggestion list, re-enable the input, remove the error icon and
- * restore our placeholder.
+ * Errors that won't go away on retry: the key isn't allowed to call Places
+ * (API not enabled, API restrictions, referrer, billing). A network blip or a
+ * single bad request is not one of these.
  */
-export function releaseAutocompleteInput(input: HTMLInputElement, placeholder: string): void {
-  try { window.google?.maps?.event?.clearInstanceListeners(input) } catch { /* not loaded */ }
-  document.querySelectorAll('.pac-container').forEach(el => el.remove())
-  input.disabled = false
-  input.classList.remove('gm-err-autocomplete')
-  input.style.backgroundImage = ''
-  input.placeholder = placeholder
+export function isPermanentMapsError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+  return /PERMISSION_DENIED|API_KEY|ApiTarget|ApiNotActivated|RefererNotAllowed|not authorized|has not been used|is disabled|billing/i.test(msg)
 }
 
-export function loadGoogleMapsScript(): Promise<void> {
+function loadGoogleMapsScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.reject(new Error('window is not available'))
   if (failed) return Promise.reject(new Error('Google Maps is unavailable'))
-  if (window.google?.maps?.places) return Promise.resolve()
-  if (loadPromise) return loadPromise
+  if (window.google?.maps?.importLibrary) return Promise.resolve()
+  if (scriptPromise) return scriptPromise
 
-  loadPromise = new Promise((resolve, reject) => {
+  scriptPromise = new Promise((resolve, reject) => {
     const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY
     if (!key) {
       markGoogleMapsFailed('no browser key configured')
@@ -77,20 +62,34 @@ export function loadGoogleMapsScript(): Promise<void> {
       return
     }
 
-    // Google's documented hook for a rejected key. It fires for some key
-    // errors only, so components also watch for the widget's error state.
+    // Google's documented hook for a rejected key
     window.gm_authFailure = () => markGoogleMapsFailed('key rejected')
+    window.__liveabilityMapsReady = () => resolve()
 
     const script = document.createElement('script')
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places`
+    // loading=async: Google's recommended loader; libraries come in through
+    // importLibrary() below rather than a libraries= parameter
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&loading=async&callback=__liveabilityMapsReady`
     script.async = true
-    script.onload = () => resolve()
     script.onerror = () => {
+      scriptPromise = null
       markGoogleMapsFailed('script failed to load')
       reject(new Error('Failed to load Google Maps script'))
     }
     document.head.appendChild(script)
   })
 
-  return loadPromise
+  return scriptPromise
+}
+
+/** The Places library (loads the Maps script on first use) */
+export function loadPlacesLibrary(): Promise<PlacesLibrary> {
+  if (failed) return Promise.reject(new Error('Google Maps is unavailable'))
+  placesPromise ??= loadGoogleMapsScript()
+    .then(() => window.google.maps.importLibrary('places') as Promise<PlacesLibrary>)
+    .catch(err => {
+      placesPromise = null
+      throw err
+    })
+  return placesPromise
 }
