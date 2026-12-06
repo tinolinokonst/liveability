@@ -4,6 +4,7 @@ import { MapPin } from 'lucide-react'
 import { COUNTRIES, countryOf } from '@/lib/country'
 import type { GeoLocation } from '@/lib/types'
 import UsResults from './UsResults'
+import { SENSITIVE_TEXT } from '@/lib/analytics'
 
 const MUTED = '#a0a0a0'
 
@@ -22,7 +23,7 @@ export default function CoverageComingSoon({ location }: { location: GeoLocation
       <div className="flex items-start gap-3">
         <MapPin size={18} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
         <div className="min-w-0">
-          <p className="text-white font-semibold">{location.formattedAddress}</p>
+          <p className={`text-white font-semibold ${SENSITIVE_TEXT}`}>{location.formattedAddress}</p>
           <p className="text-sm" style={{ color: MUTED }}>{country.name}</p>
         </div>
       </div>

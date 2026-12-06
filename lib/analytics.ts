@@ -7,7 +7,9 @@
 // - Events are a closed, typed list below; no property carries personal data.
 //   Never add the address, search text, email or any household/income value.
 // - Session replay masks every input, blocks the income field outright, and
-//   masks the text of everything derived from income (see SENSITIVE_* below).
+//   masks the text of everything derived from income and every address shown
+//   (search suggestions, result headings, saved and shared lists). Maps are
+//   blocked entirely (REPLAY_BLOCK_SELECTOR). See SENSITIVE_* below.
 //   Network bodies and query strings are dropped before a replay is sent.
 // - Autocapture is off: it records clicked elements' text, which could
 //   include budget figures. Only the events below are sent.
@@ -59,11 +61,20 @@ export interface AnalyticsEvents {
  * element and all its descendants with asterisks; `ph-no-capture` (blockClass)
  * drops the element from the recording entirely, leaving an empty box.
  * - SENSITIVE_TEXT: wrap anything that shows income or a figure derived from
- *   it (tax, contributions, what's left, AI Match answers that may quote them).
+ *   it (tax, contributions, what's left, AI Match answers that may quote them),
+ *   and any address or place name the user searched, saved or shared.
  * - SENSITIVE_BLOCK: the income input itself, so not even its length is kept.
  */
 export const SENSITIVE_TEXT = 'ph-mask'
 export const SENSITIVE_BLOCK = 'ph-no-capture'
+
+/**
+ * Elements dropped from replays by selector (rrweb's blockSelector, which
+ * posthog-js passes through from session_recording). Every Leaflet map: its
+ * tiles, marker and circle would show where the address is even with the
+ * heading masked. The map is replaced by an empty box of the same size.
+ */
+export const REPLAY_BLOCK_SELECTOR = '.leaflet-container'
 
 const URL_PROPERTIES = ['$current_url', '$referrer', '$initial_referrer', '$initial_current_url', '$session_entry_url', '$session_entry_referrer']
 
@@ -140,6 +151,7 @@ export const POSTHOG_CONFIG: Partial<PostHogConfig> = {
     maskInputFn: text => '*'.repeat(text.length),
     maskTextClass: SENSITIVE_TEXT,
     blockClass: SENSITIVE_BLOCK,
+    blockSelector: REPLAY_BLOCK_SELECTOR,
     recordHeaders: false,
     recordBody: false,
     maskCapturedNetworkRequestFn: maskNetworkRequest,

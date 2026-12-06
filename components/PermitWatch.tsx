@@ -5,6 +5,7 @@ import { HardHat, ExternalLink } from 'lucide-react'
 import { fetchPermitsNear, NearbyPermit, setWatch } from '@/lib/savedAddresses'
 import { PERMIT_CANTONS, PERMIT_DISCLAIMER, PERMIT_SOURCES, WATCH_RADIUS_M } from '@/lib/permits'
 import type { SavedAddress } from '@/lib/types'
+import { SENSITIVE_TEXT } from '@/lib/analytics'
 
 const MUTED = '#a0a0a0'
 const SUPPORTED_LIST = PERMIT_SOURCES.map(s => s.canton).join(', ')
@@ -113,7 +114,8 @@ export function PermitsNearby({ saved }: { saved: SavedAddress }) {
             <li key={p.id} className="py-2.5 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm text-white font-semibold">{p.project_type}</p>
-                <p className="text-xs" style={{ color: MUTED }}>
+                {/* The works' address sits within 300 m of a saved address: masked in replays */}
+                <p className={`text-xs ${SENSITIVE_TEXT}`} style={{ color: MUTED }}>
                   {p.address} · {p.distanceM} m away · {formatDate(p.published_at)}
                 </p>
               </div>

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import AddressSearch from '@/components/AddressSearch'
 import AddressCompare from '@/components/AddressCompare'
 import NeighborhoodFinder from '@/components/NeighborhoodFinder'
+import SharedLinks from '@/components/SharedLinks'
 import SavedAddresses from '@/components/SavedAddresses'
 import AiMatch from '@/components/AiMatch'
 import AppHeader from '@/components/AppHeader'
@@ -347,7 +348,10 @@ function Dashboard() {
               Addresses you&apos;ve saved, with their last-fetched metrics
             </p>
             {userId
-              ? <SavedAddresses onAdd={addToCompare} compareCount={compared.length} onViewNeighborhood={handleViewNeighborhoodFromSaved} />
+              ? <>
+                  <SavedAddresses onAdd={addToCompare} compareCount={compared.length} onViewNeighborhood={handleViewNeighborhoodFromSaved} />
+                  <SharedLinks />
+                </>
               : <GuestFeaturePanel feature="saved_tab" next="/dashboard?tab=saved" />}
           </div>
         )}

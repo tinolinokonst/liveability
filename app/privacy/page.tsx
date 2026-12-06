@@ -77,12 +77,11 @@ export default function PrivacyPage() {
               site or in our sitemap, and the page asks search engines not to index it.
               Apps that show link previews, such as messaging apps, display the address in
               the preview, because it is the page&apos;s title. We use these records only to
-              show the shared report — never for advertising. Links do not expire: they are
-              kept until you ask us to delete one, by emailing us the link at the address
-              below. Deleting your account does not delete the links you shared; it removes
-              your account ID from them, so a link someone has already received keeps
-              working. If you want your links removed as well, ask us before you delete
-              your account, as afterwards they are no longer tied to you.
+              show the shared report — never for advertising. Links expire 12 months after
+              they are created and are then deleted automatically. If you are signed in, you
+              can delete a link sooner under Shared links on the Saved page; a link made as a
+              guest can be deleted sooner by emailing us the link at the address below.
+              Deleting your account deletes the links you shared.
             </p>
             <p>
               If you turn on <strong className="text-white">construction watch</strong> for a
@@ -168,8 +167,9 @@ export default function PrivacyPage() {
               session replays — a reconstruction of how the page changed while you used
               it. In replays every text field is masked, the income field is not recorded
               at all, the text of the Monthly Budget and of AI Match answers is masked, as
-              is the address heading of a shared report, and request contents are not
-              captured, so your income is never captured in any
+              are the addresses you search, save or share (in search suggestions, results,
+              your saved addresses and shared links, and shared reports), maps are left out
+              of replays entirely, and request contents are not captured, so your income is never captured in any
               form. PostHog runs cookieless: it sets no cookies and writes nothing to your
               browser&apos;s storage, so a new visit starts anonymous. If your browser
               sends Do Not Track or Global Privacy Control, PostHog records nothing.
@@ -369,11 +369,12 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-semibold text-white">Your choices and rights</h2>
             <p>
               You can delete your account at any time from the Settings page, which
-              removes your saved addresses, any feedback you sent, and your account
+              removes your saved addresses, the links you shared, any feedback you sent, and your account
               data, including your construction watches and the record of alerts we sent
               you. To stop a single watch, use the link in any alert or the switch on
               the saved address. To leave the US waitlist, email us and we will delete your entry.
-              To delete a shared link, email us the link and we will delete it.
+              To delete a shared link, use Shared links on the Saved page, or email us the
+              link and we will delete it.
               You can also request
               access to, correction of, or deletion of your personal information by
               contacting us. You can control cookies through your browser settings,
@@ -393,8 +394,9 @@ export default function PrivacyPage() {
               according to our PostHog plan&apos;s retention period and then deleted, and
               you can ask us to delete those linked to your account. Saved addresses are readable only by the
               account that created them, enforced at the database level, and are kept until
-              you remove them or delete your account. Shared links have no automatic
-              expiry: they are kept until you ask us to delete them. Their records can be
+              you remove them or delete your account. Shared links expire 12 months
+              after they are created and are deleted within a day of expiring, or sooner if
+              you delete them. Their records can be
               read only by our server, not directly by any visitor or account. We rely on
               reputable providers to store data securely, but no method of
               transmission or storage is completely secure, and we cannot guarantee

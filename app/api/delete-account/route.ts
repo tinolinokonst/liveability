@@ -46,6 +46,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to delete user data' }, { status: 500 })
   }
 
+  // Delete the links this account shared. The created_by foreign key cascades
+  // too (2026-12-06_shared_reports_expiry.sql); this also covers a database
+  // where that migration hasn't run yet.
+  const { error: deleteSharesError } = await adminClient
+    .from('shared_reports')
+    .delete()
+    .eq('created_by', user.id)
+
+  if (deleteSharesError) {
+    console.error('Failed to delete shared_reports:', deleteSharesError)
+    return NextResponse.json({ error: 'Failed to delete user data' }, { status: 500 })
+  }
+
   // Delete the profile row, which holds the user's email. Done explicitly rather
   // than relying on an ON DELETE CASCADE from auth.users: that table was created
   // in the dashboard, so a cascade can't be verified from this repo, and a missing

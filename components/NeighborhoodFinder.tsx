@@ -9,7 +9,7 @@ import { fetchSavedAddresses, isUsArea, saveAddress } from '@/lib/savedAddresses
 import { clearPendingAction, dashboardPath, getPendingAction } from '@/lib/guest'
 import { useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
-import { capture } from '@/lib/analytics'
+import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import LocalNews from './LocalNews'
 import AddressResults from './AddressResults'
 import ResultsHeader from './ResultsHeader'
@@ -354,7 +354,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                   </span>
                   <span className="text-xs" style={{ color: '#3a3a3a' }}>· approx.</span>
                 </div>
-                <div className="flex flex-col gap-1.5">
+                <div className={`flex flex-col gap-1.5 ${SENSITIVE_TEXT}`}>
                   {savedInArea.map(a => (
                     <button
                       key={a.id}

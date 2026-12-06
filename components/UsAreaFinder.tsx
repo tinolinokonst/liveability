@@ -10,7 +10,7 @@ import { geocodeAddress } from '@/lib/geocoding'
 import { dashboardPath, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { useSignupPrompt } from './SignupPrompt'
 import { fetchSavedAddresses, isUsArea, sameUsArea, saveUsArea } from '@/lib/savedAddresses'
-import { capture } from '@/lib/analytics'
+import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { predictionInState, US_STATES, usStateByAbbr, type UsState } from '@/lib/usStates'
 import { US_AREA_REFS } from '@/lib/usAreaIndex'
 import type { GeoLocation } from '@/lib/types'
@@ -149,7 +149,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
             >
               <ArrowLeft size={14} /> Back to area search
             </button>
-            <span className="text-sm font-semibold text-white">{area.label}</span>
+            <span className={`text-sm font-semibold text-white ${SENSITIVE_TEXT}`}>{area.label}</span>
             {(
               <button
                 onClick={() => userId

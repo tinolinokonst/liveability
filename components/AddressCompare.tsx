@@ -8,6 +8,7 @@ import MetricInfoModal from './MetricInfoModal'
 import { buildDetail, buildComparison } from './AddressResults'
 import { BudgetComparison } from './MonthlyBudget'
 import { capture } from '@/lib/analytics'
+import { SENSITIVE_TEXT } from '@/lib/analytics'
 
 const ACCENT_COLORS = ['#f97316', '#3b82f6', '#a855f7']
 
@@ -103,7 +104,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
                 <p className="text-xs font-semibold mb-1" style={{ color: ACCENT_COLORS[i] }}>
                   Address {String.fromCharCode(65 + i)}
                 </p>
-                <p className="text-white text-xs leading-snug truncate">{addr.location.formattedAddress}</p>
+                <p className={`text-white text-xs leading-snug truncate ${SENSITIVE_TEXT}`}>{addr.location.formattedAddress}</p>
               </div>
               <button
                 onClick={() => onRemove(addr.id)}

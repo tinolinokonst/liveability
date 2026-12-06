@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MapPin } from 'lucide-react'
 import { panelMotion } from './motion'
 import type { PlaceSuggestion } from '@/lib/usePlaceSuggestions'
+import { SENSITIVE_TEXT } from '@/lib/analytics'
 
 interface Props {
   /** The listbox id; options get `${id}-opt-${i}` (for aria-activedescendant) */
@@ -29,7 +30,8 @@ export default function SuggestionList({ id, show, suggestions, active, onPick, 
           style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a', boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}
           {...panelMotion(reduce)}
         >
-          <ul id={id} role="listbox">
+          {/* Suggestions are addresses: masked in session replays */}
+          <ul id={id} role="listbox" className={SENSITIVE_TEXT}>
             {suggestions.map((s, i) => (
               <li
                 key={s.id}

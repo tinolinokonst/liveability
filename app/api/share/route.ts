@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, guardRequestOrGuest, guestDailyQuota } from '@/lib/apiGuard'
+import { getAdminClient, guardRequest, guardRequestOrGuest, guestDailyQuota } from '@/lib/apiGuard'
 import { countryFromCoords, isCountryCode, type CountryCode } from '@/lib/country'
 import { usEnabled } from '@/lib/flags'
 import { reverseGeocodeCh } from '@/lib/geoAdmin'
 import { reverseGeocodeUs } from '@/lib/geocodeServer'
-import { newShareId } from '@/lib/sharedReports'
+import { listOwnSharedLinks, newShareId } from '@/lib/sharedReports'
 
 // POST /api/share  { lat, lng, country }  →  { url }
 //
@@ -106,4 +106,16 @@ export async function POST(request: NextRequest) {
     }
   }
   return NextResponse.json({ error: 'Could not create the link. Please try again.' }, { status: 500 })
+}
+
+// GET /api/share  →  { links: OwnSharedLink[] }
+//
+// The signed-in user's own unexpired links, for the Shared links list on the
+// Saved tab. The account comes from the session cookie, never the request.
+export async function GET() {
+  const guard = await guardRequest('share-list', 120, 3600)
+  if ('response' in guard) return guard.response
+  const links = await listOwnSharedLinks(guard.user.id)
+  if (!links) return NextResponse.json({ error: 'Could not load your shared links.' }, { status: 500 })
+  return NextResponse.json({ links }, { headers: { 'Cache-Control': 'no-store' } })
 }

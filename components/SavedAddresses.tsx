@@ -21,6 +21,7 @@ import AddressResults from './AddressResults'
 import ResultsHeader from './ResultsHeader'
 import { PermitsNearby, WatchToggle } from './PermitWatch'
 import { useFeatureFlags } from './FeatureFlags'
+import { SENSITIVE_TEXT } from '@/lib/analytics'
 
 const NEIGHBORHOOD_NAMES = new Set(ALL_AREAS.map(n => n.name))
 
@@ -202,7 +203,7 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
               Saved on {new Date(selected.created_at).toLocaleDateString()}
             </p>
             {hood && (
-              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <div className={`flex flex-wrap items-center gap-1.5 mt-1.5 ${SENSITIVE_TEXT}`}>
                 <MapPin size={12} style={{ color: '#a0a0a0' }} />
                 <span className="text-xs" style={{ color: '#a0a0a0' }}>Located in</span>
                 {onViewNeighborhood ? (
@@ -290,7 +291,7 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
               {saved.metrics.place === 'address'
                 ? <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
                 : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />}
-              <div className="min-w-0">
+              <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
                 <p className="text-white font-semibold text-sm leading-tight">{saved.metrics.label}</p>
                 <p className="text-xs mt-0.5" style={{ color: '#a0a0a0' }}>
                   {usStateByAbbr(saved.metrics.state)?.name ?? saved.metrics.state}, United States
@@ -321,7 +322,7 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
                     ? <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
                     : <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
                   }
-                  <div className="min-w-0">
+                  <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
                     <p className="text-white font-semibold text-sm leading-tight">{saved.address}</p>
                     {hood && (
                       <button
