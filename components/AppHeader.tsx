@@ -5,19 +5,22 @@ import { Settings } from 'lucide-react'
 import { APP_WIDTH } from './appLayout'
 
 interface AppHeaderProps {
-  currentPage: 'dashboard' | 'settings'
+  currentPage: 'dashboard' | 'settings' | 'report'
   /** Signed out on the dashboard: Log in / Sign up instead of Settings */
   guest?: boolean
+  /** Guests: where Log in / Sign up return to (default /dashboard) */
+  next?: string
 }
 
-export default function AppHeader({ currentPage, guest = false }: AppHeaderProps) {
+export default function AppHeader({ currentPage, guest = false, next = '/dashboard' }: AppHeaderProps) {
+  const back = encodeURIComponent(next)
   return (
     <header
       className="sticky top-0 z-10 px-6 py-4"
       style={{ backgroundColor: '#0f0f0f', borderBottom: '1px solid #1a1a1a' }}
     >
       {/* Lined up with the page body: the dashboard's widens from lg up, Settings' doesn't */}
-      <div className={`${currentPage === 'dashboard' ? APP_WIDTH : 'max-w-4xl'} mx-auto flex items-center justify-between`}>
+      <div className={`${currentPage !== 'settings' ? APP_WIDTH : 'max-w-4xl'} mx-auto flex items-center justify-between`}>
         <Link href="/" className="font-black text-white text-lg tracking-tight">
           Liveability
         </Link>
@@ -40,10 +43,10 @@ export default function AppHeader({ currentPage, guest = false }: AppHeaderProps
           )}
           {guest && (
             <>
-              <Link href="/auth?next=%2Fdashboard" className="text-xs font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
+              <Link href={`/auth?next=${back}`} className="text-xs font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
                 Log in
               </Link>
-              <Link href="/auth?mode=signup&next=%2Fdashboard" className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white" style={{ backgroundColor: '#f97316' }}>
+              <Link href={`/auth?mode=signup&next=${back}`} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white" style={{ backgroundColor: '#f97316' }}>
                 Sign up
               </Link>
             </>

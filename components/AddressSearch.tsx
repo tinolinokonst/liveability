@@ -1,17 +1,18 @@
 "use client"
 
 import { useState, useEffect, useId, useRef } from 'react'
-import { ArrowLeft, Check, HardHat } from 'lucide-react'
+import { ArrowLeft, HardHat } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { capture } from '@/lib/analytics'
 import { useFeatureFlags } from './FeatureFlags'
 import { buildMetrics } from '@/lib/metrics'
+import { fetchAddressReport } from '@/lib/addressReport'
 import { AQIResult } from '@/lib/airquality'
 import { countryOf } from '@/lib/country'
 import { providersFor } from '@/lib/providers'
 import { usePlaceSuggestions, type PlaceSuggestion } from '@/lib/usePlaceSuggestions'
 import SuggestionList from './SuggestionList'
-import { saveAddress, saveUsArea, setWatch } from '@/lib/savedAddresses'
+import { findSavedNear, saveAddress, saveUsArea, setWatch } from '@/lib/savedAddresses'
 import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { SignupButtons, useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
@@ -19,6 +20,8 @@ import { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from '@/lib/t
 import AddressResults from './AddressResults'
 import CoverageComingSoon from './CoverageComingSoon'
 import ResultsHeader from './ResultsHeader'
+import SaveHeart, { useSavedState } from './SaveHeart'
+import ShareButton from './ShareButton'
 
 interface AddressSearchProps {
   onAdd?: (metrics: AddressMetrics) => void
@@ -68,8 +71,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   const [unscored, setUnscored] = useState<GeoLocation | null>(null)
   const [radius, setRadius] = useState(800)
   const flags = useFeatureFlags()
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  // The place on screen (scored or not), and whether it's saved (heart button)
+  const shownLocation = result?.location ?? unscored
+  const { savedId, setSavedId, busy: saving, setBusy: setSaving, remove: unsave } = useSavedState(userId, shownLocation ?? null)
 
   const autocompleteSelectedRef = useRef(false)
   const placeholder = flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'
@@ -132,7 +136,6 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     setSearchedAddress(trimmed)
     setResult(null)
     setUnscored(null)
-    setSaved(false)
 
     try {
       const location = await geocodeAddress(address.trim())
@@ -144,31 +147,15 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       }
 
       // Each metric comes from the address's country's provider (lib/providers.ts)
-      const providers = providersFor(countryOf(location))
-      if (!providers) {
+      const report = await fetchAddressReport(address.trim(), location, searchRadius, { radon: flags.radon })
+      if (!report) {
         setUnscored(location)
         return
       }
-      const { lat, lng } = location
-
-      const [aqi, cityAqiResult, amenity, crime, sunlight, noise, census, nearest, transitCh, risks] = await Promise.all([
-        providers.airQuality(lat, lng),
-        providers.referenceAirQuality(lat, lng),
-        providers.amenities(lat, lng, searchRadius),
-        providers.safety(lat, lng),
-        providers.sunlight(lat, lng),
-        providers.noise(lat, lng),
-        providers.community(lat, lng),
-        providers.nearestEssentials(lat, lng),
-        providers.transit(lat, lng),
-        providers.risks(lat, lng, { radon: flags.radon }),
-      ])
-
-      setAqiData(aqi)
-      setAmenityData(amenity)
-      setCrimeData(crime)
-      const baseResult = buildMetrics(address.trim(), location, aqi, amenity, crime, sunlight, noise, census, nearest, transitCh, undefined, risks)
-      setResult(cityAqiResult != null ? { ...baseResult, cityAqi: cityAqiResult.aqi, cityAqiName: cityAqiResult.name } : baseResult)
+      setAqiData(report.aqi)
+      setAmenityData(report.amenity)
+      setCrimeData(report.crime)
+      setResult(report.metrics)
       capture('address_search_completed', { guest: !userId })
     } catch (err) {
       if (err instanceof GuestLimitError) setGuestLimited(true)
@@ -241,14 +228,23 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
 
     setSaving(true)
     try {
+      const point = (result?.location ?? unscored)!
+      // Already saved (say, before signing up on another device): don't save twice
+      const existing = await findSavedNear(point.lat, point.lng).catch(() => null)
+      if (existing) {
+        if (opts.watch && result) await setWatch(existing, true)
+        setSavedId(existing)
+        return true
+      }
       if (result) {
         const row = await saveAddress(userId, result)
         if (opts.watch) await setWatch(row.id, true)
+        setSavedId(row.id)
       } else if (unscored) {
         // US addresses: stored like a US area, reopened with live US data
-        await saveUsArea(userId, { label: unscored.formattedAddress, state: unscored.us?.stateAbbr ?? '', location: unscored, place: 'address' })
+        const row = await saveUsArea(userId, { label: unscored.formattedAddress, state: unscored.us?.stateAbbr ?? '', location: unscored, place: 'address' })
+        setSavedId(row.id)
       }
-      setSaved(true)
       capture('address_saved')
       return true
     } catch (err) {
@@ -280,21 +276,32 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     clearPendingAction()
     const watch = pending.action === 'watch'
     handleSave({ watch }).then(ok => {
-      if (ok) notify(watch ? 'Address saved, construction watch on' : 'Address saved')
+      if (!ok) return
+      capture('signup_completed_from_prompt', { feature: pending.action })
+      notify(watch ? 'Address saved, construction watch on' : 'Address saved')
     })
     // handleSave reads the current result; these are the triggers
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, searchedAddress, loading, result, unscored])
 
-  const saveButton = (
-    <button
-      onClick={() => (userId ? handleSave() : guestSave())}
-      disabled={saving || saved}
-      className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
-      style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
-    >
-      {saved ? <>Saved <Check size={14} /></> : saving ? 'Saving...' : 'Save this address'}
-    </button>
+  async function toggleSave() {
+    if (!userId) return guestSave()
+    if (savedId) {
+      await unsave().then(() => notify('Removed from saved addresses'), () => setError('Failed to remove the address'))
+    } else if (await handleSave()) {
+      notify('Address saved')
+    }
+  }
+
+  const saveButton = <SaveHeart saved={!!savedId} busy={saving} onClick={toggleSave} />
+
+  // Public read-only link to this report (/r/<id>); the server finds its address
+  const shareButton = shownLocation && (
+    <ShareButton
+      key={`${shownLocation.lat},${shownLocation.lng}`}
+      country={countryOf(shownLocation)}
+      report={{ lat: shownLocation.lat, lng: shownLocation.lng }}
+    />
   )
 
   return (
@@ -396,7 +403,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       {/* Resolved in a country that isn't fully scored yet (the US, for now) */}
       {unscored && !loading && (
         <>
-          <div className="flex justify-end">{saveButton}</div>
+          <div className="flex justify-end gap-2 sm:gap-3">{saveButton}{shareButton}</div>
           <CoverageComingSoon location={unscored} />
         </>
       )}
@@ -434,6 +441,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
             title={result.location.formattedAddress}
             actions={<>
               {saveButton}
+              {shareButton}
               {/* Signed in, the watch is switched on from Saved Addresses */}
               {!userId && (
                 <button

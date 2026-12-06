@@ -41,6 +41,12 @@ export interface AnalyticsEvents {
   map_fullscreen_opened: undefined
   radius_changed: { radius: number }
   address_saved: undefined
+  /** Share link created and handed to the share sheet or copied */
+  report_shared: { country: 'CH' | 'US' }
+  /** A /r/<id> shared report was opened */
+  shared_report_viewed: { country: 'CH' | 'US' }
+  /** The action a guest asked for before signing up was completed after sign-in */
+  signup_completed_from_prompt: { feature: SignupFeatureName }
   comparison_viewed: { count: number }
   ai_match_submitted: undefined
   ai_match_result_clicked: { rank: number }
@@ -79,9 +85,20 @@ function scrubUrls(props: Record<string, unknown> | undefined) {
   }
 }
 
+/**
+ * A shared report's page title names its address ("Liveability report: …"),
+ * and posthog-js copies document.title onto every $pageview. Replace it.
+ */
+function scrubTitle(props: Record<string, unknown> | undefined) {
+  if (!props || typeof props.title !== 'string') return
+  const path = typeof window === 'undefined' ? '' : window.location.pathname
+  if (path.startsWith('/r/') || props.title.startsWith('Liveability report:')) props.title = 'Shared report'
+}
+
 function beforeSend(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event
   scrubUrls(event.properties)
+  scrubTitle(event.properties)
   scrubUrls(event.$set as Record<string, unknown> | undefined)
   scrubUrls(event.$set_once as Record<string, unknown> | undefined)
   return event

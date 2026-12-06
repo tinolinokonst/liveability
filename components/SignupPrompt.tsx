@@ -12,7 +12,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bookmark, HardHat, Sparkles, Lock, X } from 'lucide-react'
+import { Bookmark, HardHat, Heart, Sparkles, Lock, X } from 'lucide-react'
 import Modal from './motion/Modal'
 import { capture } from '@/lib/analytics'
 import {
@@ -27,7 +27,7 @@ import {
 interface PromptCopy { title: string; body: string; icon: typeof Lock }
 
 export const PROMPT_COPY: Record<SignupFeature, PromptCopy> = {
-  save: { title: 'Save this address', body: 'Create a free account to keep it, and come back to it any time.', icon: Bookmark },
+  save: { title: 'Save this address', body: 'Create a free account to save and compare addresses.', icon: Heart },
   watch: { title: 'Get an email when construction starts nearby', body: "Create a free account and we'll email you when a building permit is published within 300 m of this address.", icon: HardHat },
   ai_match: { title: 'AI Match', body: 'AI Match finds neighborhoods from a plain-English description. Free with an account.', icon: Sparkles },
   saved_tab: { title: 'Keep the places you are considering', body: 'Save addresses and areas to come back to them, refresh their data and compare them. Free with an account.', icon: Bookmark },

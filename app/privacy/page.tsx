@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 26, 2026</p>
+        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: December 6, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -56,10 +56,32 @@ export default function PrivacyPage() {
               or store your password directly.
             </p>
             <p>
-              If you save addresses, those addresses and their liveability scores at
-              the time of saving are stored in our database and associated with your
-              account. We also record basic server logs (request timestamps, IP
+              If you save addresses, those addresses, their coordinates and their
+              liveability scores at the time of saving are stored in our database against
+              your account. Only you can see them — the database itself lets an account
+              read only its own saved addresses — and we use them only to show you your
+              saved places and, if you turn it on, for construction watch. They stay until
+              you remove them, and are deleted when you delete your account. We also record basic server logs (request timestamps, IP
               addresses) as part of normal hosting operations via Vercel.
+            </p>
+            <p>
+              If you use <strong className="text-white">Share</strong> on a report, we create a
+              link (liveability.live/r/&hellip;) and store only what is needed to rebuild the
+              report: the address as shown, its coordinates, the country, the time the link
+              was created and, if you are signed in, your account&apos;s internal ID (as a
+              guest, no ID is stored). The report itself is not stored; it is fetched fresh
+              each time the link is opened. Anyone who has the link can open the report,
+              without an account, so share it only with people you are happy to show that
+              address to. The ID in the link is random, links are not listed anywhere on the
+              site or in our sitemap, and the page asks search engines not to index it.
+              Apps that show link previews, such as messaging apps, display the address in
+              the preview, because it is the page&apos;s title. We use these records only to
+              show the shared report — never for advertising. Links do not expire: they are
+              kept until you ask us to delete one, by emailing us the link at the address
+              below. Deleting your account does not delete the links you shared; it removes
+              your account ID from them, so a link someone has already received keeps
+              working. If you want your links removed as well, ask us before you delete
+              your account, as afterwards they are no longer tied to you.
             </p>
             <p>
               If you turn on <strong className="text-white">construction watch</strong> for a
@@ -133,15 +155,20 @@ export default function PrivacyPage() {
               , hosted in its EU cloud (Frankfurt) and reached through our own domain
               (liveability.live/ingest). It records which pages you visit and a
               fixed set of product events — for example that a search finished, a metric
-              was opened, the amenity radius changed, an address was saved, or a comparison
-              was viewed. Those events carry no personal data: never the address you
-              searched, your email, or any income or household value. If you are signed
+              was opened, the amenity radius changed, an address was saved, a report was shared
+              or a shared report was opened, or a comparison was viewed. Those events carry
+              no personal data: never the address you searched, saved or shared, your email,
+              or any income or household value. The share events carry only the country (CH
+              or US). Page views record the page&apos;s web address without its query string;
+              for a shared report that includes the link&apos;s random ID, but we replace the
+              page title, which names the address. If you are signed
               in, events are linked to your account&apos;s internal ID (not your email) so we
               can see how one person moves through the product. PostHog also records
               session replays — a reconstruction of how the page changed while you used
               it. In replays every text field is masked, the income field is not recorded
-              at all, the text of the Monthly Budget and of AI Match answers is masked, and
-              request contents are not captured, so your income is never captured in any
+              at all, the text of the Monthly Budget and of AI Match answers is masked, as
+              is the address heading of a shared report, and request contents are not
+              captured, so your income is never captured in any
               form. PostHog runs cookieless: it sets no cookies and writes nothing to your
               browser&apos;s storage, so a new visit starts anonymous. If your browser
               sends Do Not Track or Global Privacy Control, PostHog records nothing.
@@ -188,6 +215,8 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-semibold text-white">How we use your information</h2>
             <ul className="list-disc space-y-1 pl-5">
               <li>Provide and operate the Service, including generating scores</li>
+              <li>Show your saved addresses to you, and a shared report to anyone who has
+                its link</li>
               <li>Authenticate your account and keep it secure</li>
               <li>Apply rate limits so the Service stays available: per account when
                 you&apos;re signed in, and per connection for guests (and for the
@@ -339,6 +368,7 @@ export default function PrivacyPage() {
               data, including your construction watches and the record of alerts we sent
               you. To stop a single watch, use the link in any alert or the switch on
               the saved address. To leave the US waitlist, email us and we will delete your entry.
+              To delete a shared link, email us the link and we will delete it.
               You can also request
               access to, correction of, or deletion of your personal information by
               contacting us. You can control cookies through your browser settings,
@@ -357,7 +387,10 @@ export default function PrivacyPage() {
               Service or as required by law. PostHog events and session replays are kept
               according to our PostHog plan&apos;s retention period and then deleted, and
               you can ask us to delete those linked to your account. Saved addresses are readable only by the
-              account that created them, enforced at the database level. We rely on
+              account that created them, enforced at the database level, and are kept until
+              you remove them or delete your account. Shared links have no automatic
+              expiry: they are kept until you ask us to delete them. Their records can be
+              read only by our server, not directly by any visitor or account. We rely on
               reputable providers to store data securely, but no method of
               transmission or storage is completely secure, and we cannot guarantee
               absolute security.

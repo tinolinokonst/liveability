@@ -28,8 +28,9 @@ export function isCountryCode(v: unknown): v is CountryCode {
   return v === 'CH' || v === 'US'
 }
 
-// Generous boxes, only for inferring the country of coordinates that came
-// without one (e.g. older saved addresses). Never used to validate input.
+// Generous boxes, for inferring the country of coordinates that came without
+// one (e.g. older saved addresses), and as a coarse sanity check on the
+// coordinates of a shared report (app/api/share). Not a precise border.
 const BOXES: Record<CountryCode, Array<{ minLat: number; maxLat: number; minLng: number; maxLng: number }>> = {
   CH: [{ minLat: 45.7, maxLat: 47.9, minLng: 5.8, maxLng: 10.6 }],
   US: [

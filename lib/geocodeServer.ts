@@ -100,6 +100,41 @@ function shape(r: GoogleResult, country: CountryCode) {
   }
 }
 
+/**
+ * Coordinates → US street address, with the same Google Geocoding API (and
+ * key) as resolveAddress, in reverse. Only street-level results count, and
+ * only in the US; null when there is none. Throws UpstreamError (or a network
+ * error) when Google can't be reached.
+ */
+export async function reverseGeocodeUs(lat: number, lng: number, key: string): Promise<string | null> {
+  const params = new URLSearchParams({
+    latlng: `${lat},${lng}`,
+    result_type: 'street_address|premise|subpremise',
+    language: 'en',
+    key,
+  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`, { signal: controller.signal })
+    if (!res.ok) {
+      console.error(`[geocoding] reverse upstream HTTP ${res.status}`)
+      throw new UpstreamError()
+    }
+    const data = await res.json()
+    if (data.status === 'ZERO_RESULTS') return null
+    if (data.status !== 'OK') {
+      // error_message can name the key / project: logged, never echoed
+      console.error(`[geocoding] reverse upstream: ${data.status}${data.error_message ? `: ${data.error_message}` : ''}`)
+      throw new UpstreamError()
+    }
+    const top = (data.results as GoogleResult[] | undefined)?.find(r => countryOfResult(r) === 'US')
+    return top?.formatted_address?.trim() || null
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 export interface ResolvedAddress {
   status: 'OK' | 'ZERO_RESULTS' | 'ERROR'
   results: Array<ReturnType<typeof shape> & { us?: UsGeography | null }>

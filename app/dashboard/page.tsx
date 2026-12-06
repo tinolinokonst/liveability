@@ -108,7 +108,10 @@ function Dashboard() {
     if (pending?.action !== 'save-us-area') return
     clearPendingAction()
     saveUsArea(userId, pending)
-      .then(() => notify('Area saved'))
+      .then(() => {
+        capture('signup_completed_from_prompt', { feature: 'save' })
+        notify('Area saved')
+      })
       .catch(() => notify("Couldn't save the area. Please try again."))
   }, [userId])
 

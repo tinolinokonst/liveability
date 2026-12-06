@@ -6,6 +6,8 @@
 // Both are public, key-free federal services. swisstopo requires source attribution
 // wherever its data is shown ("Source: Federal Office of Topography swisstopo").
 
+import { toLv95 } from './lv95'
+
 const WMS_BASE = 'https://wms.geo.admin.ch/'
 const IDENTIFY_BASE = 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify'
 const TIMEOUT_MS = 8000
@@ -119,4 +121,56 @@ export async function findCommune(lat: number, lng: number): Promise<{
 
   if (!commune || !canton || !Number.isFinite(bfsNumber)) return null
   return { commune, bfsNumber, canton }
+}
+
+// ─── reverse geocoding (Swiss shared reports) ────────────────────────────────
+
+/** GWR building status codes for buildings that stand: under construction, existing */
+const STANDING = new Set([1003, 1004])
+const REVERSE_MAX_M = 100
+
+/**
+ * The postal address of the building entrance nearest a coordinate, from the
+ * Federal Register of Buildings and Dwellings (GWR, layer
+ * ch.bfs.gebaeude_wohnungs_register), e.g. "Bahnhofstrasse 9, 8001 Zürich".
+ * Null when no standing building with an address is within ~100 m; throws
+ * when geo.admin.ch can't be reached. Source: Federal Statistical Office, GWR.
+ */
+export async function reverseGeocodeCh(lat: number, lng: number): Promise<string | null> {
+  const d = 0.001 // ±~75–110 m, searched at 200 px: the 100 px tolerance covers it
+  const params = new URLSearchParams({
+    geometryType: 'esriGeometryPoint',
+    geometry: `${lng},${lat}`,
+    sr: '4326',
+    tolerance: '100',
+    mapExtent: `${lng - d},${lat - d},${lng + d},${lat + d}`,
+    imageDisplay: '200,200,96',
+    returnGeometry: 'false',
+    layers: 'all:ch.bfs.gebaeude_wohnungs_register',
+    lang: 'de',
+  })
+  const data = await fetchJsonWithTimeout(`${IDENTIFY_BASE}?${params.toString()}`)
+  const results = (data as { results?: Array<{ attributes?: Record<string, unknown> }> } | null)?.results
+  // Unreachable or malformed: an outage, not "no address here"
+  if (!Array.isArray(results)) throw new Error('geo.admin.ch identify unavailable')
+
+  const here = toLv95(lat, lng)
+  let best: { address: string; dist: number } | null = null
+  for (const r of results) {
+    const a = r.attributes ?? {}
+    const street = Array.isArray(a.strname) ? a.strname[0] : a.strname
+    const number = a.deinr
+    const plz = Number(a.dplz4)
+    const town = a.dplzname
+    const e = Number(a.dkode ?? a.gkode)
+    const n = Number(a.dkodn ?? a.gkodn)
+    if (!STANDING.has(Number(a.gstat))) continue
+    if (typeof street !== 'string' || !street || typeof town !== 'string' || !town || !Number.isFinite(plz)) continue
+    if (!Number.isFinite(e) || !Number.isFinite(n)) continue
+    const dist = Math.hypot(e - here.e, n - here.n)
+    if (dist > REVERSE_MAX_M || (best && dist >= best.dist)) continue
+    const num = typeof number === 'string' || typeof number === 'number' ? String(number).trim() : ''
+    best = { address: `${street}${num ? ` ${num}` : ''}, ${plz} ${town}`, dist }
+  }
+  return best?.address ?? null
 }

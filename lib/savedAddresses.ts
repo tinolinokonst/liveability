@@ -114,3 +114,22 @@ export async function deleteSavedAddress(id: string): Promise<void> {
 
   if (error) throw error
 }
+
+/**
+ * The id of the signed-in user's saved address or area at (about) this point,
+ * within ~10 m, or null. Used by the heart button to show and toggle the
+ * saved state, and to avoid saving the same place twice.
+ */
+export async function findSavedNear(lat: number, lng: number): Promise<string | null> {
+  const supabase = createClient()
+  const d = 0.0001
+  const { data, error } = await supabase
+    .from('saved_addresses')
+    .select('id')
+    .gte('lat', lat - d).lte('lat', lat + d)
+    .gte('lng', lng - d).lte('lng', lng + d)
+    .limit(1)
+
+  if (error) throw error
+  return (data?.[0] as { id: string } | undefined)?.id ?? null
+}
