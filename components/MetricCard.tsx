@@ -35,7 +35,7 @@ function qualityColor(score: number): string {
   return '#ef4444'
 }
 
-function qualityLabel(score: number): string {
+export function qualityLabel(score: number): string {
   if (score >= 70) return 'Good'
   if (score >= 40) return 'Fair'
   return 'Poor'

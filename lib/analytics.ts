@@ -41,6 +41,10 @@ export interface AnalyticsEvents {
   search_validation_failed: undefined
   metric_opened: { metric: string }
   map_fullscreen_opened: undefined
+  /** A report card was hovered or tapped and the report map moved to it */
+  map_layer_focused: { cardId: string }
+  /** A pill in the report's section nav was clicked */
+  section_nav_clicked: { section: string }
   radius_changed: { radius: number }
   address_saved: undefined
   /** Share link created and handed to the share sheet or copied */

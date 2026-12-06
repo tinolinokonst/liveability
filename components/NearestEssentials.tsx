@@ -22,7 +22,7 @@ interface Category {
   placesKey: keyof AmenityPlaces
 }
 
-const CATEGORIES: Category[] = [
+export const ESSENTIAL_CATEGORIES: Category[] = [
   { key: 'trainStation', label: 'Train Station', icon: Train,       metricKey: 'transit',     placesKey: 'transit' },
   { key: 'busStop',      label: 'Bus Stop',      icon: Bus,         metricKey: 'transit',     placesKey: 'transit' },
   { key: 'grocery',      label: 'Grocery',       icon: ShoppingCart, metricKey: 'grocery',    placesKey: 'grocery' },
@@ -67,8 +67,8 @@ export default function NearestEssentials({ data, metrics, center }: Props) {
           Closest to this address regardless of search radius (up to {data.searchRadiusKm}km)
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-          {CATEGORIES.map(cat => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-1.5">
+          {ESSENTIAL_CATEGORIES.map(cat => {
             const item = data[cat.key]
             const Icon = cat.icon
             return (

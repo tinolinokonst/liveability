@@ -1,7 +1,7 @@
 "use client"
 
-// Surface Runoff, Hail, Earthquake and Windstorm cards for the Swiss Risks
-// section (rendered by RiskCards). Each shows only the class its federal map
+// Surface Runoff, Hail, Earthquake and Windstorm cards for the Swiss Natural
+// hazards section (rendered by AddressResults). Each shows only the class its federal map
 // defines at this address; data and wording live in lib/swissHazards.ts.
 // None of them affect the Liveability Score.
 
@@ -11,6 +11,7 @@ import { Activity, CloudHail, Droplets, Wind } from 'lucide-react'
 import MetricInfoModal from './MetricInfoModal'
 import { CardShell } from './RiskCards'
 import type { LegendItem, WmsOverlay } from './MetricInfoMap'
+import type { ReportLayers } from './report/layers'
 import {
   boundsAround,
   formatCm,
@@ -346,3 +347,23 @@ export function swissHazardCards(r: { runoff?: RunoffResult; hail?: HailResult; 
   ]
 }
 
+/**
+ * The same federal overlays for the report map, for each card that has one
+ * (the conditions mirror the cards': no map behind a "no data" card)
+ */
+export function swissHazardLayers(r: { runoff?: RunoffResult; hail?: HailResult; earthquake?: EarthquakeResult; windstorm?: WindstormResult }, center: Center): ReportLayers {
+  const layers: ReportLayers = {}
+  if (r.runoff && r.runoff.status !== 'unavailable') {
+    layers.runoff = { label: 'Overland flow map · FOEN', wmsOverlay: overlay(RUNOFF_LAYER, 'Overland flow map: FOEN', center, 0.6), fitRadiusMeters: 250 }
+  }
+  if (r.hail?.status === 'ok' && r.hail.sizes[HAIL_HEADLINE_YEARS] !== null) {
+    layers.hail = { label: 'Hail hazard · MeteoSwiss', wmsOverlay: overlay(hailLayer(HAIL_HEADLINE_YEARS), 'Hail hazard: MeteoSwiss', center, 20), fitRadiusMeters: 10000 }
+  }
+  if (r.earthquake?.status === 'ok' && r.earthquake.zone) {
+    layers.seismic = { label: 'Seismic zones · SIA 261', wmsOverlay: overlay(SEISMIC_ZONE_LAYER, 'Seismic zones SIA 261: FOEN', center, 25), fitRadiusMeters: 15000 }
+  }
+  if (r.windstorm?.status === 'ok' && r.windstorm.gusts.some(g => g.years === GUST_HEADLINE_YEARS)) {
+    layers.windstorm = { label: 'Windstorm hazard · FOEN', wmsOverlay: overlay(GUST_MAP_LAYER, 'Windstorm hazard: FOEN', center, 20), fitRadiusMeters: 10000 }
+  }
+  return layers
+}

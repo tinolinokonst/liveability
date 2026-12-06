@@ -117,3 +117,9 @@ input[type="range"]::-moz-range-thumb {
 .leaflet-popup-close-button:hover {
   color: #ffffff !important;
 }
+
+/* Report: the card the map is showing (components/report/ReportContext MapCard).
+   A ring, not a border colour: the cards set their border inline. */
+.report-card[data-map-active] > :first-child {
+  box-shadow: 0 0 0 1px #f97316;
+}

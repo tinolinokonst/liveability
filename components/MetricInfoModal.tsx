@@ -11,8 +11,8 @@ import Modal from './motion/Modal'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
-const CRIME_RADIUS_METERS = 1000
-const AQI_CONTEXT_RADIUS_METERS = 5000
+export const CRIME_RADIUS_METERS = 1000
+export const AQI_CONTEXT_RADIUS_METERS = 5000
 
 const POLYGON_METRIC_COLOR: Partial<Record<MetricKey, string>> = {
   green:      '#22c55e',
@@ -35,7 +35,7 @@ const AMENITY_NOUN: Partial<Record<MetricKey, string>> = {
   parking:    'parking options',
 }
 
-function nearestFromEssentials(
+export function nearestFromEssentials(
   metricKey: MetricKey,
   ess: NearestEssentials
 ): NearestEssentialItem | null {

@@ -1,12 +1,11 @@
 "use client"
 
 import { useState } from 'react'
-import { StaggerGrid } from './motion'
 import { Users, TrendingUp, ShieldCheck, Home } from 'lucide-react'
 import MetricCard from './MetricCard'
 import MetricInfoModal from './MetricInfoModal'
 import { CardShell } from './RiskCards'
-import { CardSkeleton, NEUTRAL, ordinal, Row, SectionTitle, UnavailableCard } from './UsMetricCards'
+import { NEUTRAL, ordinal, Row, UnavailableCard } from './UsMetricCards'
 import { HUD_RENT_LABEL, SAFETY_LEVEL_LABEL, UNAVAILABLE, usd } from '@/lib/usMetrics'
 import type { AcsFigures, UsCommunityResult, UsRentResult, UsSafetyResult } from '@/lib/types'
 
@@ -14,7 +13,7 @@ const num = (n: number | null | undefined, f: (n: number) => string = n => n.toL
 
 // ─── community (Census ACS) ──────────────────────────────────────────────────
 
-function CommunityCard({ c }: { c: UsCommunityResult }) {
+export function CommunityCard({ c }: { c: UsCommunityResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: US Census Bureau, American Community Survey'
   if (c.status !== 'ok' || !c.tract) {
@@ -84,7 +83,7 @@ function CommunityCard({ c }: { c: UsCommunityResult }) {
 
 // ─── upward mobility (Opportunity Atlas) ─────────────────────────────────────
 
-function MobilityCard({ c }: { c: UsCommunityResult }) {
+export function MobilityCard({ c }: { c: UsCommunityResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: Opportunity Insights, The Opportunity Atlas'
   if (c.mobilityStatus !== 'ok' || !c.mobility) {
@@ -153,7 +152,7 @@ function ratioText(local: number | null, ref: number | null): string {
   return r >= 1 ? `${(Math.round(r * 10) / 10).toLocaleString('en-US')}× the US rate` : `${Math.round((1 - r) * 100)} % below the US rate`
 }
 
-function SafetyCard({ s }: { s: UsSafetyResult }) {
+export function SafetyCard({ s }: { s: UsSafetyResult }) {
   const footer = `Source: FBI Crime Data Explorer · ${SAFETY_LEVEL_LABEL}`
   if (s.status !== 'ok' || !s.rates || s.score === null || !s.agency) {
     return (
@@ -217,7 +216,7 @@ function SafetyCard({ s }: { s: UsSafetyResult }) {
 
 const BEDROOM_LABEL = ['Studio', '1 bedroom', '2 bedrooms', '3 bedrooms', '4 bedrooms']
 
-function RentCard({ r }: { r: UsRentResult }) {
+export function RentCard({ r }: { r: UsRentResult }) {
   const [open, setOpen] = useState(false)
   const footer = `Source: HUD ${r.fiscalYear} Fair Market Rents`
   if (r.status !== 'ok' || !r.byBedrooms) {
@@ -262,20 +261,3 @@ function RentCard({ r }: { r: UsRentResult }) {
     </>
   )
 }
-
-// ─── section ─────────────────────────────────────────────────────────────────
-
-export function UsCommunitySection({ community, safety, rent }: { community?: UsCommunityResult; safety?: UsSafetyResult; rent?: UsRentResult }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <SectionTitle>Cost, community &amp; safety</SectionTitle>
-      <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {rent ? <RentCard r={rent} /> : <CardSkeleton />}
-        {safety ? <SafetyCard s={safety} /> : <CardSkeleton />}
-        {community ? <CommunityCard c={community} /> : <CardSkeleton />}
-        {community ? <MobilityCard c={community} /> : <CardSkeleton />}
-      </StaggerGrid>
-    </div>
-  )
-}
-

@@ -1,14 +1,11 @@
 "use client"
 
 import { useState } from 'react'
-import { StaggerGrid } from './motion'
 import dynamic from 'next/dynamic'
 import { Mountain, FlaskConical, TriangleAlert, Radiation } from 'lucide-react'
 import MetricInfoModal from './MetricInfoModal'
-import { swissHazardCards } from './SwissHazardCards'
-import { useFeatureFlags } from './FeatureFlags'
-import type { LegendItem } from './MetricInfoMap'
-import type { ContaminatedSite, ContaminationResult, HazardResult, NearestAmenity, RisksResult } from '@/lib/types'
+import type { LegendItem, WmsOverlay } from './MetricInfoMap'
+import type { ContaminatedSite, ContaminationResult, HazardResult, NearestAmenity } from '@/lib/types'
 import {
   contaminationPenalty,
   hazardPenalty,
@@ -175,11 +172,28 @@ const HAZARD_LEGEND: LegendItem[] = [
   { color: ZONE_INFO.residual.color, label: 'Yellow-white: residual', shape: 'square' },
 ]
 
-function HazardCard({ h, center }: { h: HazardResult; center: { lat: number; lng: number } }) {
+/** The canton's hazard map around the address (modal map and report map) */
+export function hazardOverlay(h: HazardResult, center: { lat: number; lng: number }): WmsOverlay {
+  return {
+    url: HAZARD_WMS,
+    layers: HAZARD_OVERLAY_LAYER,
+    attribution: `Hazard map: Canton of ${h.cantonName ?? h.canton} via geodienste.ch`,
+    bounds: [
+      [center.lat - OVERLAY_HALF_LAT, center.lng - OVERLAY_HALF_LNG],
+      [center.lat + OVERLAY_HALF_LAT, center.lng + OVERLAY_HALF_LNG],
+    ],
+  }
+}
+
+/** Only the canton's own data may be shown, so no map for uncovered cantons */
+export function hazardHasMap(h: HazardResult): boolean {
+  return h.status === 'ok' || h.status === 'not_mapped'
+}
+
+export function HazardCard({ h, center }: { h: HazardResult; center: { lat: number; lng: number } }) {
   const [open, setOpen] = useState(false)
   const text = hazardCardText(h)
-  // Only the canton's own data may be shown, so no modal map for uncovered cantons
-  const canOpen = h.status === 'ok' || h.status === 'not_mapped'
+  const canOpen = hazardHasMap(h)
 
   return (
     <>
@@ -193,15 +207,7 @@ function HazardCard({ h, center }: { h: HazardResult; center: { lat: number; lng
             <MetricInfoMap
               center={center}
               centerLabel="This address"
-              wmsOverlay={{
-                url: HAZARD_WMS,
-                layers: HAZARD_OVERLAY_LAYER,
-                attribution: `Hazard map: Canton of ${h.cantonName ?? h.canton} via geodienste.ch`,
-                bounds: [
-                  [center.lat - OVERLAY_HALF_LAT, center.lng - OVERLAY_HALF_LNG],
-                  [center.lat + OVERLAY_HALF_LAT, center.lng + OVERLAY_HALF_LNG],
-                ],
-              }}
+              wmsOverlay={hazardOverlay(h, center)}
               legend={HAZARD_LEGEND}
             />
           }
@@ -266,7 +272,7 @@ function contaminationSummary(c: ContaminationResult): React.ReactNode {
   return <strong className="text-white">No registered contaminated site at this address or within {c.radiusM} m.</strong>
 }
 
-function siteMarkers(sites: ContaminatedSite[]): NearestAmenity[] {
+export function siteMarkers(sites: ContaminatedSite[]): NearestAmenity[] {
   return sites.map(s => ({
     name: SITE_TYPE_LABEL[s.type],
     distanceKm: s.distanceM / 1000,
@@ -279,7 +285,7 @@ function siteMarkers(sites: ContaminatedSite[]): NearestAmenity[] {
   }))
 }
 
-function ContaminationCard({ c, center }: { c: ContaminationResult; center: { lat: number; lng: number } }) {
+export function ContaminationCard({ c, center }: { c: ContaminationResult; center: { lat: number; lng: number } }) {
   const [open, setOpen] = useState(false)
   const text = contaminationCardText(c)
   const canOpen = c.status === 'ok'
@@ -328,7 +334,7 @@ function ContaminationCard({ c, center }: { c: ContaminationResult; center: { la
 // An area statistic for a 1 km pixel. Every sentence says "homes in this
 // 1 km area" — never the building — and carries FOPH's exact attribution.
 
-function RadonCard({ r, center }: { r: RadonResult; center: { lat: number; lng: number } }) {
+export function RadonCard({ r, center }: { r: RadonResult; center: { lat: number; lng: number } }) {
   const [open, setOpen] = useState(false)
 
   if (r.status !== 'ok' || r.probability === null || !r.band || !r.confidence) {
@@ -430,21 +436,5 @@ function RadonCard({ r, center }: { r: RadonResult; center: { lat: number; lng: 
         />
       )}
     </>
-  )
-}
-
-// ─── section ─────────────────────────────────────────────────────────────────
-
-export default function RiskCards({ risks, center }: { risks: RisksResult; center: { lat: number; lng: number } }) {
-  // Flag checked here too: radon saved while the feature was on stays hidden when it's off
-  const { radon: radonOn } = useFeatureFlags()
-  return (
-    <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      <HazardCard h={risks.hazards} center={center} />
-      <ContaminationCard c={risks.contamination} center={center} />
-      {radonOn && risks.radon && <RadonCard r={risks.radon} center={center} />}
-      {/* Surface runoff, hail, earthquake, windstorm: federal maps, shown but never scored */}
-      {swissHazardCards(risks, center)}
-    </StaggerGrid>
   )
 }

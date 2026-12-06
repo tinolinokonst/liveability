@@ -1,16 +1,34 @@
 "use client"
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import MetricInfoModal from './MetricInfoModal'
+import { qualityLabel } from './MetricCard'
 import { UsMonthlyBudgetCard } from './UsBudget'
-import { UsCommunitySection } from './UsCommunityCards'
-import { UsDailyLifeSection } from './UsDailyLifeCards'
-import { NEUTRAL, UsEnvironmentSection, UsRisksSection } from './UsMetricCards'
-import { useUsResults } from './useUsResults'
-import { StaggerItem, StaggerScope } from './motion'
+import { CommunityCard, MobilityCard, RentCard, SafetyCard } from './UsCommunityCards'
+import { BroadbandCard, FoodCard, HealthCard, markersOf, SchoolsCard, TransitCard, WalkabilityCard } from './UsDailyLifeCards'
+import {
+  AirQualityCard,
+  airMonitorMarkers,
+  CardSkeleton,
+  EpaSitesCard,
+  epaMarkers,
+  FloodCard,
+  NEUTRAL,
+  NoiseCard,
+  NriCard,
+  SunlightCard,
+  WeatherCard,
+  WildfireCard,
+} from './UsMetricCards'
+import UsDataCentersCard, { dataCenterMarkers } from './UsDataCentersCard'
+import { useUsResults, type UsResults as UsData } from './useUsResults'
+import { StaggerGrid, StaggerItem, StaggerScope } from './motion'
+import ReportLayout, { type ReportSection } from './report/ReportLayout'
+import { MapCard } from './report/ReportContext'
+import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { computeUsScore, type UsScore } from '@/lib/usScore'
-import type { GeoLocation } from '@/lib/types'
+import type { GeoLocation, UsNearby } from '@/lib/types'
 
 // Same bands and colours as the Swiss Liveability Score (AddressResults)
 function scoreLabel(score: number): string {
@@ -110,25 +128,170 @@ function ScoreBanner({ s }: { s: UsScore }) {
   )
 }
 
+// Card grids, sized for the report's left column (~55% of the page from 1024px)
+const GRID = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3'
+const MILE_M = 1609.344
+
+type Center = { lat: number; lng: number }
+
+// ─── report map layers ───────────────────────────────────────────────────────
+// The same markers the card modals draw, for the report map (components/report/layers.ts)
+
+function nearbyLayer(label: string, nearby: UsNearby, fromOsm: boolean): ReportMapLayer {
+  const outside = nearby.nearestOutside
+  return {
+    label: nearby.places.length
+      ? `${label} · ${nearby.places.length < nearby.count ? `nearest ${nearby.places.length} of ${nearby.count}` : nearby.count}`
+      : `${label} · none within ${Math.round(nearby.radiusKm / 1.609344 * 10) / 10} mi`,
+    markers: markersOf(nearby.places),
+    markersFromOsm: fromOsm,
+    radiusMeters: nearby.radiusKm * 1000,
+    nearestOutside: outside ? { lat: outside.lat, lng: outside.lng, name: outside.name ?? outside.kind, distanceKm: outside.distanceKm } : undefined,
+  }
+}
+
+function usLayers(d: Partial<UsData>): ReportLayers {
+  const layers: ReportLayers = {}
+  if (d.air?.status === 'ok') {
+    const markers = airMonitorMarkers(d.air)
+    if (markers.length) layers.airMonitors = { label: `Air monitors · ${markers.length}`, markers, markersFromOsm: false }
+  }
+  if (d.transit?.status === 'ok' && d.transit.stops && d.transit.score !== null) layers.transit = nearbyLayer('Transit stops', d.transit.stops, true)
+  if (d.schools?.status === 'ok' && d.schools.schools) layers.schools = nearbyLayer('Schools', d.schools.schools, false)
+  if (d.food?.grocery) layers.food = nearbyLayer('Grocery stores', d.food.grocery, true)
+  const epa = d.risks?.epa
+  if (epa?.status === 'ok') {
+    layers.epaSites = {
+      label: epa.sites.length ? `EPA-listed sites · ${epa.sites.length}` : `EPA-listed sites · none within ${epa.radiusMiles} mi`,
+      markers: epaMarkers(epa),
+      markersFromOsm: false,
+      radiusMeters: epa.radiusMiles * MILE_M,
+    }
+  }
+  const dc = d.dataCenters
+  if (dc?.status === 'ok') {
+    layers.dataCenters = {
+      label: `Data centers · ${dc.facilities.length} within ${dc.radiusMiles} mi`,
+      markers: dataCenterMarkers(dc),
+      markersFromOsm: dc.facilities.some(f => f.sources.some(s => s.source === 'pnnl')),
+      radiusMeters: dc.radiusMiles * MILE_M,
+      fitRadiusMeters: dc.radiusMiles * MILE_M,
+    }
+  }
+  return layers
+}
+
+// ─── summary ratings ─────────────────────────────────────────────────────────
+// The six US cards that show a Good / Fair / Poor badge, each only when it has
+// data (otherwise the card says "unavailable" and carries no rating). Null
+// until all six sources have answered, so the count doesn't change under you.
+
+function usRatings(d: Partial<UsData>): RatedCard[] | null {
+  if (!d.air || !d.noise || !d.sunlight || !d.walk || !d.transit || !d.safety) return null
+  const out: RatedCard[] = []
+  const add = (cardId: string, label: string, ok: boolean, score: number | null) => {
+    if (ok && score !== null) out.push({ cardId, label, poor: qualityLabel(score) === 'Poor' })
+  }
+  add('safety', 'Safety', d.safety.status === 'ok' && !!d.safety.rates && !!d.safety.agency, d.safety.score)
+  add('usAqi', 'Air Quality', d.air.status === 'ok' && d.air.aqi !== null && d.air.category !== null, d.air.score)
+  add('noise', 'Noise', d.noise.status === 'ok' && !!d.noise.band, d.noise.score)
+  add('sunlight', 'Sunlight', d.sunlight.status === 'ok' && d.sunlight.ghi !== null, d.sunlight.score)
+  add('walkability', 'Walkability', d.walk.status === 'ok' && d.walk.index !== null && !!d.walk.ranks, d.walk.score)
+  add('transit', 'Transit', d.transit.status === 'ok' && !!d.transit.stops, d.transit.score)
+  return out
+}
+
 /** Everything for a US address: score, budget, then each section as its sources answer */
 export default function UsResults({ location }: { location: GeoLocation }) {
   const d = useUsResults(location)
   const score = computeUsScore(d)
+  const { lat, lng } = location
+  const center = useMemo<Center>(() => ({ lat, lng }), [lat, lng])
+  const layers = useMemo(() => usLayers(d), [d])
+  const rated = useMemo(() => usRatings(d), [d])
+  const risks = d.risks
+
+  const card = (id: string, ready: unknown, el: () => React.ReactNode) => (
+    <MapCard key={id} id={id}>{ready ? el() : <CardSkeleton />}</MapCard>
+  )
+
+  const sections: ReportSection[] = [
+    {
+      id: 'safety',
+      content: (
+        <StaggerGrid className={GRID}>
+          {card('safety', d.safety, () => <SafetyCard s={d.safety!} />)}
+          {card('community', d.community, () => <CommunityCard c={d.community!} />)}
+          {card('mobility', d.community, () => <MobilityCard c={d.community!} />)}
+        </StaggerGrid>
+      ),
+    },
+    {
+      id: 'hazards',
+      content: (
+        <StaggerGrid className={GRID}>
+          {card('flood', risks, () => <FloodCard f={risks!.flood} address={location.formattedAddress} />)}
+          {card('nri', risks, () => <NriCard n={risks!.nri} />)}
+          {card('wildfire', risks, () => <WildfireCard w={risks!.wildfire} countyName={risks!.nri.county?.name ?? null} />)}
+        </StaggerGrid>
+      ),
+    },
+    {
+      id: 'environment',
+      content: (
+        <StaggerGrid className={GRID}>
+          {card('usAqi', d.air, () => <AirQualityCard a={d.air!} center={center} />)}
+          {card('weather', d.weather, () => <WeatherCard w={d.weather!} />)}
+          {card('noise', d.noise, () => <NoiseCard n={d.noise!} />)}
+          {card('sunlight', d.sunlight, () => <SunlightCard s={d.sunlight!} />)}
+          {card('epaSites', risks, () => <EpaSitesCard e={risks!.epa} center={center} />)}
+          {card('dataCenters', d.dataCenters, () => <UsDataCentersCard d={d.dataCenters!} center={center} />)}
+        </StaggerGrid>
+      ),
+    },
+    {
+      id: 'daily',
+      content: (
+        <StaggerGrid className={GRID}>
+          {card('walkability', d.walk, () => <WalkabilityCard w={d.walk!} />)}
+          {card('transit', d.transit, () => <TransitCard t={d.transit!} center={center} />)}
+          {card('school', d.schools, () => <SchoolsCard r={d.schools!} center={center} />)}
+          {card('food', d.food, () => <FoodCard f={d.food!} center={center} />)}
+          {card('broadband', d.broadband, () => <BroadbandCard b={d.broadband!} />)}
+          {card('health', d.health, () => <HealthCard h={d.health!} />)}
+        </StaggerGrid>
+      ),
+    },
+    {
+      id: 'cost',
+      content: (
+        <>
+          <StaggerItem><MapCard id="budget"><UsMonthlyBudgetCard lat={location.lat} lng={location.lng} /></MapCard></StaggerItem>
+          <StaggerGrid className={GRID}>
+            {card('rent', d.rent, () => <RentCard r={d.rent!} />)}
+          </StaggerGrid>
+        </>
+      ),
+    },
+  ]
+
   return (
     // Cards fade in one after another (components/motion/Stagger)
     <StaggerScope>
-    <div className="flex flex-col gap-5">
-      <StaggerItem><ScoreBanner s={score} /></StaggerItem>
-      <StaggerItem><UsMonthlyBudgetCard lat={location.lat} lng={location.lng} /></StaggerItem>
-      <UsCommunitySection community={d.community} safety={d.safety} rent={d.rent} />
-      <UsDailyLifeSection data={d} location={location} />
-      <UsEnvironmentSection data={d} location={location} />
-      <UsRisksSection risks={d.risks} dataCenters={d.dataCenters} location={location} />
-      <p className="text-xs flex gap-1.5" style={{ color: NEUTRAL }}>
-        <TriangleAlert size={12} className="shrink-0 mt-0.5" />
-        <span>Each card comes from its own public source and says so; nothing is estimated where a source has no data.</span>
-      </p>
-    </div>
+      <ReportLayout
+        top={<StaggerItem><ScoreBanner s={score} /></StaggerItem>}
+        rated={rated}
+        sections={sections}
+        footer={
+          <p className="text-xs flex gap-1.5" style={{ color: NEUTRAL }}>
+            <TriangleAlert size={12} className="shrink-0 mt-0.5" />
+            <span>Each card comes from its own public source and says so; nothing is estimated where a source has no data.</span>
+          </p>
+        }
+        center={center}
+        basemap="us"
+        layers={layers}
+      />
     </StaggerScope>
   )
 }

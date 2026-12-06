@@ -33,7 +33,7 @@ export interface WmsOverlay {
   opacity?: number
 }
 
-interface NearestOutside {
+export interface NearestOutside {
   lat: number
   lng: number
   name: string | null
@@ -68,7 +68,7 @@ interface MetricInfoMapProps {
   fitRadiusMeters?: number
 }
 
-const POLYGON_STYLE: Record<string, { fillOpacity: number; opacity: number }> = {
+export const POLYGON_STYLE: Record<string, { fillOpacity: number; opacity: number }> = {
   '#22c55e': { fillOpacity: 0.25, opacity: 0.7 },
   '#f97316': { fillOpacity: 0.20, opacity: 0.6 },
   '#ef4444': { fillOpacity: 0.20, opacity: 0.6 },
@@ -81,17 +81,17 @@ const POLYGON_STYLE: Record<string, { fillOpacity: number; opacity: number }> = 
 // terms of use). Darkened in globals.css on the tile pane only, so markers,
 // polygons and circles keep their true colours. Native detail ends at z18;
 // Leaflet upscales beyond that.
-const TILE_URL = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg'
-const SWISSTOPO_ATTRIBUTION =
+export const TILE_URL = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg'
+export const SWISSTOPO_ATTRIBUTION =
   '&copy; <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener noreferrer">swisstopo</a>'
 // Amenity markers and park polygons come from OpenStreetMap, whose licence
 // requires credit wherever its data is shown
 // USGS National Map topographic base map: US public domain, keyless, cached
 // tiles to level 16 (Leaflet upscales beyond). Credit is requested, not required.
-const USGS_TILE_URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}'
-const USGS_ATTRIBUTION =
+export const USGS_TILE_URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}'
+export const USGS_ATTRIBUTION =
   '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener noreferrer">USGS The National Map</a>'
-const OSM_ATTRIBUTION =
+export const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
 
 function MapScrollController({ enabled }: { enabled: boolean }) {
@@ -133,7 +133,7 @@ function MotionSettledResizer() {
 
 const CLUSTER_DEGREES = 0.0007 // roughly ~70m grid cells for incident clustering
 
-function dotIcon(color: string, size = 14): L.DivIcon {
+export function dotIcon(color: string, size = 14): L.DivIcon {
   return L.divIcon({
     className: '',
     html: `<div style="width:${size}px;height:${size}px;background:${color};border:2px solid #1a1a1a;border-radius:50%;box-shadow:0 0 4px rgba(0,0,0,0.6)"></div>`,
@@ -142,7 +142,7 @@ function dotIcon(color: string, size = 14): L.DivIcon {
   })
 }
 
-function clusterCountIcon(color: string, count: number): L.DivIcon {
+export function clusterCountIcon(color: string, count: number): L.DivIcon {
   const size = count > 1 ? Math.min(34, 14 + count * 2) : 8
   const fontSize = Math.max(9, Math.min(13, size / 2.6))
   const label = count > 1 ? `<span style="color:#fff;font-size:${fontSize}px;font-weight:700">${count}</span>` : ''
@@ -154,7 +154,7 @@ function clusterCountIcon(color: string, count: number): L.DivIcon {
   })
 }
 
-function clusterIncidents(incidents: CrimeIncidentLocation[]): Array<{ lat: number; lng: number; count: number }> {
+export function clusterIncidents(incidents: CrimeIncidentLocation[]): Array<{ lat: number; lng: number; count: number }> {
   const cells = new Map<string, { lat: number; lng: number; count: number }>()
   for (const inc of incidents) {
     const key = `${Math.round(inc.lat / CLUSTER_DEGREES)}:${Math.round(inc.lng / CLUSTER_DEGREES)}`

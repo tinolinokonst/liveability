@@ -1,17 +1,15 @@
 "use client"
 
 import { useState } from 'react'
-import { StaggerGrid } from './motion'
 import dynamic from 'next/dynamic'
 import { Footprints, Bus, School, ShoppingBasket, Wifi, HeartPulse } from 'lucide-react'
 import MetricCard from './MetricCard'
 import MetricInfoModal from './MetricInfoModal'
 import { CardShell } from './RiskCards'
-import { CardSkeleton, mi, NEUTRAL, ordinal, Row, SectionTitle, UnavailableCard } from './UsMetricCards'
+import { mi, NEUTRAL, ordinal, Row, UnavailableCard } from './UsMetricCards'
 import { METRIC_INFO } from '@/lib/metricInfo'
 import { MUTED, pct, sviBand, UNAVAILABLE, walkCategory } from '@/lib/usMetrics'
 import type {
-  GeoLocation,
   NearestAmenity,
   UsBroadbandResult,
   UsFoodAccessResult,
@@ -27,7 +25,7 @@ const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
 type Center = { lat: number; lng: number }
 
-function markersOf(places: UsPlace[]): NearestAmenity[] {
+export function markersOf(places: UsPlace[]): NearestAmenity[] {
   return places.map(p => ({ name: p.name ?? p.kind, distanceKm: p.distanceKm, lat: p.lat, lng: p.lng, category: p.kind }))
 }
 
@@ -87,7 +85,7 @@ function OutsideNote({ nearby, noun }: { nearby: UsNearby; noun: string }) {
 
 // ─── walkability ─────────────────────────────────────────────────────────────
 
-function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
+export function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
   const footer = 'Source: US EPA Smart Location Database'
   if (w.status !== 'ok' || w.index === null || w.score === null || !w.ranks) {
     return (
@@ -196,7 +194,7 @@ function AgenciesOnlyCard({ t }: { t: UsTransitResult }) {
   )
 }
 
-function TransitCard({ t, center }: { t: UsTransitResult; center: Center }) {
+export function TransitCard({ t, center }: { t: UsTransitResult; center: Center }) {
   const agencies = t.feeds.length
   const agencyText = t.feedsStatus === 'ok' ? `${agencies} agenc${agencies === 1 ? 'y serves' : 'ies serve'} this area` : null
 
@@ -241,7 +239,7 @@ function TransitCard({ t, center }: { t: UsTransitResult; center: Center }) {
 
 // ─── schools ─────────────────────────────────────────────────────────────────
 
-function SchoolsCard({ r, center }: { r: UsSchoolsResult; center: Center }) {
+export function SchoolsCard({ r, center }: { r: UsSchoolsResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: NCES EDGE school locations'
   if (r.status !== 'ok' || !r.schools) return <UnavailableCard icon={School} label="Schools" footer={footer} />
@@ -294,7 +292,7 @@ function usdaLine(u: NonNullable<UsFoodAccessResult['usda']>): { text: string; f
   return { text: 'USDA: not a low-access tract', flagged: false }
 }
 
-function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center }) {
+export function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: OpenStreetMap · USDA Food Access Research Atlas'
   const usda = f.usdaStatus === 'ok' && f.usda ? usdaLine(f.usda) : null
@@ -355,7 +353,7 @@ function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center }) {
 
 // ─── broadband ───────────────────────────────────────────────────────────────
 
-function BroadbandCard({ b }: { b: UsBroadbandResult }) {
+export function BroadbandCard({ b }: { b: UsBroadbandResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FCC National Broadband Map'
   if (b.status !== 'ok' || !b.figures) {
@@ -423,7 +421,7 @@ function BroadbandCard({ b }: { b: UsBroadbandResult }) {
 
 // ─── health ──────────────────────────────────────────────────────────────────
 
-function HealthCard({ h }: { h: UsHealthResult }) {
+export function HealthCard({ h }: { h: UsHealthResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: CDC PLACES · CDC/ATSDR SVI'
   if (h.placesStatus !== 'ok' && h.sviStatus !== 'ok') {
@@ -504,34 +502,5 @@ function HealthCard({ h }: { h: UsHealthResult }) {
         />
       )}
     </>
-  )
-}
-
-// ─── section ─────────────────────────────────────────────────────────────────
-
-type DailyData = Partial<{
-  walk: UsWalkabilityResult
-  transit: UsTransitResult
-  schools: UsSchoolsResult
-  food: UsFoodAccessResult
-  broadband: UsBroadbandResult
-  health: UsHealthResult
-}>
-
-/** Mobility and daily-life cards for a US address; each renders as soon as its source answers */
-export function UsDailyLifeSection({ data, location }: { data: DailyData; location: GeoLocation }) {
-  const center = { lat: location.lat, lng: location.lng }
-  return (
-    <div className="flex flex-col gap-4">
-      <SectionTitle>Getting around &amp; daily life</SectionTitle>
-      <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {data.walk ? <WalkabilityCard w={data.walk} /> : <CardSkeleton />}
-        {data.transit ? <TransitCard t={data.transit} center={center} /> : <CardSkeleton />}
-        {data.schools ? <SchoolsCard r={data.schools} center={center} /> : <CardSkeleton />}
-        {data.food ? <FoodCard f={data.food} center={center} /> : <CardSkeleton />}
-        {data.broadband ? <BroadbandCard b={data.broadband} /> : <CardSkeleton />}
-        {data.health ? <HealthCard h={data.health} /> : <CardSkeleton />}
-      </StaggerGrid>
-    </div>
   )
 }

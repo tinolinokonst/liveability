@@ -45,6 +45,19 @@ function formatDate(iso: string): string {
  * data centers nearby", with no approved/proposed counts and no "not
  * guaranteed" note.
  */
+/** One marker per facility, coloured by status (modal map and report map) */
+export function dataCenterMarkers(d: UsDataCentersResult): NearestAmenity[] {
+  return d.facilities.map(f => ({
+    name: displayName(f),
+    distanceKm: f.distanceKm,
+    lat: f.lat,
+    lng: f.lng,
+    category: STATUS_INFO[f.status].label,
+    markerColor: STATUS_INFO[f.status].color,
+    popupLines: f.operator && f.name ? [f.operator] : undefined,
+  }))
+}
+
 export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResult; center: { lat: number; lng: number } }) {
   const [open, setOpen] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -69,15 +82,7 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
     ? `None listed in the ${ft ? 'trackers' : 'tracker'} we use.`
     : `${ft ? `${countLine}. ` : ''}Nearest: ${displayName(nearest)}, ${mi(nearest.distanceKm)} away.`
 
-  const markers: NearestAmenity[] = d.facilities.map(f => ({
-    name: displayName(f),
-    distanceKm: f.distanceKm,
-    lat: f.lat,
-    lng: f.lng,
-    category: STATUS_INFO[f.status].label,
-    markerColor: STATUS_INFO[f.status].color,
-    popupLines: f.operator && f.name ? [f.operator] : undefined,
-  }))
+  const markers = dataCenterMarkers(d)
   const legend: LegendItem[] = [
     { color: '#f97316', label: 'This address' },
     ...statuses.filter(s => d.counts[s] > 0).map(s => ({ color: STATUS_INFO[s].color, label: `${STATUS_INFO[s].label} data center` })),

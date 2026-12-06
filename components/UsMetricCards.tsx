@@ -1,15 +1,12 @@
 "use client"
 
 import { useState } from 'react'
-import { StaggerGrid } from './motion'
 import dynamic from 'next/dynamic'
 import { Wind, CloudSun, Volume2, Sun, Waves, ShieldAlert, Flame, FlaskConical } from 'lucide-react'
 import MetricCard from './MetricCard'
 import MetricInfoModal from './MetricInfoModal'
 import { CardShell, NoteBox } from './RiskCards'
 import type { LegendItem } from './MetricInfoMap'
-import UsDataCentersCard from './UsDataCentersCard'
-import type { UsDataCentersResult } from '@/lib/dataCenters'
 import { aqiColor, METRIC_INFO } from '@/lib/metricInfo'
 import { formatDistanceFor } from '@/lib/country'
 import {
@@ -27,7 +24,6 @@ import {
 } from '@/lib/usMetrics'
 import type {
   EpaSiteKind,
-  GeoLocation,
   NearestAmenity,
   NriArea,
   NriHazardRating,
@@ -36,7 +32,6 @@ import type {
   UsFloodResult,
   UsNoiseResult,
   UsNriResult,
-  UsRisksResult,
   UsSunlightResult,
   UsWeatherResult,
   UsWildfireResult,
@@ -68,21 +63,9 @@ export function UnavailableCard({ icon, label, value = UNAVAILABLE, sub = 'Try a
 
 // ─── air quality ─────────────────────────────────────────────────────────────
 
-function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: Center }) {
-  const footer = 'Source: AirNow · EPA AQS'
-  if (a.status !== 'ok' || a.aqi === null || a.category === null || a.score === null) {
-    return (
-      <UnavailableCard
-        icon={Wind}
-        label="Air Quality"
-        value={a.status === 'no_data' ? 'No monitor nearby' : UNAVAILABLE}
-        sub={a.message ?? 'Try again later.'}
-        footer={footer}
-      />
-    )
-  }
-
-  const markers: NearestAmenity[] = [
+/** The AirNow and AQS monitors behind the card (modal map and report map) */
+export function airMonitorMarkers(a: UsAirQualityResult): NearestAmenity[] {
+  return [
     ...a.readings.filter(r => r.lat !== undefined && r.lng !== undefined).map(r => ({
       name: r.siteName,
       distanceKm: r.distanceKm ?? 0,
@@ -98,6 +81,23 @@ function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: Center }
       category: `${POLLUTANT_LABEL[p.pollutant].name} · ${a.annual.year} annual`,
     })),
   ]
+}
+
+export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: Center }) {
+  const footer = 'Source: AirNow · EPA AQS'
+  if (a.status !== 'ok' || a.aqi === null || a.category === null || a.score === null) {
+    return (
+      <UnavailableCard
+        icon={Wind}
+        label="Air Quality"
+        value={a.status === 'no_data' ? 'No monitor nearby' : UNAVAILABLE}
+        sub={a.message ?? 'Try again later.'}
+        footer={footer}
+      />
+    )
+  }
+
+  const markers = airMonitorMarkers(a)
 
   return (
     <MetricCard
@@ -184,7 +184,7 @@ function formatEnds(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? '' : `until ${d.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}`
 }
 
-function WeatherCard({ w }: { w: UsWeatherResult }) {
+export function WeatherCard({ w }: { w: UsWeatherResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: National Weather Service'
   if (w.alertsStatus === 'error' && w.heatStatus === 'error') {
@@ -258,7 +258,7 @@ function WeatherCard({ w }: { w: UsWeatherResult }) {
 
 // ─── noise ───────────────────────────────────────────────────────────────────
 
-function NoiseCard({ n }: { n: UsNoiseResult }) {
+export function NoiseCard({ n }: { n: UsNoiseResult }) {
   if (n.status !== 'ok' || !n.band || n.score === null) {
     return <UnavailableCard icon={Volume2} label="Transportation Noise" sub={n.message ?? 'Try again later.'} footer="Source: BTS National Transportation Noise Map" />
   }
@@ -302,7 +302,7 @@ function NoiseCard({ n }: { n: UsNoiseResult }) {
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function SunlightCard({ s }: { s: UsSunlightResult }) {
+export function SunlightCard({ s }: { s: UsSunlightResult }) {
   if (s.status !== 'ok' || s.ghi === null || s.score === null) {
     return (
       <UnavailableCard
@@ -354,7 +354,7 @@ function SunlightCard({ s }: { s: UsSunlightResult }) {
 
 // ─── flood zone ──────────────────────────────────────────────────────────────
 
-function FloodCard({ f, address }: { f: UsFloodResult; address: string }) {
+export function FloodCard({ f, address }: { f: UsFloodResult; address: string }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Flood Hazard Layer'
   if (f.status === 'error') return <UnavailableCard icon={Waves} label="Flood Zone" footer={footer} />
@@ -434,7 +434,7 @@ function NriBlock({ area, title }: { area: NriArea; title: string }) {
   )
 }
 
-function NriCard({ n }: { n: UsNriResult }) {
+export function NriCard({ n }: { n: UsNriResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Risk Index'
   const area = n.tract ?? n.county
@@ -491,7 +491,7 @@ function WildfireRow({ title, r }: { title: string; r: NriHazardRating }) {
   )
 }
 
-function WildfireCard({ w, countyName }: { w: UsWildfireResult; countyName: string | null }) {
+export function WildfireCard({ w, countyName }: { w: UsWildfireResult; countyName: string | null }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Risk Index'
   if (w.status === 'error') return <UnavailableCard icon={Flame} label="Wildfire" footer={footer} />
@@ -560,7 +560,17 @@ function sentenceCase(text: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
 
-function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Center }) {
+export function epaMarkers(e: UsEpaSitesResult): NearestAmenity[] {
+  return e.sites.map(s => ({
+    name: s.name ?? EPA_KIND_INFO[s.kind].label,
+    distanceKm: s.distanceKm,
+    lat: s.lat,
+    lng: s.lng,
+    category: EPA_KIND_INFO[s.kind].label,
+  }))
+}
+
+export function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: US EPA Facility Registry Service (Envirofacts)'
   if (e.status !== 'ok') return <UnavailableCard icon={FlaskConical} label="EPA-Listed Sites" footer={footer} />
@@ -572,13 +582,7 @@ function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Center }) {
     ? `No Superfund site, brownfield or TRI facility within ${radius}.`
     : KIND_ORDER.filter(k => e.counts[k]).map(k => `${e.counts[k]} ${e.counts[k] === 1 ? EPA_KIND_INFO[k].singular : EPA_KIND_INFO[k].plural}`).join(' · ')
 
-  const markers: NearestAmenity[] = e.sites.map(s => ({
-    name: s.name ?? EPA_KIND_INFO[s.kind].label,
-    distanceKm: s.distanceKm,
-    lat: s.lat,
-    lng: s.lng,
-    category: EPA_KIND_INFO[s.kind].label,
-  }))
+  const markers = epaMarkers(e)
   const legend: LegendItem[] = [
     { color: '#f97316', label: 'This address' },
     ...(e.sites.length ? [{ color: '#9ca3af', label: 'EPA-listed site' }] : []),
@@ -658,49 +662,6 @@ export function CardSkeleton() {
       <div className="h-3 w-24 rounded mb-3" style={{ backgroundColor: '#2a2a2a' }} />
       <div className="h-6 w-32 rounded mb-2" style={{ backgroundColor: '#2a2a2a' }} />
       <div className="h-2 w-full rounded" style={{ backgroundColor: '#2a2a2a' }} />
-    </div>
-  )
-}
-
-export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 style={{ color: MUTED }} className="text-xs font-medium uppercase tracking-wider">{children}</h3>
-}
-
-type EnvData = Partial<{ air: UsAirQualityResult; weather: UsWeatherResult; noise: UsNoiseResult; sunlight: UsSunlightResult; risks: UsRisksResult }>
-
-/** Environment cards for a US address; each renders as soon as its source answers */
-export function UsEnvironmentSection({ data, location }: { data: EnvData; location: GeoLocation }) {
-  const center = { lat: location.lat, lng: location.lng }
-  return (
-    <div className="flex flex-col gap-4">
-      <SectionTitle>Environment</SectionTitle>
-      <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {data.air ? <AirQualityCard a={data.air} center={center} /> : <CardSkeleton />}
-        {data.weather ? <WeatherCard w={data.weather} /> : <CardSkeleton />}
-        {data.noise ? <NoiseCard n={data.noise} /> : <CardSkeleton />}
-        {data.sunlight ? <SunlightCard s={data.sunlight} /> : <CardSkeleton />}
-      </StaggerGrid>
-    </div>
-  )
-}
-
-/** Risk cards for a US address */
-export function UsRisksSection({ risks, dataCenters, location }: { risks: UsRisksResult | undefined; dataCenters: UsDataCentersResult | undefined; location: GeoLocation }) {
-  const center = { lat: location.lat, lng: location.lng }
-  return (
-    <div className="flex flex-col gap-4">
-      <SectionTitle>Risks</SectionTitle>
-      {risks ? (
-        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <FloodCard f={risks.flood} address={location.formattedAddress} />
-          <NriCard n={risks.nri} />
-          <WildfireCard w={risks.wildfire} countyName={risks.nri.county?.name ?? null} />
-          <EpaSitesCard e={risks.epa} center={center} />
-          {dataCenters ? <UsDataCentersCard d={dataCenters} center={center} /> : <CardSkeleton />}
-        </StaggerGrid>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{[0, 1, 2, 3, 4].map(i => <CardSkeleton key={i} />)}</div>
-      )}
     </div>
   )
 }
