@@ -42,10 +42,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(UNAVAILABLE)
   }
 
-  const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${coords.lat}&location.longitude=${coords.lng}&key=${apiKey}`
+  const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${coords.lat}&location.longitude=${coords.lng}`
 
   try {
-    const res = await fetch(url, { next: { revalidate: 86400 } })
+    // The key goes in a header, never the URL (URLs end up in logs). no-store:
+    // the response is over Next's 2 MB data-cache limit anyway, so it was never cached
+    const res = await fetch(url, { cache: 'no-store', headers: { 'X-Goog-Api-Key': apiKey } })
 
     if (!res.ok) {
       console.log(`Solar API fetch failed: status ${res.status}`)

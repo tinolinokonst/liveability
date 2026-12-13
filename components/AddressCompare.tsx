@@ -9,6 +9,7 @@ import { buildDetail, buildComparison } from './AddressResults'
 import { BudgetComparison } from './MonthlyBudget'
 import { capture } from '@/lib/analytics'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { createClient } from '@/lib/supabase'
 
 const ACCENT_COLORS = ['#f97316', '#3b82f6', '#a855f7']
 
@@ -80,6 +81,13 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
   useEffect(() => {
     if (addresses.length >= 2) capture('comparison_viewed', { count: addresses.length })
   }, [addresses.length])
+
+  // Once per time the panel appears (it mounts when the first address is added)
+  useEffect(() => {
+    createClient().auth.getSession()
+      .then(({ data }) => capture('legacy_compare_used', { signedIn: !!data.session }))
+      .catch(() => {})
+  }, [])
 
   if (addresses.length < 2) {
     return (

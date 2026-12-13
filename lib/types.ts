@@ -1,6 +1,7 @@
 import type { RadonResult } from './radon'
 import type { EarthquakeResult, HailResult, RunoffResult, WindstormResult } from './swissHazards'
 import type { CountryCode } from './country'
+import type { UsReportSnapshot } from './usReport'
 
 export interface GeoLocation {
   lat: number
@@ -752,6 +753,8 @@ export interface SavedUsArea {
   savedAt: string
   /** A US street address from Address Search, or (default) an area from the Areas tab */
   place?: 'address' | 'area'
+  /** The full report as shown when saved (US addresses saved from 2026-12-07 on); older rows have none */
+  report?: UsReportSnapshot
 }
 
 export interface SavedAddress {

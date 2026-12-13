@@ -39,8 +39,9 @@ async function lookupSolar(lat: number, lng: number): Promise<SolarCell> {
   if (!key) throw new UsLookupError('DATA_GOV_API_KEY is not configured')
   if (!(await consumeSharedQuota('nlr', 900, 3600))) throw new UsLookupError('NLR budget spent')
 
-  const params = new URLSearchParams({ api_key: key, lat: String(lat), lon: String(lng) })
-  const data = await fetchJson<{ errors?: string[]; outputs?: { avg_ghi?: Series | string; avg_lat_tilt?: Series | string } }>(`${URL_BASE}?${params}`)
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lng) })
+  // api.data.gov takes the key as a header, which keeps it out of URLs and logs
+  const data = await fetchJson<{ errors?: string[]; outputs?: { avg_ghi?: Series | string; avg_lat_tilt?: Series | string } }>(`${URL_BASE}?${params}`, { headers: { 'X-Api-Key': key } })
   if (data.errors?.length) throw new UsLookupError(`NLR: ${data.errors[0]}`)
   const o = data.outputs
   if (!o) throw new UsLookupError('NLR: unexpected response')

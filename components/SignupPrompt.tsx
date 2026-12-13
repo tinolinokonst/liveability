@@ -12,7 +12,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bookmark, HardHat, Heart, Sparkles, Lock, X } from 'lucide-react'
+import { Bookmark, Columns3, HardHat, Heart, Sparkles, Lock, X } from 'lucide-react'
 import Modal from './motion/Modal'
 import { capture } from '@/lib/analytics'
 import {
@@ -32,6 +32,7 @@ export const PROMPT_COPY: Record<SignupFeature, PromptCopy> = {
   ai_match: { title: 'AI Match', body: 'AI Match finds neighborhoods from a plain-English description. Free with an account.', icon: Sparkles },
   saved_tab: { title: 'Keep the places you are considering', body: 'Save addresses and areas to come back to them, refresh their data and compare them. Free with an account.', icon: Bookmark },
   rate_limit: { title: 'Guest limit reached', body: GUEST_LIMIT_MESSAGE, icon: Lock },
+  compare: { title: 'Compare addresses side by side', body: 'Create a free account to save addresses and compare up to four of them side by side.', icon: Columns3 },
 }
 
 interface PromptOptions {
@@ -86,7 +87,7 @@ export function SignupPromptProvider({ guest, children }: { guest: boolean; chil
   const lastLimitPrompt = useRef(0)
 
   const promptSignup = useCallback((feature: SignupFeature, opts: PromptOptions = {}) => {
-    capture('signup_prompt_shown', { feature })
+    capture('signup_prompt_shown', feature === 'compare' ? { feature, trigger: 'compare' } : { feature })
     setPrompt({ feature, ...opts })
   }, [])
 

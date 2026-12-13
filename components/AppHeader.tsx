@@ -1,11 +1,37 @@
 "use client"
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Settings } from 'lucide-react'
 import { APP_WIDTH } from './appLayout'
+import { createClient } from '@/lib/supabase'
+import { countComparable, SAVED_CHANGED_EVENT } from '@/lib/savedAddresses'
+
+/**
+ * Signed-in users with 2+ saved street addresses get a Compare link. Checked
+ * on load and again whenever this tab saves or removes a place.
+ */
+function useShowCompare(guest: boolean): boolean {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    if (guest) { setShow(false); return }
+    let cancelled = false
+    const check = async () => {
+      try {
+        const { data } = await createClient().auth.getSession()
+        const n = data.session ? await countComparable() : 0
+        if (!cancelled) setShow(n >= 2)
+      } catch { /* no link is the safe default */ }
+    }
+    check()
+    window.addEventListener(SAVED_CHANGED_EVENT, check)
+    return () => { cancelled = true; window.removeEventListener(SAVED_CHANGED_EVENT, check) }
+  }, [guest])
+  return show
+}
 
 interface AppHeaderProps {
-  currentPage: 'dashboard' | 'settings' | 'report'
+  currentPage: 'dashboard' | 'settings' | 'report' | 'compare'
   /** Signed out on the dashboard: Log in / Sign up instead of Settings */
   guest?: boolean
   /** Guests: where Log in / Sign up return to (default /dashboard) */
@@ -14,6 +40,7 @@ interface AppHeaderProps {
 
 export default function AppHeader({ currentPage, guest = false, next = '/dashboard' }: AppHeaderProps) {
   const back = encodeURIComponent(next)
+  const showCompare = useShowCompare(guest)
   return (
     <header
       className="sticky top-0 z-10 px-6 py-4"
@@ -39,6 +66,16 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
               style={{ color: '#a0a0a0' }}
             >
               Dashboard
+            </Link>
+          )}
+          {showCompare && (
+            <Link
+              href="/compare"
+              className="text-xs font-medium transition-colors hover:text-white"
+              style={{ color: currentPage === 'compare' ? '#f97316' : '#a0a0a0' }}
+              aria-current={currentPage === 'compare' ? 'page' : undefined}
+            >
+              Compare
             </Link>
           )}
           {guest && (

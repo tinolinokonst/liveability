@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { communityProvidersFor, dailyLifeProvidersFor, environmentProvidersFor } from '@/lib/providers'
 import { fetchUsDataCenters } from '@/lib/usMetrics'
+import { rememberUsReport } from '@/lib/usReport'
 import type { UsDataCentersResult } from '@/lib/dataCenters'
 import type {
   GeoLocation,
@@ -76,6 +77,9 @@ export function useUsResults(location: GeoLocation): Partial<UsResults> {
     fetchUsDataCenters(lat, lng).then(put('dataCenters'))
     return () => { cancelled = true }
   }, [lat, lng])
+
+  // Kept so saving this address can store the report (lib/usReport.ts)
+  useEffect(() => { rememberUsReport(lat, lng, data) }, [lat, lng, data])
 
   return data
 }

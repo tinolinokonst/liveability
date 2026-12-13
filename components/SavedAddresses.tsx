@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ViewSwap } from './motion'
-import { ArrowLeft, MapPin, Building2 } from 'lucide-react'
+import { ArrowLeft, MapPin, Building2, Columns3 } from 'lucide-react'
 import {
   fetchSavedAddresses,
   updateSavedAddressMetrics,
@@ -26,9 +27,31 @@ import { SENSITIVE_TEXT } from '@/lib/analytics'
 const NEIGHBORHOOD_NAMES = new Set(ALL_AREAS.map(n => n.name))
 
 interface SavedAddressesProps {
-  onAdd?: (metrics: AddressMetrics) => void
-  compareCount?: number
   onViewNeighborhood?: (name: string) => void
+}
+
+const MAX_COMPARE = 4
+
+/** Ticks a saved place for Compare. Areas get a disabled box that says why. */
+function CompareCheckbox({ checked, disabled, title, onChange }: { checked: boolean; disabled?: boolean; title?: string; onChange: () => void }) {
+  return (
+    <label
+      onClick={e => e.stopPropagation()}
+      title={title}
+      className={`shrink-0 inline-flex items-center gap-1.5 text-xs select-none ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
+      style={{ color: checked ? '#f97316' : '#a0a0a0' }}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="w-4 h-4 rounded accent-[#f97316] disabled:cursor-not-allowed"
+        aria-label={title ?? 'Select for comparison'}
+      />
+      Compare
+    </label>
+  )
 }
 
 function isMetricsIncomplete(metrics: AddressMetrics): boolean {
@@ -54,7 +77,9 @@ function isMetricsIncomplete(metrics: AddressMetrics): boolean {
   )
 }
 
-export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighborhood }: SavedAddressesProps) {
+export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesProps) {
+  const router = useRouter()
+  const [compareIds, setCompareIds] = useState<string[]>([])
   const [addresses, setAddresses] = useState<SavedAddress[]>([])
   const [neighborhoodMap, setNeighborhoodMap] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
@@ -118,6 +143,7 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
     try {
       await deleteSavedAddress(id)
       setAddresses(prev => prev.filter(a => a.id !== id))
+      setCompareIds(prev => prev.filter(x => x !== id))
       setNeighborhoodMap(prev => { const m = new Map(prev); m.delete(id); return m })
       setSelectedId(prev => (prev === id ? null : prev))
     } catch (err) {
@@ -132,6 +158,18 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
   }
 
   const selected = addresses.find(a => a.id === selectedId) ?? null
+
+  const toggleCompare = (id: string) =>
+    setCompareIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= MAX_COMPARE ? prev : [...prev, id]))
+
+  const compareBox = (id: string, isArea: boolean) => isArea
+    ? <CompareCheckbox checked={false} disabled title="Compare works for street addresses" onChange={() => {}} />
+    : <CompareCheckbox
+        checked={compareIds.includes(id)}
+        disabled={!compareIds.includes(id) && compareIds.length >= MAX_COMPARE}
+        title={!compareIds.includes(id) && compareIds.length >= MAX_COMPARE ? `Compare up to ${MAX_COMPARE} addresses` : undefined}
+        onChange={() => toggleCompare(id)}
+      />
 
   const removeButton = (id: string, size: 'sm' | 'md') => (
     <button
@@ -287,16 +325,19 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
             className="rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors hover:border-[#f97316]"
             style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
           >
-            <div className="flex items-start gap-2 min-w-0">
-              {saved.metrics.place === 'address'
-                ? <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
-                : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />}
-              <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
-                <p className="text-white font-semibold text-sm leading-tight">{saved.metrics.label}</p>
-                <p className="text-xs mt-0.5" style={{ color: '#a0a0a0' }}>
-                  {usStateByAbbr(saved.metrics.state)?.name ?? saved.metrics.state}, United States
-                </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2 min-w-0">
+                {saved.metrics.place === 'address'
+                  ? <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
+                  : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />}
+                <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
+                  <p className="text-white font-semibold text-sm leading-tight">{saved.metrics.label}</p>
+                  <p className="text-xs mt-0.5" style={{ color: '#a0a0a0' }}>
+                    {usStateByAbbr(saved.metrics.state)?.name ?? saved.metrics.state}, United States
+                  </p>
+                </div>
               </div>
+              {compareBox(saved.id, saved.metrics.place !== 'address')}
             </div>
             <p style={{ color: '#a0a0a0' }} className="text-xs">
               Saved {new Date(saved.created_at).toLocaleDateString()} · opens with the latest US data
@@ -339,9 +380,12 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
                     )}
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
-                  <p className="text-xl font-bold" style={{ color: '#f97316' }}>{saved.metrics.overallScore ?? '—'}</p>
+                <div className="flex items-start gap-3 shrink-0">
+                  {compareBox(saved.id, isNeighborhood)}
+                  <div className="text-right">
+                    <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
+                    <p className="text-xl font-bold" style={{ color: '#f97316' }}>{saved.metrics.overallScore ?? '—'}</p>
+                  </div>
                 </div>
               </div>
 
@@ -384,15 +428,6 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
                 >
                   {refreshingId === saved.id ? 'Refreshing...' : 'Refresh data'}
                 </button>
-                {onAdd && compareCount < 3 && (
-                  <button
-                    onClick={e => { e.stopPropagation(); onAdd(saved.metrics) }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-all"
-                    style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
-                  >
-                    + Compare
-                  </button>
-                )}
                 {removeButton(saved.id, 'sm')}
               </div>
             </div>
@@ -445,8 +480,36 @@ export default function SavedAddresses({ onAdd, compareCount = 0, onViewNeighbor
           )
         }
 
+        const n = compareIds.length
+        const canCompare = n >= 2 && n <= MAX_COMPARE
         return (
           <>
+            {streetAddresses.length + usAddresses.length >= 2 && (
+              <div
+                className="sticky top-[60px] z-[5] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                style={{ backgroundColor: '#141414', border: '1px solid #2a2a2a' }}
+              >
+                <p className="text-xs" style={{ color: '#a0a0a0' }}>
+                  {n === 0 ? `Tick 2–${MAX_COMPARE} addresses to compare them side by side.` : n === 1 ? 'Tick at least one more address.' : `${n} addresses selected.`}
+                </p>
+                <div className="flex items-center gap-2">
+                  {n > 0 && (
+                    <button onClick={() => setCompareIds([])} className="text-xs px-3 py-1.5 rounded-lg" style={{ color: '#a0a0a0', backgroundColor: '#2a2a2a' }}>
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    onClick={() => router.push(`/compare?ids=${compareIds.join(',')}`)}
+                    disabled={!canCompare}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold text-white inline-flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ backgroundColor: canCompare ? '#f97316' : '#2a2a2a', border: `1px solid ${canCompare ? '#f97316' : '#3a3a3a'}` }}
+                  >
+                    <Columns3 size={14} /> Compare ({n})
+                  </button>
+                </div>
+              </div>
+            )}
+
             {streetAddresses.length + usAddresses.length > 0 && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">

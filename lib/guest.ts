@@ -22,13 +22,14 @@ export function isGuestLimitResponse(res: Response): boolean {
   return res.status === 429 && res.headers.get(GUEST_LIMIT_HEADER) === '1'
 }
 
-export type SignupFeature = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit'
+export type SignupFeature = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit' | 'compare'
 
 export type PendingAction =
   | { action: 'save'; country: 'CH' | 'US'; address: string }
   | { action: 'watch'; address: string }
   | { action: 'save-area'; name: string }
   | { action: 'save-us-area'; label: string; state: string; location: GeoLocation }
+  | { action: 'compare'; ids: string[] }
 
 const PENDING_KEY = 'liveability:pending-action'
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000

@@ -24,14 +24,15 @@ import posthog from 'posthog-js'
 import type { CapturedNetworkRequest, CaptureResult, PostHogConfig } from 'posthog-js'
 
 /** Every event and the only properties it may carry. */
-type SignupFeatureName = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit'
+type SignupFeatureName = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit' | 'compare'
 
 export interface AnalyticsEvents {
   /** from_feature: the sign-up prompt that led here, if any */
   signup_completed: { from_feature: string | null }
   address_search_completed: { guest: boolean }
   landing_cta_clicked: { cta: 'header' | 'hero' | 'footer' }
-  signup_prompt_shown: { feature: SignupFeatureName }
+  /** trigger: set for the Compare prompt only */
+  signup_prompt_shown: { feature: SignupFeatureName; trigger?: 'compare' }
   signup_prompt_clicked: { feature: SignupFeatureName; button: 'signup' | 'login' }
   auth_page_viewed: { mode: string; from_feature: string | null }
   /** First page after following the sign-up confirmation link */
@@ -54,6 +55,10 @@ export interface AnalyticsEvents {
   /** The action a guest asked for before signing up was completed after sign-in */
   signup_completed_from_prompt: { feature: SignupFeatureName }
   comparison_viewed: { count: number }
+  /** The Compare page (/compare) opened with this many saved addresses */
+  compare_opened: { count: number }
+  /** The older in-search comparison panel was shown (components/AddressCompare.tsx) */
+  legacy_compare_used: { signedIn: boolean }
   ai_match_submitted: undefined
   ai_match_result_clicked: { rank: number }
   /** Fires when an income is first entered. Never carries the value. */

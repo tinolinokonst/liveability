@@ -349,7 +349,7 @@ function Dashboard() {
             </p>
             {userId
               ? <>
-                  <SavedAddresses onAdd={addToCompare} compareCount={compared.length} onViewNeighborhood={handleViewNeighborhoodFromSaved} />
+                  <SavedAddresses onViewNeighborhood={handleViewNeighborhoodFromSaved} />
                   <SharedLinks />
                 </>
               : <GuestFeaturePanel feature="saved_tab" next="/dashboard?tab=saved" />}

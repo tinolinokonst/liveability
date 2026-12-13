@@ -142,8 +142,9 @@ async function lookupAgencies(stateAbbr: string): Promise<Agency[]> {
   const key = process.env.DATA_GOV_API_KEY
   if (!key) throw new UsLookupError('DATA_GOV_API_KEY is not configured')
   const data = await fetchJson<Record<string, Array<{ ori?: string; agency_name?: string; agency_type_name?: string; counties?: string }>>>(
-    `${CDE}/agency/byStateAbbr/${encodeURIComponent(stateAbbr)}?API_KEY=${key}`,
-    { timeoutMs: 30000 }
+    `${CDE}/agency/byStateAbbr/${encodeURIComponent(stateAbbr)}`,
+    // api.data.gov takes the key as a header, which keeps it out of URLs and logs
+    { timeoutMs: 30000, headers: { 'X-Api-Key': key } }
   )
   if (!data || typeof data !== 'object') throw new UsLookupError('FBI CDE: unexpected agency list')
   return Object.values(data).flat()
@@ -211,7 +212,7 @@ async function lookupSafety(ori: string, agencyName: string): Promise<SafetyCach
   for (const year of [thisYear - 1, thisYear - 2]) {
     const range = `from=01-${year}&to=12-${year}`
     const [v, p] = await Promise.all(['V', 'P'].map(code =>
-      fetchJson<Summary>(`${CDE}/summarized/agency/${encodeURIComponent(ori)}/${code}?${range}&API_KEY=${key}`, { timeoutMs: 30000 })
+      fetchJson<Summary>(`${CDE}/summarized/agency/${encodeURIComponent(ori)}/${code}?${range}`, { timeoutMs: 30000, headers: { 'X-Api-Key': key } })
     ))
     const pick = (s: Summary, suffix: string, exclude?: string) => {
       const entry = Object.entries(s.offenses?.rates ?? {}).find(([k]) => k.endsWith(suffix) && (!exclude || !k.startsWith(exclude)))

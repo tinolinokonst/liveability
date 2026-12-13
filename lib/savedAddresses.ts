@@ -1,6 +1,12 @@
 import { createClient } from './supabase'
 import { AddressMetrics, GeoLocation, SavedAddress, SavedUsArea } from './types'
 import { boundingBox, distanceM, Permit, WATCH_RADIUS_M } from './permits'
+import { recentUsReport, type UsReportSnapshot } from './usReport'
+import { ALL_AREAS } from './neighborhoods'
+
+/** Fired on window whenever this tab saves or removes a saved place (AppHeader's Compare link listens) */
+export const SAVED_CHANGED_EVENT = 'liveability:saved-changed'
+const announce = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(SAVED_CHANGED_EVENT)) }
 
 export async function fetchSavedAddresses(): Promise<SavedAddress[]> {
   const supabase = createClient()
@@ -25,13 +31,37 @@ export function isSwissSaved(a: SavedAddress): a is SwissSavedAddress {
   return !isUsArea(a)
 }
 
+const AREA_NAMES = new Set(ALL_AREAS.map(n => n.name))
+
+/**
+ * Street addresses, which Compare works for: a Swiss address (not a saved
+ * Swiss area, stored under the area's name) or a US address (not a US area).
+ */
+export function isStreetAddress(address: string, kind: string | null | undefined, place: string | null | undefined): boolean {
+  return kind === 'us-area' ? place === 'address' : !AREA_NAMES.has(address)
+}
+
+export const isComparable = (a: SavedAddress) =>
+  isStreetAddress(a.address, (a.metrics as Partial<SavedUsArea> | null)?.kind, (a.metrics as Partial<SavedUsArea> | null)?.place)
+
+/** How many street addresses the signed-in user has saved (a light query, for the nav's Compare link) */
+export async function countComparable(): Promise<number> {
+  const supabase = createClient()
+  const { data, error } = await supabase.from('saved_addresses').select('address, kind:metrics->>kind, place:metrics->>place')
+  if (error) throw error
+  return (data as Array<{ address: string; kind: string | null; place: string | null }>).filter(r => isStreetAddress(r.address, r.kind, r.place)).length
+}
+
 /** Within ~100 m: the same area picked again, not a different one */
 export function sameUsArea(a: UsSavedArea, location: GeoLocation): boolean {
   return Math.abs(a.lat - location.lat) < 0.001 && Math.abs(a.lng - location.lng) < 0.001
 }
 
 export async function saveUsArea(userId: string, area: { label: string; state: string; location: GeoLocation; place?: 'address' | 'area' }): Promise<UsSavedArea> {
-  const metrics: SavedUsArea = { kind: 'us-area', label: area.label, state: area.state, location: area.location, savedAt: new Date().toISOString(), place: area.place ?? 'area' }
+  const place = area.place ?? 'area'
+  // US addresses keep the report on screen, so Compare can show it without fetching
+  const report = place === 'address' ? recentUsReport(area.location.lat, area.location.lng) : undefined
+  const metrics: SavedUsArea = { kind: 'us-area', label: area.label, state: area.state, location: area.location, savedAt: new Date().toISOString(), place, ...(report ? { report } : {}) }
   const supabase = createClient()
   const { data, error } = await supabase
     .from('saved_addresses')
@@ -40,6 +70,7 @@ export async function saveUsArea(userId: string, area: { label: string; state: s
     .single()
 
   if (error) throw error
+  announce()
   return data as UsSavedArea
 }
 
@@ -58,6 +89,7 @@ export async function saveAddress(userId: string, metrics: AddressMetrics): Prom
     .single()
 
   if (error) throw error
+  announce()
   return data as SavedAddress
 }
 
@@ -113,6 +145,24 @@ export async function deleteSavedAddress(id: string): Promise<void> {
     .eq('id', id)
 
   if (error) throw error
+  announce()
+}
+
+/** The signed-in user's saved rows with these ids (others' rows are hidden by RLS) */
+export async function fetchSavedByIds(ids: string[]): Promise<SavedAddress[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase.from('saved_addresses').select('*').in('id', ids)
+  if (error) throw error
+  return data as SavedAddress[]
+}
+
+/** Replaces a saved US address's stored report */
+export async function updateSavedUsReport(saved: UsSavedArea, report: UsReportSnapshot): Promise<SavedUsArea> {
+  const metrics: SavedUsArea = { ...saved.metrics, report }
+  const supabase = createClient()
+  const { error } = await supabase.from('saved_addresses').update({ metrics }).eq('id', saved.id)
+  if (error) throw error
+  return metrics
 }
 
 /**
