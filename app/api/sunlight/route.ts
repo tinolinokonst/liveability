@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { unstable_cache } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { guardRequestOrGuest, guestDailyQuota } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
@@ -22,6 +24,51 @@ const UNAVAILABLE = { score: null, hoursPerYear: null, available: false, message
 // signed-in users are never affected.
 const GUEST_DAILY_CAP = 1000
 
+type SolarResult = { score: number; hoursPerYear: number; available: true } | typeof UNAVAILABLE
+
+/** Thrown for anything to retry rather than cache: quota, 429, 5xx, network */
+class SolarRetry extends Error {}
+
+// Whether this request is a guest's. Kept out of the cache key (so guests and
+// signed-in users share one cached result per building), but read on a cache
+// miss, where the billed call happens.
+const caller = new AsyncLocalStorage<{ guest: boolean }>()
+
+async function lookupSolar(lat: number, lng: number): Promise<SolarResult> {
+  const apiKey = process.env.GOOGLE_MAPS_SERVER_KEY
+  if (!apiKey) throw new SolarRetry('GOOGLE_MAPS_SERVER_KEY is not configured')
+  // Only real (billed) calls draw from the guests' daily budget; cached answers are free
+  if (caller.getStore()?.guest && !(await guestDailyQuota('sunlight', GUEST_DAILY_CAP))) {
+    throw new SolarRetry('guest daily budget spent')
+  }
+
+  const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${lat}&location.longitude=${lng}`
+  let res: Response
+  try {
+    // The key goes in a header, never the URL (URLs end up in logs). no-store:
+    // the raw response is over Next's 2 MB data-cache limit; the parsed result is cached below
+    res = await fetch(url, { cache: 'no-store', headers: { 'X-Goog-Api-Key': apiKey } })
+  } catch (err) {
+    throw new SolarRetry(err instanceof Error ? err.message : 'fetch failed')
+  }
+
+  // 404: no building near this point. That doesn't change, so it's cached like an answer
+  if (res.status === 404) return UNAVAILABLE
+  if (!res.ok) throw new SolarRetry(`status ${res.status}`)
+
+  const data = await res.json()
+  const hours = data?.solarPotential?.maxSunshineHoursPerYear
+  if (typeof hours !== 'number') return UNAVAILABLE
+
+  const score = Math.round(Math.max(0, Math.min(100, ((hours - MIN_HOURS) / (MAX_HOURS - MIN_HOURS)) * 100)))
+  return { score, hoursPerYear: Math.round(hours), available: true }
+}
+
+// Rooftop sunshine is a long-term building property: one billed call per
+// building a month. Keyed on the coordinate rounded to ~1 m; anything thrown
+// is never stored, so failures and spent budgets are retried next time.
+const cachedSolar = unstable_cache(lookupSolar, ['google-solar-v1'], { revalidate: 30 * 24 * 60 * 60 })
+
 export async function GET(request: NextRequest) {
   const guard = await guardRequestOrGuest('sunlight', 60, 20, 3600)
   if ('response' in guard) return guard.response
@@ -33,39 +80,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Valid Switzerland lat and lng are required' }, { status: 400 })
   }
 
-  const apiKey = process.env.GOOGLE_MAPS_SERVER_KEY
-  if (!apiKey) {
-    return NextResponse.json(UNAVAILABLE)
-  }
-
-  if (guard.user === null && !(await guestDailyQuota('sunlight', GUEST_DAILY_CAP))) {
-    return NextResponse.json(UNAVAILABLE)
-  }
-
-  const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${coords.lat}&location.longitude=${coords.lng}`
-
+  const lat = Math.round(coords.lat * 1e5) / 1e5
+  const lng = Math.round(coords.lng * 1e5) / 1e5
   try {
-    // The key goes in a header, never the URL (URLs end up in logs). no-store:
-    // the response is over Next's 2 MB data-cache limit anyway, so it was never cached
-    const res = await fetch(url, { cache: 'no-store', headers: { 'X-Goog-Api-Key': apiKey } })
-
-    if (!res.ok) {
-      console.log(`Solar API fetch failed: status ${res.status}`)
-      return NextResponse.json(UNAVAILABLE)
-    }
-
-    const data = await res.json()
-    const hours = data?.solarPotential?.maxSunshineHoursPerYear
-
-    if (typeof hours !== 'number') {
-      return NextResponse.json(UNAVAILABLE)
-    }
-
-    const score = Math.round(Math.max(0, Math.min(100, ((hours - MIN_HOURS) / (MAX_HOURS - MIN_HOURS)) * 100)))
-
-    return NextResponse.json({ score, hoursPerYear: Math.round(hours), available: true })
+    const result = await caller.run({ guest: guard.user === null }, () => cachedSolar(lat, lng))
+    return NextResponse.json(result)
   } catch (err) {
-    console.log('Solar API fetch error:', err)
+    console.log('Solar API lookup failed:', err instanceof Error ? err.message : err)
     return NextResponse.json(UNAVAILABLE)
   }
 }
