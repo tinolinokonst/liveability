@@ -85,7 +85,7 @@ export default function HomePage() {
             className="text-6xl sm:text-7xl lg:text-8xl font-black text-white leading-[0.95] mb-6 sm:mb-8 tracking-tight"
           >
             Find where<br />
-            to <span style={{ color: '#f97316' }}>live</span>.
+            to live.
           </motion.h1>
 
           <motion.p
