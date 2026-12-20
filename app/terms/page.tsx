@@ -194,7 +194,7 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-white">Contact</h2>
             <p>
               Questions about these terms? Reach out at{" "}
-              <span className="text-white">tino.rosenkrantz@gmail.com</span>.
+              <span className="text-white">liveability.live@gmail.com</span>.
             </p>
           </section>
         </div>
