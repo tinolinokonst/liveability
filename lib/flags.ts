@@ -28,3 +28,16 @@ export function radonEnabled(): boolean {
 export function fracTrackerEnabled(): boolean {
   return process.env.ENABLE_FRACTRACKER === 'true'
 }
+
+export type HomepageMode = '3d' | 'classic'
+
+/**
+ * Which homepage "/" shows. HOMEPAGE_3D=on: the 3D scroll page
+ * (components/home3d); anything else, or unset: components/HomePage.tsx.
+ * `preview` is the ?home= query value: "3d" or "classic" overrides the flag in
+ * either mode, so the page that is off can be checked before switching.
+ */
+export function homepageMode(preview?: string | string[]): HomepageMode {
+  if (preview === '3d' || preview === 'classic') return preview
+  return process.env.HOMEPAGE_3D === 'on' ? '3d' : 'classic'
+}

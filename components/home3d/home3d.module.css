@@ -1,0 +1,395 @@
+/* The 3D homepage only. Ported from design/homepage-3d/markup-and-styles.html.
+   Element selectors are always nested under a local class, so nothing here
+   reaches the shared header, footer or other pages. */
+
+/* TransitionWrapper slides pages in with a transform, and a transformed
+   ancestor makes position: fixed relative to itself instead of the screen, so
+   the scene would jump. Switched off only while this page is inside it. */
+:global(.page-transition):has(> .root) {
+  animation: none;
+}
+
+/* Header and content share one grid cell, so the sticky header lies over the
+   first section. No z-index, transform or overflow: hidden here: .stage must
+   stay behind the footer, and the sticky sections need the page to scroll. */
+.root {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
+}
+.root > * {
+  grid-area: 1 / 1;
+}
+.root > header {
+  align-self: start;
+}
+/* the header lines up with this page's wider text column */
+.root > header > div {
+  max-width: 1192px;
+}
+.root a:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* ---- scene ---- */
+
+/* z-index -1 puts it over the page background and under everything else,
+   including the footer, whose own background covers it at the end.
+   lvh: as tall as the screen gets once a phone's URL bar has collapsed. */
+.stage {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* What the camera frames: the screen with the URL bar showing, like .pin */
+.view {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100svh;
+}
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  visibility: hidden;
+}
+
+/* The static house, exactly where the camera draws it at the first stop.
+   --u is one world unit on screen: view height / (2 × distance × tan(fov / 2)),
+   and the offsets are the camera's (setViewOffset in scene.ts). The drawing is
+   8.4 × 7.4 units and the camera looks at a point 3.55 up from the ground. */
+.house {
+  --u: 8.0992vh; /* fov 36, distance 19 */
+  --u: 8.0992svh;
+  --x: 70%;
+  --y: 50%;
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--y) - 3.85 * var(--u));
+  width: calc(8.4 * var(--u));
+  height: calc(7.4 * var(--u));
+  max-width: none;
+  margin-left: calc(-4.2 * var(--u));
+}
+@media (max-width: 1099px) {
+  .house { --x: 73%; }
+}
+@media (max-aspect-ratio: 135/100) {
+  .house {
+    --u: 6.8555vh; /* fov 42 */
+    --u: 6.8555svh;
+  }
+}
+@media (max-aspect-ratio: 85/100) {
+  .house {
+    --u: 4.4993vh; /* fov 56, distance 20.9 */
+    --u: 4.4993svh;
+    --x: 50%;
+    --y: 27%;
+  }
+}
+.root[data-scene="ready"] .canvas {
+  visibility: visible;
+}
+.root[data-scene="ready"] .house,
+.root[data-scene="restored"] .house {
+  visibility: hidden;
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+}
+.labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 3px 9px 4px;
+  border-radius: 7px;
+  background: rgba(15, 15, 15, 0.82);
+  border: 1px solid #3a3a3a;
+}
+.scrim {
+  display: none;
+}
+
+/* ---- text ---- */
+
+.section {
+  height: 190vh;
+  pointer-events: none;
+}
+.section:first-child {
+  height: 120vh;
+}
+.section:last-child {
+  height: 130vh;
+}
+.pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  max-width: 1240px;
+  margin: auto;
+  padding: 90px 24px 40px;
+  display: flex;
+  align-items: center;
+}
+/* Beside the scene. Without it the house stays on the right, so the text doesn't go there. */
+.root[data-scene="ready"] .right .pin {
+  justify-content: flex-end;
+}
+.panel {
+  position: relative;
+  width: min(100%, 460px);
+  pointer-events: auto;
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -36px -44px;
+  background: #0f0f0f;
+  opacity: 0.86;
+  filter: blur(26px);
+}
+.hero .panel {
+  width: min(100%, 560px);
+}
+.hero .panel::before {
+  display: none;
+}
+.panel h1 {
+  font-size: clamp(56px, 7.4vw, 96px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  margin-bottom: 28px;
+}
+.panel h2 {
+  font-size: clamp(34px, 3.9vw, 52px);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  margin-bottom: 18px;
+  text-wrap: balance;
+}
+.panel > p {
+  color: #a0a0a0;
+  font-size: 18px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.panel > .cover {
+  color: #f97316;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+.banner {
+  margin-bottom: 24px;
+}
+.banner:empty {
+  display: none;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f97316;
+  background: #f973161a;
+  border: 1px solid #f9731633;
+  margin-bottom: 28px;
+}
+.pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9px;
+  background: #f97316;
+}
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+.cta a {
+  padding: 15px 30px;
+  border-radius: 12px;
+  font-weight: 700;
+  background: #f97316;
+  transition: background 0.2s;
+}
+.cta a:hover {
+  background: #fb8533;
+}
+.cta a.quiet {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  color: #a0a0a0;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+.cta a.quiet:hover {
+  color: #fff;
+}
+.panel dl {
+  margin-top: 26px;
+  border-top: 1px solid #2a2a2a;
+}
+.panel dl div {
+  padding: 11px 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+.panel dt {
+  font-weight: 600;
+  font-size: 15px;
+}
+.panel dd {
+  color: #a0a0a0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.panel dl.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+}
+
+/* ---- side navigation ---- */
+
+/* As tall as the sections, with the links sticky inside it: they stay centred
+   on screen but leave with the last section instead of lying over the footer. */
+.stops {
+  position: absolute;
+  inset: 0 18px 0 auto;
+  z-index: 4;
+  pointer-events: none;
+}
+.stops nav {
+  position: sticky;
+  top: calc(50vh - 104px);
+  top: calc(50svh - 104px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+}
+.stops a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.stops a span {
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: #0f0f0fd9;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.stops a::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 9px;
+  background: #5a5a5a;
+  transition: background 0.2s, transform 0.2s;
+}
+.stops a[aria-current]::after {
+  background: #f97316;
+  transform: scale(1.4);
+}
+.stops a:hover span,
+.stops a:focus-visible span {
+  opacity: 1;
+}
+
+/* ---- sizes ---- */
+
+@media (max-width: 1360px) {
+  .right .pin { padding-right: 64px; }
+}
+@media (max-width: 1100px) {
+  .panel { width: min(100%, 400px); }
+  .panel h2 { font-size: 36px; }
+  .panel > p { font-size: 16px; }
+}
+/* Portrait: text at the bottom, scene above it (PORTRAIT_QUERY in layout.ts) */
+@media (max-aspect-ratio: 85/100) {
+  .stops { display: none; }
+  .pin,
+  .root[data-scene="ready"] .right .pin {
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding: 80px 24px max(28px, env(safe-area-inset-bottom));
+  }
+  .panel,
+  .hero .panel { width: 100%; max-width: 560px; }
+  .panel::before { display: none; }
+  /* scrolls up over the house as the footer arrives, so it keeps its backdrop */
+  .section:last-child .panel::before { display: block; }
+  .panel h1 { font-size: clamp(46px, 14vw, 84px); margin-bottom: 14px; }
+  .panel h2 { font-size: clamp(28px, 8vw, 44px); margin-bottom: 10px; }
+  .panel > p { font-size: 15px; line-height: 1.5; }
+  .panel > .cover { font-size: 13px; margin-bottom: 10px; }
+  .pill { margin-bottom: 14px; }
+  .banner { margin-bottom: 16px; }
+  .cta { margin-top: 20px; gap: 10px; }
+  .cta a { padding: 13px 22px; }
+  .panel dl { margin-top: 14px; }
+  .panel dl div { padding: 7px 0; }
+  .panel dt { font-size: 14px; }
+  .panel dd { font-size: 12.5px; line-height: 1.35; }
+  .scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 44vh, #0f0f0fe0 62vh);
+    background: linear-gradient(transparent 44svh, #0f0f0fe0 62svh);
+  }
+}
+/* A phone on its side: everything has to fit under the header */
+@media (min-aspect-ratio: 86/100) and (max-height: 500px) {
+  .pin { padding-top: 66px; padding-bottom: 12px; }
+  .pill { margin-bottom: 12px; }
+  .banner { display: none; }
+  .panel h1 { font-size: 48px; margin-bottom: 12px; }
+  .panel h2 { font-size: 26px; margin-bottom: 8px; }
+  .panel > p { font-size: 14px; line-height: 1.5; }
+  .panel > .cover { font-size: 13px; margin-bottom: 6px; }
+  .cta { margin-top: 16px; }
+  .cta a { padding: 10px 20px; }
+  .panel dl { margin-top: 10px; }
+  .panel dl div { padding: 5px 0; }
+  .panel dt { font-size: 13px; }
+  .panel dd { font-size: 12px; line-height: 1.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stops a span,
+  .stops a::after,
+  .cta a { transition: none; }
+}

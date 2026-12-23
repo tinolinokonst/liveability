@@ -17,30 +17,29 @@ import { capture } from '@/lib/analytics'
 import UsLiveBanner from '@/components/UsLiveBanner'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
 import { useFeatureFlags } from '@/components/FeatureFlags'
+import { METRIC_COPY } from '@/lib/metricCopy'
 
-// `desc` is the Swiss-only wording (US_ENABLED off); `both` replaces it while
-// US addresses are searchable, naming each country's source or saying which
-// country a card is limited to.
+// The wording lives in lib/metricCopy.ts, shared with the 3D homepage
 const FEATURES = [
-  { icon: Wind,          label: 'Air Quality',          desc: 'BAFU air pollution modeling at your address', both: 'BAFU modeling in Switzerland, EPA AirNow in the US' },
-  { icon: Sun,           label: 'Sunlight',              desc: 'Daily sun hours and UV index estimates', both: 'Sun hours and UV (CH), NLR solar resource (US)' },
-  { icon: Volume2,       label: 'Noise',                 desc: 'Modeled dB values from sonBASE (BAFU)', both: 'Modeled noise from sonBASE (CH) and the BTS noise map (US)' },
-  { icon: Shield,        label: 'Safety & Crime',        desc: 'Canton-level FSO crime statistics', both: 'Canton-level (CH) / city-level (US) crime statistics' },
-  { icon: Footprints,    label: 'Walkability',           desc: 'Amenities within your chosen radius', both: 'Nearby amenities (CH), EPA Walkability Index (US)' },
-  { icon: Bus,           label: 'Transit Access',        desc: 'Live Swiss departures via transport.​opendata.ch', both: 'Live departures (CH) and transit stops (US)' }, // ​: wrap point for narrow cards
-  { icon: ShoppingCart,  label: 'Grocery Access',        desc: 'Supermarkets and food stores nearby', both: 'Supermarkets and food stores nearby' },
-  { icon: GraduationCap, label: 'Schools',               desc: 'K–12 schools and universities nearby', both: 'Schools nearby, from OpenStreetMap (CH) and NCES (US)' },
-  { icon: Heart,         label: 'Healthcare',            desc: 'Hospitals, clinics, and pharmacies nearby', both: 'Hospitals, clinics, pharmacies (CH); CDC health estimates (US)' },
-  { icon: Users,         label: 'Community Snapshot',    desc: 'Your commune, from swisstopo boundaries', both: 'Commune (CH) / census tract (US)' },
-  { icon: TriangleAlert, label: 'Risks',                 desc: 'Natural hazard zones and contaminated sites', both: 'Hazard maps and polluted sites (CH), FEMA and EPA (US)' },
-  { icon: Wallet,        label: 'Monthly Budget',        desc: 'Tax, health insurance and rent for your household', both: 'Tax and rent for your household, in CHF or US$' },
-  { icon: HardHat,       label: 'Construction Watch',    desc: 'Building permits near your saved addresses', both: 'Building permits near saved addresses — Switzerland only' },
-  { icon: Utensils,      label: 'Dining & Cafes',        desc: 'Restaurants and cafes within reach', both: 'Restaurants and cafes within reach (Switzerland)' },
-  { icon: Trees,         label: 'Green Space & Parks',   desc: 'Parks, gardens, and recreation areas', both: 'Parks, gardens, and recreation areas (Switzerland)' },
-  { icon: BookOpen,      label: 'Library Access',        desc: 'Public libraries in the area', both: 'Public libraries in the area (Switzerland)' },
-  { icon: Landmark,      label: 'Banks & ATMs',          desc: 'Banking and ATMs in the area', both: 'Banking and ATMs in the area (Switzerland)' },
-  { icon: Building2,     label: 'Places of Worship',     desc: 'Religious buildings near the address', both: 'Religious buildings nearby (Switzerland)' },
-  { icon: Car,           label: 'Parking',               desc: 'Parking availability in the immediate area', both: 'Parking in the immediate area (Switzerland)' },
+  { icon: Wind, ...METRIC_COPY.airQuality },
+  { icon: Sun, ...METRIC_COPY.sunlight },
+  { icon: Volume2, ...METRIC_COPY.noise },
+  { icon: Shield, ...METRIC_COPY.crime },
+  { icon: Footprints, ...METRIC_COPY.walkability },
+  { icon: Bus, ...METRIC_COPY.transit },
+  { icon: ShoppingCart, ...METRIC_COPY.groceries },
+  { icon: GraduationCap, ...METRIC_COPY.schools },
+  { icon: Heart, ...METRIC_COPY.healthcare },
+  { icon: Users, ...METRIC_COPY.community },
+  { icon: TriangleAlert, ...METRIC_COPY.risks },
+  { icon: Wallet, ...METRIC_COPY.budget },
+  { icon: HardHat, ...METRIC_COPY.construction },
+  { icon: Utensils, ...METRIC_COPY.dining },
+  { icon: Trees, ...METRIC_COPY.greenSpace },
+  { icon: BookOpen, ...METRIC_COPY.libraries },
+  { icon: Landmark, ...METRIC_COPY.banks },
+  { icon: Building2, ...METRIC_COPY.worship },
+  { icon: Car, ...METRIC_COPY.parking },
 ]
 
 export default function HomePage() {
