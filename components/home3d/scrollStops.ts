@@ -13,6 +13,8 @@ export interface ScrollStops {
   progress: () => number
   /** Show panels and mark the side navigation for position k */
   paint: (k: number) => void
+  /** The section whose text is readable on screen now, or -1 between two sections */
+  inView: () => number
   dispose: () => void
 }
 
@@ -60,6 +62,15 @@ export function createScrollStops(root: HTMLElement, view: HTMLElement, reduced:
     }
   }
 
+  // From the scroll position, not the painted opacity, which trails it slightly
+  const inView = () => {
+    const k = progress(), i = Math.round(k)
+    if (opacityAt(i, k) <= 0.5) return -1
+    // The last section keeps its position while the footer scrolls it away
+    const { top, bottom } = panels[i].getBoundingClientRect(), middle = (top + bottom) / 2
+    return middle > 0 && middle < innerHeight ? i : -1
+  }
+
   const goTo = (i: number, behavior: ScrollBehavior) => scrollTo({ top: centers[i], behavior })
   for (const a of links) {
     a.addEventListener('click', e => {
@@ -82,5 +93,5 @@ export function createScrollStops(root: HTMLElement, view: HTMLElement, reduced:
   const observer = new ResizeObserver(measure)
   observer.observe(root)
 
-  return { progress, paint, dispose: () => { abort.abort(); observer.disconnect() } }
+  return { progress, paint, inView, dispose: () => { abort.abort(); observer.disconnect() } }
 }

@@ -1,3 +1,5 @@
+import type { HomeVariant } from './analytics'
+
 // Server-side feature flags. Read from env at request time, so flipping one in
 // Vercel takes effect on the next deployment without a code change. Client
 // components get them through <FeatureFlagsProvider> (app/layout.tsx).
@@ -29,15 +31,31 @@ export function fracTrackerEnabled(): boolean {
   return process.env.ENABLE_FRACTRACKER === 'true'
 }
 
-export type HomepageMode = '3d' | 'classic'
+export type HomepageMode = 'off' | 'ab' | 'on'
 
 /**
- * Which homepage "/" shows. HOMEPAGE_3D=on: the 3D scroll page
- * (components/home3d); anything else, or unset: components/HomePage.tsx.
- * `preview` is the ?home= query value: "3d" or "classic" overrides the flag in
- * either mode, so the page that is off can be checked before switching.
+ * HOMEPAGE_3D, which homepage "/" shows. on: the 3D scroll page
+ * (components/home3d). ab: either one, at random. off, unset or anything else:
+ * the classic page (components/HomePage.tsx).
  */
-export function homepageMode(preview?: string | string[]): HomepageMode {
-  if (preview === '3d' || preview === 'classic') return preview
-  return process.env.HOMEPAGE_3D === 'on' ? '3d' : 'classic'
+export function homepageMode(): HomepageMode {
+  const mode = process.env.HOMEPAGE_3D
+  return mode === 'on' || mode === 'ab' ? mode : 'off'
+}
+
+/**
+ * The homepage version for one request. `preview` is the ?home= query value:
+ * "3d" or "classic" overrides the flag in every mode, so either page can be
+ * checked at any time, and keeps the visit out of the experiment's events.
+ *
+ * In 'ab' every call picks 50/50. lib/homeExperiment.ts keeps the first pick
+ * for the rest of the page load, in memory only. It is deliberately not stored
+ * (no cookies or browser storage), so a returning visitor may see the other
+ * version. We accept that: it blurs the comparison a little and tracks no one.
+ */
+export function homepage(preview?: string | string[]): { variant: HomeVariant; overridden: boolean } {
+  if (preview === '3d' || preview === 'classic') return { variant: preview, overridden: true }
+  const mode = homepageMode()
+  const is3d = mode === 'ab' ? Math.random() < 0.5 : mode === 'on'
+  return { variant: is3d ? '3d' : 'classic', overridden: false }
 }

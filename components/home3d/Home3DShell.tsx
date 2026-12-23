@@ -5,6 +5,7 @@ import SiteHeader from '@/components/SiteHeader'
 import { useFeatureFlags } from '@/components/FeatureFlags'
 import FlatHouse from './FlatHouse'
 import { createScrollStops } from './scrollStops'
+import { trackStops } from './trackStops'
 import type { SceneHandle } from './scene'
 import styles from './home3d.module.css'
 
@@ -66,6 +67,7 @@ export default function Home3DShell({ children }: { children: ReactNode }) {
     motion.addEventListener('change', restart)
 
     const stops = createScrollStops(rootEl, viewEl, motion.matches)
+    const stopTracking = trackStops(stops.inView)
     let scene: SceneHandle | null = null, canvas: HTMLCanvasElement | null = null
     const abort = new AbortController()
 
@@ -104,6 +106,7 @@ export default function Home3DShell({ children }: { children: ReactNode }) {
       abort.abort()
       cancelLoad()
       dropScene()
+      stopTracking()
       stops.dispose()
       window.removeEventListener('scroll', onScroll)
       motion.removeEventListener('change', restart)

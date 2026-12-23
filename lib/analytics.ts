@@ -14,7 +14,8 @@
 // - Autocapture is off: it records clicked elements' text, which could
 //   include budget figures. Only the events below are sent.
 // - Do Not Track and Global Privacy Control are respected: with either on,
-//   nothing is captured or recorded (posthog-js respect_dnt checks both).
+//   PostHog is never started (instrumentation-client.ts), so no request is made.
+//   respect_dnt in the config covers the same two signals a second time.
 // - Requests go to /ingest on our own domain, which next.config.ts rewrites to
 //   PostHog's EU cloud. Tracker blocklists match *.posthog.com, and blocked
 //   visitors sent neither events nor replays; the browser now only ever talks
@@ -23,14 +24,29 @@
 import posthog from 'posthog-js'
 import type { CapturedNetworkRequest, CaptureResult, PostHogConfig } from 'posthog-js'
 
-/** Every event and the only properties it may carry. */
 type SignupFeatureName = 'save' | 'watch' | 'ai_match' | 'saved_tab' | 'rate_limit' | 'compare'
 
+/** Set only if the visitor saw the homepage earlier in this page load, and not through ?home= */
+interface HomeVariantProperty { home_variant?: HomeVariant }
+
+/** The two homepages (HOMEPAGE_3D in lib/flags.ts) */
+export type HomeVariant = '3d' | 'classic'
+
+/** The 3D homepage's sections in page order; also their ids in components/home3d/HomePage3D.tsx */
+export const HOME_STOPS = ['start', 'crumble', 'path', 'air', 'around', 'daily', 'risks', 'money', 'sources', 'home'] as const
+export type HomeStop = (typeof HOME_STOPS)[number]
+
+/** Every event and the only properties it may carry. */
 export interface AnalyticsEvents {
+  /** Once per page load; not sent when ?home= chose the version */
+  home_viewed: { variant: HomeVariant }
+  /** 3D homepage: a section was in view for 1 second. Once per section per page load; not sent with ?home= */
+  home_stop_reached: { stop: HomeStop }
   /** from_feature: the sign-up prompt that led here, if any */
   signup_completed: { from_feature: string | null }
-  address_search_completed: { guest: boolean }
-  landing_cta_clicked: { cta: 'header' | 'hero' | 'footer' }
+  /** home_variant: added by capture(), see HomeVariantProperty */
+  address_search_completed: { guest: boolean } & HomeVariantProperty
+  landing_cta_clicked: { cta: 'header' | 'hero' | 'footer' } & HomeVariantProperty
   /** trigger: set for the Compare prompt only */
   signup_prompt_shown: { feature: SignupFeatureName; trigger?: 'compare' }
   signup_prompt_clicked: { feature: SignupFeatureName; button: 'signup' | 'login' }
@@ -136,6 +152,14 @@ function maskNetworkRequest(req: CapturedNetworkRequest): CapturedNetworkRequest
   }
 }
 
+/** Do Not Track or Global Privacy Control is on (the same signals as posthog-js's respect_dnt) */
+export function optedOut(): boolean {
+  const nav = navigator as Navigator & { msDoNotTrack?: unknown; globalPrivacyControl?: unknown }
+  const { doNotTrack } = window as Window & { doNotTrack?: unknown }
+  return [nav.doNotTrack, nav.msDoNotTrack, doNotTrack, nav.globalPrivacyControl]
+    .some(v => v === true || v === 'true' || v === 1 || v === '1' || v === 'yes')
+}
+
 export const POSTHOG_CONFIG: Partial<PostHogConfig> = {
   api_host: '/ingest',
   // Links from the SDK (toolbar, replay URLs) still point at PostHog's EU app
@@ -167,13 +191,25 @@ export const POSTHOG_CONFIG: Partial<PostHogConfig> = {
   },
 }
 
+// In memory only, like everything else here: a reload starts without it
+let homeVariant: HomeVariant | null = null
+
+/** Called by lib/homeExperiment.ts; null keeps the variant off later events */
+export function setHomeVariant(variant: HomeVariant | null): void {
+  homeVariant = variant
+}
+
+/** Events that say which homepage led to them. Added here so that no call site can miss it. */
+const HOME_VARIANT_EVENTS: ReadonlySet<keyof AnalyticsEvents> = new Set(['landing_cta_clicked', 'address_search_completed'])
+
 /** Send one of the events above. A no-op until PostHog is initialised (no key, DNT, server). */
 export function capture<E extends keyof AnalyticsEvents>(
   event: E,
   ...props: AnalyticsEvents[E] extends undefined ? [] : [AnalyticsEvents[E]]
 ): void {
   if (typeof window === 'undefined' || !posthog.__loaded) return
-  posthog.capture(event, props[0])
+  const variant = homeVariant && HOME_VARIANT_EVENTS.has(event) ? { home_variant: homeVariant } : undefined
+  posthog.capture(event, variant ? { ...props[0], ...variant } : props[0])
 }
 
 /** Tie later events to a signed-in user — Supabase user ID only, no traits. */

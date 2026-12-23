@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
 import UsLiveBanner from '@/components/UsLiveBanner'
+import type { HomeStop } from '@/lib/analytics'
 import { usEnabled } from '@/lib/flags'
 import { METRIC_COPY } from '@/lib/metricCopy'
 import Home3DCta from './Home3DCta'
 import Home3DShell from './Home3DShell'
 import styles from './home3d.module.css'
 
-// The 3D scroll homepage (HOMEPAGE_3D=on, or ?home=3d). All text is rendered
+// The 3D scroll homepage (HOMEPAGE_3D in lib/flags.ts, or ?home=3d). All text is rendered
 // here on the server; Home3DShell adds the scene behind it. The sections must
-// stay in the same order as the stops in scene.ts.
+// stay in the same order as the stops in scene.ts and HOME_STOPS.
 
-function Stop({ id, right, hero, children }: { id: string; right?: boolean; hero?: boolean; children: ReactNode }) {
+function Stop({ id, right, hero, children }: { id: HomeStop; right?: boolean; hero?: boolean; children: ReactNode }) {
   return (
     <section id={id} data-stop className={[styles.section, right && styles.right, hero && styles.hero].filter(Boolean).join(' ')}>
       <div className={styles.pin}>
