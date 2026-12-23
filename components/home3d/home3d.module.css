@@ -375,6 +375,14 @@
 }
 /* A phone on its side: everything has to fit under the header */
 @media (min-aspect-ratio: 86/100) and (max-height: 500px) {
+  /* There is no room to move before the text is under the header, so it stays
+     pinned until it has faded out (0.44 of the way to the next stop, see
+     opacityAt in scrollStops.ts). The taller sections overlap by as much as they
+     grew, which keeps every stop at the same scroll position. */
+  .section { height: 268vh; margin-top: -78vh; scroll-margin-top: -84vh; }
+  .section:first-child { height: 174vh; margin-top: 0; scroll-margin-top: 0; }
+  .section:nth-child(2) { margin-top: -93vh; }
+  .section:last-child { height: 130vh; margin-top: -39vh; scroll-margin-top: -15vh; }
   .pin { padding-top: 66px; padding-bottom: 12px; }
   .pill { margin-bottom: 12px; }
   .banner { display: none; }
@@ -395,6 +403,13 @@
   .pill { padding: 4px 10px; margin-bottom: 8px; }
   .panel h1 { font-size: 40px; margin-bottom: 8px; }
   .hero .cta { margin-top: 10px; }
+  .panel h2 { font-size: 23px; margin-bottom: 4px; }
+  .panel dl { margin-top: 6px; }
+  .panel dl div { padding: 3px 0; }
+}
+@media (min-aspect-ratio: 86/100) and (max-height: 310px) {
+  .pill { display: none; }
+  .panel h1 { font-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stops a span,
