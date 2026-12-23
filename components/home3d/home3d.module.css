@@ -215,7 +215,8 @@
   font-size: 12px;
   font-weight: 600;
   color: #f97316;
-  background: #f973161a;
+  /* #f973161a over the page colour, but solid: on a small phone it lies over the house */
+  background: #261910;
   border: 1px solid #f9731633;
   margin-bottom: 28px;
 }
@@ -387,6 +388,13 @@
   .panel dl div { padding: 5px 0; }
   .panel dt { font-size: 13px; }
   .panel dd { font-size: 12px; line-height: 1.35; }
+}
+/* ... with a browser bar taking its share */
+@media (min-aspect-ratio: 86/100) and (max-height: 350px) {
+  .hero .pin { padding-top: 78px; padding-bottom: 8px; }
+  .pill { padding: 4px 10px; margin-bottom: 8px; }
+  .panel h1 { font-size: 40px; margin-bottom: 8px; }
+  .hero .cta { margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stops a span,

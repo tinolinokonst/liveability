@@ -11,7 +11,8 @@ import {
   LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Mesh, NearestFilter, NormalBlending,
   PerspectiveCamera, PlaneGeometry, Points, RedFormat, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three'
-import { MID_QUERY, NARROW_QUERY, PORTRAIT_QUERY } from './layout'
+import { MID_QUERY, NARROW_QUERY, PORTRAIT_QUERY, SHORT_QUERY } from './layout'
+import { startPixelRatio, startQuality, watchFrames, type StartQuality } from './quality'
 
 export interface SceneOptions {
   /** US coverage: decides which sources the signpost may name */
@@ -22,6 +23,10 @@ export interface SceneOptions {
   view: HTMLElement
   /** Receives the in-scene label elements */
   labels: HTMLElement
+  /** The page around the scene. Once it has scrolled away the footer covers the canvas. */
+  page: HTMLElement
+  /** Stops a build that is still under way */
+  signal: AbortSignal
   /** Scroll position in stops: 0 = first section, 9 = last */
   progress: () => number
   /** Called every frame with the (smoothed) position being shown */
@@ -58,6 +63,9 @@ interface Stop {
   cam: Vector3
 }
 
+/** Height of SiteHeader once scrolled, in pixels */
+const HEADER = 61
+
 /* ---------- small helpers ---------- */
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const lin = (x: number, a: number, b: number) => clamp((x - a) / (b - a))
@@ -72,6 +80,28 @@ const EMBER: RGB = [0.76, 0.25, 0.05], LIT: RGB = [0.99, 0.73, 0.45]
 // components/Footer.tsx; the US agencies only while US coverage is on.
 const BOARDS_CH = ['BAFU', 'swisstopo', 'FSO', 'MeteoSwiss', 'OpenStreetMap', 'transport.opendata.ch']
 const BOARDS_US = ['BAFU', 'swisstopo', 'FSO', 'EPA', 'OpenStreetMap', 'FEMA']
+
+/* ---------- building in slices ---------- */
+/** Longest stretch of building before the browser gets a turn */
+const SLICE_MS = 8
+
+/** Lets the browser handle input and paint before carrying on */
+const breathe = () => new Promise<void>(resolve => setTimeout(resolve))
+
+/** Runs a generator to its end, a slice at a time, so building never blocks the page */
+async function inSlices<T>(work: Generator<void, T>, signal: AbortSignal): Promise<T> {
+  for (;;) {
+    const end = performance.now() + SLICE_MS
+    do {
+      const step = work.next()
+      if (step.done) return step.value
+    } while (performance.now() < end)
+    await breathe()
+    signal.throwIfAborted()
+  }
+}
+/** Particles between two looks at the clock */
+const BATCH = 128
 
 /* ---------- the flat house, drawn once and reused as the 3D front ---------- */
 // Same drawing as FlatHouse.tsx: change both together
@@ -118,7 +148,8 @@ function drawHouse(ppu: number) {
 }
 
 /* ---------- world: the path, the stops and every particle's final place ---------- */
-function buildWorld(us: boolean, small: boolean) {
+// A generator: every `yield` is a place where inSlices() may pause
+function* buildWorld(us: boolean, { cell, drawing: ppu }: StartQuality) {
   // Seeded, so every visit gets the same scene
   let seed = 7
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
@@ -244,7 +275,8 @@ function buildWorld(us: boolean, small: boolean) {
 
   // 6 · signpost whose boards spell the sources
   const boards = (us ? BOARDS_US : BOARDS_CH).map((text, i) => ({ text, s: i % 2 ? -1 : 1, y: 6 - i * 0.88 }))
-  const glyphs = boards.map(({ text }) => {
+  const glyphs: { pts: [number, number][]; weight: number; size: number }[] = []
+  for (const { text } of boards) {
     const w = 460, h = 72, { g } = context2d(w, h)
     const font = (px: number) => { g.font = `800 ${px}px ui-sans-serif, system-ui, -apple-system, Arial, sans-serif` }
     // a long name shrinks to fit its board, and gets more, finer grains to stay readable
@@ -254,8 +286,9 @@ function buildWorld(us: boolean, small: boolean) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, w / 2, 38)
     const d = g.getImageData(0, 0, w, h).data, pts: [number, number][] = []
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 130) pts.push([(x - w / 2) / 110, (h / 2 - y) / 110])
-    return { pts, weight: 2 + pts.length / 90 / fit ** 3, size: 0.7 * fit ** 1.5 }
-  })
+    glyphs.push({ pts, weight: 2 + pts.length / 90 / fit ** 3, size: 0.7 * fit ** 1.5 })
+    yield
+  }
   const signpost = pick([
     [6, box(0, 0.6, -0.2, 0.2, 1.2, 0.2, GREY)], [1, box(0, 6.6, -0.2, 0.2, 0.4, 0.2, GREY)],
     ...boards.flatMap(({ s, y }, i): Part[] => {
@@ -303,8 +336,8 @@ function buildWorld(us: boolean, small: boolean) {
       [5, tree(-5.2, 1.4, 3.6)], [5, tree(5.1, -0.8, 4.2)], [3, tree(4.7, 2.6, 2.2)]])
   }
 
-  const cell = small ? 0.05 : 0.031
-  const { canvas: drawing, img } = drawHouse(small ? 90 : 170)
+  const { canvas: drawing, img } = drawHouse(ppu)
+  yield
 
   /* ---------- stops along the path ---------- */
   // One entry per <section> of HomePage3D, in the same order
@@ -348,6 +381,7 @@ function buildWorld(us: boolean, small: boolean) {
   const cols = Math.round(2 * HX / cell), rows = Math.round(HY / cell)
   const thr = new Float32Array(cols * rows), cells: number[][] = []
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    if (!q) yield
     const x = (q + 0.5) / cols, y = (r + 0.5) / rows
     // breaks from the top right, in ragged clumps
     const n = Math.sin(x * 23 + Math.sin(y * 17) * 2) * Math.sin(y * 19 + Math.sin(x * 13) * 2)
@@ -363,34 +397,58 @@ function buildWorld(us: boolean, small: boolean) {
   const position = A(3), aWorld = A(3), aNormal = A(3), aC0 = A(3), aC1 = A(3), aRand = A(4), aMeta = A(4)
   const placed = stops.filter(s => s.make), sumW = placed.reduce((a, s) => a + s.w, 0)
   const nPath = Math.floor(n * 0.17), nGround = Math.floor(n * 0.08), nObj = n - nPath - nGround
+  const counts = placed.map(s => Math.floor(nObj * s.w / sumW))
+  counts[counts.length - 1] = n - nPath - nGround - counts.slice(0, -1).reduce((a, b) => a + b, 0)
+  // Particles are made stop by stop but stored in random order, so the first
+  // part of the buffers is an even thinning of every stop (see watchFrames).
+  // The signpost goes in front of that: with fewer particles its names can't be
+  // read, so it is always drawn whole.
+  yield
+  const signAt = placed.findIndex(s => s.id === 'sources'), keep = counts[signAt]
+  const signStart = nPath + nGround + counts.slice(0, signAt).reduce((a, b) => a + b, 0)
+  const slots = new Uint32Array(n), mixed = new Uint32Array(n - keep)
+  // Not rnd(): its sequence decides where everything goes
+  let mixer = 11
+  for (let i = 0; i < mixed.length; i++) {
+    mixer = (mixer * 1664525 + 1013904223) >>> 0
+    const j = Math.floor(mixer / 4294967296 * (i + 1))
+    mixed[i] = mixed[j]; mixed[j] = i
+  }
+  for (let i = 0; i < n; i++) {
+    const kept = i >= signStart && i < signStart + keep
+    slots[i] = kept ? i - signStart : keep + mixed[i < signStart ? i : i - keep]
+  }
+  yield
   let idx = 0
   const write = (wx: number, wy: number, wz: number, nx: number, ny: number, nz: number, start: number) => {
-    const [hx, hy, t, r, g, b] = cells[idx % M], i3 = idx * 3, i4 = idx * 4
+    const [hx, hy, t, r, g, b] = cells[idx % M], i3 = slots[idx] * 3, i4 = slots[idx] * 4
     const j = idx < M ? 0 : cell
     position.set([hx + rr(-j, j) / 2, hy + rr(-j, j) / 2, 0], i3); aWorld.set([wx, wy, wz], i3); aNormal.set([nx, ny, nz], i3)
     aC0.set([r, g, b], i3); aC1.set(S.c, i3)
     aRand.set([rnd(), rnd(), rnd(), rnd()], i4); aMeta.set([t, start, S.s, S.pulse], i4); idx++
   }
   for (let i = 0; i < nPath; i++) {
+    if (i % BATCH === 0) yield
     const u = Math.pow(rnd(), 0.96) * 0.975, f = at(u), q = rnd()
     const o = q < 0.56 ? (rnd() < 0.5 ? -1 : 1) * (1.05 + rr(-0.035, 0.035)) : rr(-1, 1)
     S.c = q < 0.56 ? ORANGE : EMBER; S.s = q < 0.56 ? 1.15 : 0.9; S.pulse = (u * 26) % 1
     write(f.P.x + f.N.x * o, 0.02, f.P.z + f.N.z * o, 0, 0, 0, u - 0.3)
   }
   for (let i = 0; i < nGround; i++) {
+    if (i % BATCH === 0) yield
     const u = rnd(), f = at(u), o = (rnd() < 0.5 ? -1 : 1) * (1.5 + 15 * rnd() ** 1.4)
     S.c = GREY; S.s = 0.75; S.pulse = -1
     write(f.P.x + f.N.x * o, 0, f.P.z + f.N.z * o + rr(-1, 1), 0, 0, 0, u - 0.24)
   }
-  placed.forEach((s, k) => {
-    const m = k === placed.length - 1 ? n - idx : Math.floor(nObj * s.w / sumW)
-    for (let i = 0; i < m; i++) {
+  for (const [k, s] of placed.entries()) {
+    for (let i = 0; i < counts[k]; i++) {
+      if (i % BATCH === 0) yield
       s.make?.()
       const w = toWorld(s, S.x, S.y, S.z)
       write(w.x, w.y, w.z, s.X.x * S.nx + s.Z.x * S.nz, S.ny, s.X.z * S.nx + s.Z.z * S.nz, s.u - 0.07)
     }
-  })
-  return { stops, toWorld, drawing, cell, thr, cols, rows, attributes: { position, aWorld, aNormal, aC0, aC1, aRand, aMeta } }
+  }
+  return { stops, toWorld, drawing, count: n, keep, thr, cols, rows, attributes: { position, aWorld, aNormal, aC0, aC1, aRand, aMeta } }
 }
 
 /* ---------- shaders (colours stay in sRGB, as in the CSS) ---------- */
@@ -441,12 +499,15 @@ const PLANE_FRAG = 'uniform sampler2D t,th; uniform float uCrumble; varying vec2
 
 /**
  * Builds the scene on `canvas`, draws the first frame and starts the loop.
- * Throws if WebGL2 is unavailable. The canvas can't be reused after dispose():
+ * Rejects if WebGL2 is unavailable or `signal` aborts, with everything already
+ * cleaned up. Each slow step is a task of its own, so the page stays usable. The canvas can't be reused after dispose():
  * its context is released on purpose, so mounting again needs a new element.
  */
-export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): SceneHandle {
-  const { us, reduced, view, labels: labelsEl, progress, onFrame, onLost } = options
-  const small = Math.min(innerWidth, innerHeight) < 600
+export async function createScene(canvas: HTMLCanvasElement, options: SceneOptions): Promise<SceneHandle> {
+  const { us, reduced, view, labels: labelsEl, page, signal, progress, onFrame, onLost } = options
+  const quality = startQuality(innerWidth, innerHeight)
+  const nextTask = async () => { await breathe(); signal.throwIfAborted() }
+  await nextTask() // three has only just been evaluated
 
   // Asked for here rather than by three, which logs an error when there is none.
   // three requires the same attributes it would have used itself.
@@ -474,7 +535,9 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
     renderer.setClearColor(new Color().setRGB(15 / 255, 15 / 255, 15 / 255), 1)
     renderer.outputColorSpace = LinearSRGBColorSpace
 
-    const { stops, toWorld, drawing, cell, thr, cols, rows, attributes } = buildWorld(us, small)
+    await nextTask()
+    const { stops, toWorld, drawing, count, keep, thr, cols, rows, attributes } = await inSlices(buildWorld(us, quality), signal)
+    await nextTask()
     const scene = new Scene(), cam = new PerspectiveCamera(34, 1, 0.3, 120), up = new Vector3(0, 1, 0)
 
     const tex = new CanvasTexture(drawing); tex.anisotropy = 4; tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter
@@ -483,7 +546,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
     const U = {
       uCrumble: { value: 0 }, uMigrate: { value: 0 }, uFront: { value: -1 }, uTime: { value: 0 }, uScale: { value: 1 },
-      uCell: { value: cell }, uPt: { value: small ? 0.062 : 0.043 }, uDrift: { value: reduced ? 0 : 1 },
+      uCell: { value: quality.cell }, uPt: { value: quality.grain }, uDrift: { value: reduced ? 0 : 1 },
     }
     const geo = new BufferGeometry()
     for (const [name, arr] of Object.entries(attributes)) geo.setAttribute(name, new BufferAttribute(arr, name === 'aRand' || name === 'aMeta' ? 4 : 3))
@@ -507,19 +570,22 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
 
     // W × H is what the camera frames; the canvas continues below it to canvasH,
     // so the strip a phone's collapsing URL bar uncovers is already drawn.
-    let W = 0, H = 0, canvasH = 0, portrait = false, narrow = false, dirty = true
+    let maxRatio = 2, W = 0, H = 0, canvasH = 0, portrait = false, narrow = false, short = false, dirty = true
     const touch = matchMedia('(pointer: coarse)')
+    const setResolution = () => {
+      renderer.setPixelRatio(Math.min(startPixelRatio(W, canvasH, devicePixelRatio), maxRatio)); renderer.setSize(W, canvasH, false)
+      U.uScale.value = H * renderer.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360))
+    }
     const resize = () => {
       const w = view.clientWidth, h = view.clientHeight
       if (!w || !h) return
       // On touch devices a height-only change is the URL bar, not a new layout
       if (W && w === W && touch.matches) return
       W = w; H = h; canvasH = Math.max(h, canvas.parentElement?.clientHeight ?? h)
-      portrait = matchMedia(PORTRAIT_QUERY).matches; narrow = matchMedia(NARROW_QUERY).matches
+      portrait = matchMedia(PORTRAIT_QUERY).matches; narrow = matchMedia(NARROW_QUERY).matches; short = matchMedia(SHORT_QUERY).matches
       canvas.style.width = `${W}px`; canvas.style.height = `${canvasH}px`
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, canvasH, false)
       cam.aspect = W / H; cam.fov = portrait ? 56 : matchMedia(MID_QUERY).matches ? 42 : 36
-      U.uScale.value = H * renderer.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360))
+      setResolution()
       for (const l of labels) l.half = l.el.offsetWidth / 2
       dirty = true
     }
@@ -542,6 +608,10 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       plane.visible = U.uCrumble.value < 0.95
       pos.lerpVectors(a.cam, b.cam, e); foc.lerpVectors(a.focus, b.focus, e)
       if (portrait) pos.sub(foc).multiplyScalar(k < 2 ? 1.1 : 1.22).add(foc)
+      // On its side a phone has little height left: step back and move down, out
+      // from under the header. Not at the first stop, which matches the SVG.
+      const below = short ? ss(k, 1.25, 2) : 0
+      if (below) pos.sub(foc).multiplyScalar(1 + 0.12 * below).add(foc)
       const w = ss(k, 0.4, 1.4) // the drawing stays dead flat until it breaks
       const orbit = i === stops.length - 2 ? e * Math.sin(time * 0.18) * 0.16 * U.uDrift.value : 0
       if (orbit) { v.copy(pos).sub(foc).applyAxisAngle(up, orbit); pos.copy(foc).add(v) }
@@ -551,24 +621,39 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
       const side = mix(a.side, b.side, e)
       // These offsets, the fov and the first camera also place the static SVG
       // (.house in home3d.module.css): change them together
-      cam.setViewOffset(W, H, portrait ? 0 : -side * W * (narrow ? 0.23 : 0.2), portrait ? H * 0.23 : 0, W, canvasH)
+      cam.setViewOffset(W, H, portrait ? 0 : -side * W * (narrow ? 0.23 : 0.2), portrait ? H * 0.23 : -below * HEADER / 2, W, canvasH)
       cam.updateMatrixWorld()
       renderer.render(scene, cam)
       for (const l of labels) {
         const o = portrait ? 0 : 1 - ss(Math.abs(k - l.i), 0.16, 0.3)
         if (o <= 0) { if (l.on) { l.el.style.opacity = '0'; l.on = false } continue }
         v.copy(l.p).project(cam); l.on = true
-        // kept whole at the screen edge
-        const x = clamp((v.x + 1) / 2 * W, l.half + 8, W - l.half - 8), y = (1 - v.y) / 2 * canvasH
+        // kept whole at the screen edge, and clear of the header
+        const x = clamp((v.x + 1) / 2 * W, l.half + 8, W - l.half - 8), y = Math.max((1 - v.y) / 2 * canvasH, HEADER + 34)
         l.el.style.opacity = String(o); l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`
       }
     }
+
+    // Compile the shaders off the main thread where the browser can, then upload
+    // and draw the first frame as tasks of their own
+    await renderer.compileAsync(scene, cam)
+    await nextTask()
+    renderer.initTexture(tex); renderer.initTexture(thrTex)
+    await nextTask()
+    if (gl.isContextLost()) throw new Error('WebGL context lost')
+
+    const watch = watchFrames(renderer.getPixelRatio(), level => {
+      maxRatio = level.maxRatio
+      setResolution()
+      geo.setDrawRange(0, keep + Math.round((count - keep) * level.share))
+      U.uPt.value = quality.grain * level.grain
+    })
 
     let ks = reduced ? Math.round(progress()) : progress(), last = performance.now(), raf = 0
     cleanup.push(() => cancelAnimationFrame(raf))
     const tick = (now: number) => {
       raf = 0
-      const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now
+      const ms = Math.max(0, now - last), dt = Math.min(0.05, ms / 1000); last = now
       const k = progress()
       if (reduced) {
         // Nothing moves by itself, so draw only when the stop or the size changes
@@ -576,14 +661,29 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions): S
         onFrame(k)
         if (stop !== ks || dirty) { ks = stop; frame(ks, 0) }
       } else {
+        // Before drawing: a new resolution clears the canvas
+        if (Math.abs(k - ks) > 0.002) watch(ms)
         ks += (k - ks) * (1 - Math.exp(-dt * 7))
         onFrame(ks); frame(ks, now / 1000)
       }
       dirty = false
       run()
     }
-    const run = () => { if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(tick) }
-    listen(document, 'visibilitychange', () => { last = performance.now(); run() })
+    // Nobody can see the canvas in a hidden tab or behind the footer
+    let covered = false
+    const run = () => { if (!raf && !disposed && !document.hidden && !covered) raf = requestAnimationFrame(tick) }
+    const pauseOrResume = () => {
+      cancelAnimationFrame(raf); raf = 0
+      last = performance.now()
+      run()
+    }
+    listen(document, 'visibilitychange', pauseOrResume)
+    const observer = new IntersectionObserver(entries => {
+      const now = !entries[entries.length - 1].isIntersecting
+      if (now !== covered) { covered = now; pauseOrResume() }
+    })
+    observer.observe(page)
+    cleanup.push(() => observer.disconnect())
     listen(canvas, 'webglcontextlost', () => { cancelAnimationFrame(raf); raf = 0; onLost() })
 
     onFrame(reduced ? progress() : ks); frame(ks, reduced ? 0 : last / 1000)

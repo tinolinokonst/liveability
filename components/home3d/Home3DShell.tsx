@@ -21,12 +21,16 @@ const STOP_LINKS = [
 ]
 
 /**
- * - static: the drawn house, no 3D (the server HTML, or no usable WebGL)
+ * - static: the drawn house, no 3D (the server HTML, no usable WebGL, or the
+ *   visitor's browser asks sites to save data)
  * - restored: loading, but the page opened further down (back button), so the
  *   house would only flash up before the scene replaces it
  * - ready: the scene is drawing
  */
 type SceneState = 'static' | 'restored' | 'ready'
+
+/** Data saver is on (Chrome and Edge on Android; other browsers don't say) */
+const savesData = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
 
 /** Runs `fn` once the page has painted and the browser is idle; returns a cancel function */
 function afterFirstPaint(fn: () => void): () => void {
@@ -56,19 +60,21 @@ export default function Home3DShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!root.current || !stage.current || !view.current || !labels.current) return
-    const viewEl = view.current, stageEl = stage.current, labelsEl = labels.current
+    const rootEl = root.current, viewEl = view.current, stageEl = stage.current, labelsEl = labels.current
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const restart = () => setRun(n => n + 1)
     motion.addEventListener('change', restart)
 
-    const stops = createScrollStops(root.current, viewEl, motion.matches)
-    let scene: SceneHandle | null = null, canvas: HTMLCanvasElement | null = null, cancelled = false
+    const stops = createScrollStops(rootEl, viewEl, motion.matches)
+    let scene: SceneHandle | null = null, canvas: HTMLCanvasElement | null = null
+    const abort = new AbortController()
 
     // Until the scene runs its own loop, scrolling paints the text directly
     const onScroll = () => { if (!scene) stops.paint(stops.progress()) }
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
-    if (stops.progress() > 0.5) setState('restored')
+    const skip3D = savesData()
+    if (!skip3D && stops.progress() > 0.5) setState('restored')
 
     const dropScene = () => {
       scene?.dispose(); scene = null
@@ -76,26 +82,26 @@ export default function Home3DShell({ children }: { children: ReactNode }) {
     }
     const fallBack = () => { dropScene(); setState('static'); onScroll() }
 
-    const cancelLoad = afterFirstPaint(() => {
-      import('./scene').then(({ createScene }) => {
-        if (cancelled) return
+    const cancelLoad = skip3D ? () => {} : afterFirstPaint(() => {
+      import('./scene').then(async ({ createScene }) => {
+        if (abort.signal.aborted) return
         // A new element every time: a disposed context can't be revived
         canvas = document.createElement('canvas')
         canvas.className = styles.canvas
         stageEl.prepend(canvas)
-        scene = createScene(canvas, {
-          us, reduced: motion.matches, view: viewEl, labels: labelsEl,
+        scene = await createScene(canvas, {
+          us, reduced: motion.matches, view: viewEl, labels: labelsEl, page: rootEl, signal: abort.signal,
           progress: stops.progress, onFrame: stops.paint, onLost: fallBack,
         })
         setState('ready') // the first frame is already drawn
       }).catch(() => {
         // No WebGL, or the chunk didn't load: the page works without the scene
-        if (!cancelled) fallBack()
+        if (!abort.signal.aborted) fallBack()
       })
     })
 
     return () => {
-      cancelled = true
+      abort.abort()
       cancelLoad()
       dropScene()
       stops.dispose()
