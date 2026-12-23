@@ -44,7 +44,10 @@ export interface AnalyticsEvents {
   home_stop_reached: { stop: HomeStop }
   /** from_feature: the sign-up prompt that led here, if any */
   signup_completed: { from_feature: string | null }
-  /** home_variant: added by capture(), see HomeVariantProperty */
+  /**
+   * Swiss: every metric has loaded. US: the address resolved and its cards are
+   * loading. home_variant: added by capture(), see HomeVariantProperty
+   */
   address_search_completed: { guest: boolean } & HomeVariantProperty
   landing_cta_clicked: { cta: 'header' | 'hero' | 'footer' } & HomeVariantProperty
   /** trigger: set for the Compare prompt only */

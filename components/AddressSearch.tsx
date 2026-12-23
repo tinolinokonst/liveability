@@ -149,7 +149,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       // Each metric comes from the address's country's provider (lib/providers.ts)
       const report = await fetchAddressReport(address.trim(), location, searchRadius, { radon: flags.radon })
       if (!report) {
+        // US: the results are on screen now and fill in card by card
         setUnscored(location)
+        capture('address_search_completed', { guest: !userId })
         return
       }
       setAqiData(report.aqi)
