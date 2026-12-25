@@ -32,12 +32,12 @@ export function fracTrackerEnabled(): boolean {
 }
 
 /**
- * ONBOARDING, where the homepage's "Get started" buttons go. on: /start, the
- * three-step introduction. Anything else: straight to the search (/dashboard).
- * /start itself is always reachable, so it can be checked while this is off.
+ * ONBOARDING, where the homepage's "Get started" buttons go: /start, the
+ * three-step introduction, unless it is "off", which sends them straight to the
+ * search (/dashboard). /start itself is always reachable.
  */
 export function onboardingEnabled(): boolean {
-  return process.env.ONBOARDING === 'on'
+  return process.env.ONBOARDING !== 'off'
 }
 
 export type HomepageMode = 'off' | 'ab' | 'on'
