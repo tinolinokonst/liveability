@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { capture } from '@/lib/analytics'
 import { motion } from 'framer-motion'
+import { useStartHref } from '@/components/FeatureFlags'
 import { createClient } from '@/lib/supabase'
 
 export default function SiteHeader() {
+  const startHref = useStartHref()
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [scrolled, setScrolled] = useState(false)
@@ -81,7 +83,7 @@ export default function SiteHeader() {
                 Log in
               </Link>
               <Link
-                href="/dashboard"
+                href={startHref}
                 onClick={() => capture('landing_cta_clicked', { cta: 'header' })}
                 className="text-sm px-3 sm:px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90"
                 style={{ backgroundColor: '#f97316' }}

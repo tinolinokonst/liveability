@@ -3,6 +3,8 @@
 import { useState, useEffect, useId, useRef } from 'react'
 import { ArrowLeft, HardHat } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
+import { isValidAddress } from '@/lib/addressInput'
+import { takeReportPreload } from '@/lib/reportPreload'
 import { capture } from '@/lib/analytics'
 import { useFeatureFlags } from './FeatureFlags'
 import { buildMetrics } from '@/lib/metrics'
@@ -16,6 +18,7 @@ import { findSavedNear, saveAddress, saveUsArea, setWatch } from '@/lib/savedAdd
 import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, GUEST_LIMIT_MESSAGE } from '@/lib/guest'
 import { SignupButtons, useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
+import { getPriorities } from '@/lib/priorities'
 import { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from '@/lib/types'
 import AddressResults from './AddressResults'
 import CoverageComingSoon from './CoverageComingSoon'
@@ -39,18 +42,6 @@ const RADIUS_OPTIONS: Array<{ label: string; meters: number }> = [
   { label: '1.6km', meters: 1600 },
   { label: '3km', meters: 3000 },
 ]
-
-function isValidAddress(addr: string, allowUs = false): boolean {
-  const trimmed = addr.trim()
-  if (trimmed.length < 8) return false
-  if (!/\d+/.test(trimmed)) return false
-  // Swiss addresses put the house number after the street ("Bahnhofstrasse 1"),
-  // so require a street word followed by a number (unicode letters for ü/é/etc.)
-  if (/[A-Za-zÀ-ÖØ-öø-ÿ]{3,}\.?\s*\d+/.test(trimmed)) return true
-  // US addresses lead with the number ("350 5th Ave", "1600 Pennsylvania Ave"),
-  // often with a one-letter direction before the street ("200 W Washington St")
-  return allowUs && /^\d+[A-Za-z]?\s+(?:[NSEW]\.?\s+)?\S{2,}/i.test(trimmed)
-}
 
 export default function AddressSearch({ onAdd, compareCount = 0, userId, initialAddress, initialRadius, onBack }: AddressSearchProps) {
   const promptSignup = useSignupPrompt()
@@ -138,7 +129,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     setUnscored(null)
 
     try {
-      const location = await geocodeAddress(address.trim())
+      // Already on its way if they came through /start
+      const preload = takeReportPreload(trimmed, searchRadius)
+      const location = preload?.location ?? await geocodeAddress(trimmed)
       if (!location) {
         setError(flags.us
           ? 'Address not found. Try a more specific Swiss or US address.'
@@ -147,7 +140,9 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       }
 
       // Each metric comes from the address's country's provider (lib/providers.ts)
-      const report = await fetchAddressReport(address.trim(), location, searchRadius, { radon: flags.radon })
+      const load = () => fetchAddressReport(trimmed, location, searchRadius, { radon: flags.radon })
+      // A source that failed while they were on /start may well answer now
+      const report = await (preload ? preload.report.catch(load) : load())
       if (!report) {
         // US: the results are on screen now and fill in card by card
         setUnscored(location)
@@ -258,7 +253,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   }
 
   // Guests: Save and Watch ask for an account, remembering what to do after
-  const resumePath = () => dashboardPath({ tab: 'search', address: searchedAddress ?? undefined, radius })
+  const resumePath = () => dashboardPath({ tab: 'search', address: searchedAddress ?? undefined, radius, first: getPriorities() })
   function guestSave() {
     if (!searchedAddress) return
     promptSignup('save', { next: resumePath(), pending: { action: 'save', country: result ? 'CH' : 'US', address: searchedAddress } })

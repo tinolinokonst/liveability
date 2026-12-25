@@ -16,7 +16,7 @@ import MotionLink from '@/components/MotionLink'
 import { capture } from '@/lib/analytics'
 import UsLiveBanner from '@/components/UsLiveBanner'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
-import { useFeatureFlags } from '@/components/FeatureFlags'
+import { useFeatureFlags, useStartHref } from '@/components/FeatureFlags'
 import { METRIC_COPY } from '@/lib/metricCopy'
 
 // The wording lives in lib/metricCopy.ts, shared with the 3D homepage
@@ -44,6 +44,7 @@ const FEATURES = [
 
 export default function HomePage() {
   const { us } = useFeatureFlags()
+  const startHref = useStartHref()
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function HomePage() {
               <>
                 {/* Straight to the search: no account needed to look an address up */}
                 <MotionLink
-                  href="/dashboard"
+                  href={startHref}
                   onClick={() => capture('landing_cta_clicked', { cta: 'hero' })}
                   className="px-8 py-4 rounded-xl font-bold text-white text-base text-center"
                   style={{ backgroundColor: '#f97316' }}
@@ -198,7 +199,7 @@ export default function HomePage() {
               </MotionLink>
             ) : (
               <MotionLink
-                href="/dashboard"
+                href={startHref}
                 onClick={() => capture('landing_cta_clicked', { cta: 'footer' })}
                 className="px-10 py-4 rounded-xl font-bold text-white"
                 style={{ backgroundColor: '#f97316' }}

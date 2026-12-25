@@ -37,6 +37,8 @@ export const HOME_STOPS = ['start', 'crumble', 'path', 'air', 'around', 'daily',
 export type HomeStop = (typeof HOME_STOPS)[number]
 
 /** Every event and the only properties it may carry. */
+export type OnboardingStep = 'address' | 'priorities' | 'household'
+
 export interface AnalyticsEvents {
   /** Once per page load; not sent when ?home= chose the version */
   home_viewed: { variant: HomeVariant }
@@ -53,6 +55,10 @@ export interface AnalyticsEvents {
   /** trigger: set for the Compare prompt only */
   signup_prompt_shown: { feature: SignupFeatureName; trigger?: 'compare' }
   signup_prompt_clicked: { feature: SignupFeatureName; button: 'signup' | 'login' }
+  /** /start: a step came on screen. Never which address, priorities or household. */
+  onboarding_step_viewed: { step: OnboardingStep }
+  /** /start finished, by which route, and which questions were skipped */
+  onboarding_completed: { route: 'address' | 'area'; skipped_priorities: boolean; skipped_household: boolean }
   auth_page_viewed: { mode: string; from_feature: string | null }
   /** First page after following the sign-up confirmation link */
   email_confirmed: undefined

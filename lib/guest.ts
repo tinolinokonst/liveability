@@ -56,16 +56,18 @@ export function clearPendingAction(): void {
 
 /**
  * The dashboard URL that brings a guest back to what they were looking at:
- * the tab, plus the address (and radius) or area. Read on load by
+ * the tab, plus the address (and radius) or area, and what they said matters
+ * most (lib/priorities.ts). Read on load by
  * app/dashboard/page.tsx.
  */
-export function dashboardPath(params: { tab?: string; address?: string; radius?: number; area?: string; areaCountry?: 'CH' | 'US' }): string {
+export function dashboardPath(params: { tab?: string; address?: string; radius?: number; area?: string; areaCountry?: 'CH' | 'US'; first?: readonly string[] }): string {
   const q = new URLSearchParams()
   if (params.tab) q.set('tab', params.tab)
   if (params.address) q.set('address', params.address)
   if (params.radius && params.radius !== 800) q.set('radius', String(params.radius))
   if (params.area) q.set('area', params.area)
   if (params.areaCountry) q.set('areas', params.areaCountry)
+  if (params.first?.length) q.set('first', params.first.join(','))
   const s = q.toString()
   return `/dashboard${s ? `?${s}` : ''}`
 }

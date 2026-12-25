@@ -8,7 +8,7 @@ import FooterWrapper from "@/components/FooterWrapper";
 import { VisitorCountryProvider } from "@/components/VisitorCountry";
 import AnalyticsIdentity from "@/components/AnalyticsIdentity";
 import { FeatureFlagsProvider } from "@/components/FeatureFlags";
-import { radonEnabled, usEnabled } from "@/lib/flags";
+import { onboardingEnabled, radonEnabled, usEnabled } from "@/lib/flags";
 
 import { SITE_URL } from "@/lib/site";
 import { coverageName, ogImage } from "@/lib/seo";
@@ -73,7 +73,7 @@ export default async function RootLayout({
   const country = rawCountry && /^[A-Za-z]{2}$/.test(rawCountry) ? rawCountry.toUpperCase() : null;
 
   // Server-side flags (lib/flags.ts), resolved per request and passed down
-  const flags = { radon: radonEnabled(), us: usEnabled() };
+  const flags = { radon: radonEnabled(), us: usEnabled(), onboarding: onboardingEnabled() };
 
   return (
     <html lang="en">

@@ -9,6 +9,7 @@ import { fetchSavedAddresses, isUsArea, saveAddress } from '@/lib/savedAddresses
 import { clearPendingAction, dashboardPath, getPendingAction } from '@/lib/guest'
 import { useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
+import { areaWeights, getPriorities } from '@/lib/priorities'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import LocalNews from './LocalNews'
 import AddressResults from './AddressResults'
@@ -129,8 +130,8 @@ const MAX_RENT = 3000
 
 export default function NeighborhoodFinder({ userId, initialNeighborhoodName, onBack, backLabel, onViewAddress }: NeighborhoodFinderProps) {
   const promptSignup = useSignupPrompt()
-  const [weights, setWeights] = useState<WeightConfig>(DEFAULT_WEIGHTS)
-  const [activePreset, setActivePreset] = useState('Balanced')
+  const [weights, setWeights] = useState<WeightConfig>(() => areaWeights(getPriorities(), DEFAULT_WEIGHTS) ?? DEFAULT_WEIGHTS)
+  const [activePreset, setActivePreset] = useState(() => areaWeights(getPriorities(), DEFAULT_WEIGHTS) ? 'Your priorities' : 'Balanced')
   const [expandedNews, setExpandedNews] = useState<string | null>(null)
   const [maxBudget, setMaxBudget] = useState(MAX_RENT)
   const [searchQuery, setSearchQuery] = useState('')

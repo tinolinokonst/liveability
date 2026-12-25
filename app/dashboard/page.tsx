@@ -24,6 +24,8 @@ import { SignupButtons, SignupPromptProvider, PROMPT_COPY } from '@/components/S
 import { notify, ToastHost } from '@/components/Toast'
 import { capture } from '@/lib/analytics'
 import { clearPendingAction, getPendingAction } from '@/lib/guest'
+import { parsePriorities, setPriorities } from '@/lib/priorities'
+import { captureIfNewAccount } from '@/lib/newAccount'
 import { saveUsArea } from '@/lib/savedAddresses'
 
 type Tab = 'search' | 'neighborhoods' | 'saved' | 'ai-match'
@@ -42,7 +44,9 @@ function readResumeParams() {
     radius: [400, 800, 1600, 3000].includes(radius) ? radius : null,
     area: q.get('area'),
     areas: q.get('areas') === 'US' ? 'US' as const : q.get('areas') === 'CH' ? 'CH' as const : null,
+    first: parsePriorities(q.get('first')),
     confirmed: q.get('confirmed') === '1',
+    google: q.get('via') === 'google',
   }
 }
 
@@ -89,6 +93,7 @@ function Dashboard() {
       if (resume.radius) setInitialRadius(resume.radius)
       if (resume.area) setTargetNeighborhood(resume.area)
       if (resume.areas) setAreaCountry(resume.areas)
+      if (resume.first.length) setPriorities(resume.first)
       if (resume.confirmed) capture('email_confirmed')
       // Once read, a refresh shouldn't redo them
       if (window.location.search) window.history.replaceState(null, '', '/dashboard')
@@ -96,6 +101,7 @@ function Dashboard() {
     const supabase = createClient()
     supabase.auth.getSession().then(({ data }) => {
       setUserId(data.session?.user.id ?? null)
+      if (resume?.google) captureIfNewAccount(data.session?.user)
       setLoading(false)
     })
   }, [])

@@ -8,11 +8,13 @@
 // - a sticky pill nav over the cards, with scroll-spy, and above it a line
 //   counting the cards already rated Poor (no score of its own).
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { Maximize2, Minimize2, Shield, Mountain, Wind, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react'
+import { Maximize2, Minimize2, Shield, Mountain, Wind, ShoppingBag, Wallet, Star, type LucideIcon } from 'lucide-react'
 import { capture } from '@/lib/analytics'
-import { ReportMapProvider, useReportMap } from './ReportContext'
+import { PRIORITY_CARDS, setPriorities, usePriorities, type Priority } from '@/lib/priorities'
+import { StaggerGrid, StaggerItem } from '../motion'
+import { MapCard, ReportMapProvider, useReportMap } from './ReportContext'
 import { layerForCard, SECTION_LABEL, type RatedCard, type ReportLayers, type SectionId } from './layers'
 
 const ReportMap = dynamic(() => import('./ReportMap'), {
@@ -22,7 +24,12 @@ const ReportMap = dynamic(() => import('./ReportMap'), {
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const STRIP_HEIGHT = 220
-const SECTION_ICON: Record<SectionId, LucideIcon> = {
+/** The report's own sections, plus the one built from the visitor's priorities */
+type NavId = SectionId | 'priorities'
+const NAV_LABEL: Record<NavId, string> = { priorities: 'Your priorities', ...SECTION_LABEL }
+
+const SECTION_ICON: Record<NavId, LucideIcon> = {
+  priorities: Star,
   safety: Shield,
   hazards: Mountain,
   environment: Wind,
@@ -108,13 +115,14 @@ function prefersReducedMotion() {
 
 // ─── frame ───────────────────────────────────────────────────────────────────
 
-function ReportFrame({ top, rated, sections, footer, center, basemap, layers }: ReportLayoutProps) {
+function ReportFrame({ top, rated, sections: ownSections, footer, center, basemap, layers }: ReportLayoutProps) {
   const desktop = useIsDesktop()
   const headerH = useHeaderHeight()
   const [navRef, navH] = useElementHeight<HTMLDivElement>()
   const ctx = useReportMap()
   const layer = layerForCard(ctx?.activeCardId ?? null, layers)
   const [expanded, setExpanded] = useState(false)
+  const sections = prioritiesFirst(ownSections, usePriorities())
 
   // Everything that sticks or scrolls into place clears the header (and the nav)
   const vars = {
@@ -189,8 +197,13 @@ function ReportFrame({ top, rated, sections, footer, center, basemap, layers }: 
               <h2 id={`section-${s.id}-title`} className="flex items-center gap-2 pt-1">
                 <Icon size={14} style={{ color: '#f97316' }} />
                 <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#a0a0a0' }}>
-                  {SECTION_LABEL[s.id]}
+                  {NAV_LABEL[s.id]}
                 </span>
+                {s.id === 'priorities' && (
+                  <button type="button" onClick={() => setPriorities([])} className="ml-auto shrink-0 whitespace-nowrap text-xs underline underline-offset-2 hover:text-white transition-colors" style={{ color: '#a0a0a0' }}>
+                    Standard order
+                  </button>
+                )}
               </h2>
               {s.content}
             </section>
@@ -216,6 +229,63 @@ function ReportFrame({ top, rated, sections, footer, center, basemap, layers }: 
       </aside>
     </div>
   )
+}
+
+// ─── priorities ──────────────────────────────────────────────────────────────
+
+/** Cards that need the full width of the column */
+const WIDE_CARDS = new Set(['budget'])
+
+type Parent = ReactElement<{ children?: ReactNode }>
+
+/**
+ * Takes the wanted cards out of a section's content and files them in `found`.
+ * Moved rather than copied: a card's id must stay unique on the page (the map,
+ * the Poor chips and the section nav all find cards by it).
+ */
+function takeCards(node: ReactNode, wanted: ReadonlySet<string>, found: Map<string, ReactNode>): ReactNode {
+  if (Array.isArray(node)) return node.map(n => takeCards(n, wanted, found))
+  if (!isValidElement(node)) return node
+  if (node.type === MapCard) {
+    const { id } = node.props as { id: string }
+    if (!wanted.has(id)) return node
+    found.set(id, node)
+    return null
+  }
+  // Only the plain wrappers the reports use; never inside a card
+  if (node.type !== Fragment && node.type !== StaggerGrid && node.type !== StaggerItem) return node
+  const parent = node as Parent
+  const before = parent.props.children
+  const after = takeCards(before, wanted, found)
+  if (Children.toArray(after).length === 0) return null
+  return Array.isArray(after) ? cloneElement(parent, undefined, ...after) : cloneElement(parent, undefined, after)
+}
+
+/** The same sections with the priority cards moved to one of their own at the top */
+function prioritiesFirst(sections: ReportSection[], priorities: readonly Priority[]): { id: NavId; content: ReactNode }[] {
+  if (!priorities.length) return sections
+  const ids = priorities.flatMap(p => PRIORITY_CARDS[p])
+  const wanted = new Set(ids)
+  const found = new Map<string, ReactNode>()
+  const rest = sections
+    .map(s => ({ id: s.id as NavId, content: takeCards(s.content, wanted, found) }))
+    .filter(s => s.content !== null)
+  const cards = ids.filter(id => found.has(id))
+  if (!cards.length) return sections
+  const small = cards.filter(id => !WIDE_CARDS.has(id))
+  const wide = cards.filter(id => WIDE_CARDS.has(id))
+  return [
+    {
+      id: 'priorities',
+      content: (
+        <>
+          {small.length > 0 && <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 gap-3">{small.map(id => found.get(id))}</StaggerGrid>}
+          {wide.map(id => <StaggerItem key={id}>{found.get(id)}</StaggerItem>)}
+        </>
+      ),
+    },
+    ...rest,
+  ]
 }
 
 // ─── summary line ────────────────────────────────────────────────────────────
@@ -254,11 +324,11 @@ function PoorSummary({ rated }: { rated: RatedCard[] | null }) {
 
 function SectionNav({ navRef, sections, headerH, navH }: {
   navRef: React.RefObject<HTMLDivElement | null>
-  sections: ReportSection[]
+  sections: { id: NavId; content: ReactNode }[]
   headerH: number
   navH: number
 }) {
-  const [active, setActive] = useState<SectionId | null>(sections[0]?.id ?? null)
+  const [active, setActive] = useState<NavId | null>(sections[0]?.id ?? null)
   // While a nav click is smooth-scrolling, the spy would light up every section it passes
   const lockedUntil = useRef(0)
   const ids = sections.map(s => s.id).join(',')
@@ -278,9 +348,9 @@ function SectionNav({ navRef, sections, headerH, navH }: {
     const pick = () => {
       if (Date.now() < lockedUntil.current) return
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-      if (atBottom) { setActive(els[els.length - 1].dataset.section as SectionId); return }
+      if (atBottom) { setActive(els[els.length - 1].dataset.section as NavId); return }
       const first = els.find(e => visible.has(e.id))
-      if (first) setActive(first.dataset.section as SectionId)
+      if (first) setActive(first.dataset.section as NavId)
     }
     // A 2px trip-line just under the nav: the section crossing it is the one
     // being read. In the gap between two sections nothing crosses, and the
@@ -299,7 +369,7 @@ function SectionNav({ navRef, sections, headerH, navH }: {
   }, [ids, headerH, navH, viewportH])
 
   // Keep the active pill in view when the bar scrolls sideways (mobile)
-  const pillRefs = useRef<Partial<Record<SectionId, HTMLButtonElement | null>>>({})
+  const pillRefs = useRef<Partial<Record<NavId, HTMLButtonElement | null>>>({})
   useEffect(() => {
     const bar = navRef.current?.querySelector<HTMLElement>('[data-pill-bar]')
     const pill = active ? pillRefs.current[active] : null
@@ -310,7 +380,7 @@ function SectionNav({ navRef, sections, headerH, navH }: {
     else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollTo({ left: right - bar.clientWidth, behavior: 'smooth' })
   }, [active, navRef])
 
-  const go = useCallback((id: SectionId) => {
+  const go = useCallback((id: NavId) => {
     setActive(id)
     lockedUntil.current = Date.now() + 900
     capture('section_nav_clicked', { section: id })
@@ -344,7 +414,7 @@ function SectionNav({ navRef, sections, headerH, navH }: {
                   border: `1px solid ${on ? '#f97316' : '#2a2a2a'}`,
                 }}
               >
-                {SECTION_LABEL[s.id]}
+                {NAV_LABEL[s.id]}
               </button>
             )
           })}
