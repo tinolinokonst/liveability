@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/risks/route.ts": { "regions": ["fra1"] }
+  },
   "crons": [
     { "path": "/api/cron/permits", "schedule": "0 5 * * *" }
   ]
