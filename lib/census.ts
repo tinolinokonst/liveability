@@ -5,7 +5,8 @@ const UNAVAILABLE: DemographicsResult = {
   totalPopulation: null,
   medianAge: null,
   available: false,
-  message: 'Demographic data unavailable for this location',
+  failed: true,
+  message: 'Commune lookup temporarily unavailable',
 }
 
 export async function fetchCensus(lat: number, lng: number): Promise<DemographicsResult> {

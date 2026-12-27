@@ -14,7 +14,8 @@ import { SITE_URL } from '@/lib/site'
 // geocode only: no database writes, no emails).
 export const maxDuration = 300
 
-const DEFAULT_LOOKBACK_DAYS = 3
+// Notices already stored are skipped, so a wide window only makes sure an outage of up to a week loses none
+const DEFAULT_LOOKBACK_DAYS = 10
 // Bounded per run so a long look-back can't time out; the rest is picked up
 // on the next run, since stored notices are skipped
 const MAX_NEW_NOTICES = 400

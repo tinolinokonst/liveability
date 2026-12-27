@@ -1,5 +1,6 @@
 import { AmenityPlaces, AmenityScores, NearestAmenity } from './types'
 import { roundKm } from './format'
+import { isPublicPlace } from './osmPlaces'
 
 const EMPTY_PLACES: AmenityPlaces = {
   grocery: [],
@@ -136,6 +137,8 @@ function elementCategory(e: OverpassElement, kind: AmenityKind): string | undefi
       }
       return type
     }
+    case 'park':
+      return tags.leisure === 'garden' ? 'Garden' : tags.leisure === 'park' ? 'Park' : 'Recreation ground'
     default:
       return undefined
   }
@@ -266,17 +269,24 @@ function scoreAmenities(data: { elements: OverpassElement[]; radius?: number }, 
     ['supermarket', 'grocery', 'convenience', 'food', 'deli', 'greengrocer', 'organic', 'health_food'].includes(e.tags?.shop || '')
   )
 
-  const transitElements = elements.filter(e =>
+  // A stop is often mapped twice: the sign on the pavement and, as a
+  // stop_position, the spot on the road. The second only counts on its own.
+  const signedStops = elements.filter(e =>
     e.tags?.highway === 'bus_stop' ||
     e.tags?.amenity === 'bus_station' ||
-    e.tags?.public_transport === 'stop_position' ||
     ['station', 'halt', 'tram_stop'].includes(e.tags?.railway || '')
   )
+  const signed = new Set(signedStops)
+  const signedNames = new Set(signedStops.map(e => e.tags?.name))
+  const transitElements = [
+    ...signedStops,
+    ...elements.filter(e => e.tags?.public_transport === 'stop_position' && !signed.has(e) && !!e.tags.name && !signedNames.has(e.tags.name)),
+  ]
 
   const parkElements = elements.filter(e =>
-    e.tags?.leisure === 'park' ||
+    (e.tags?.leisure === 'park' ||
     e.tags?.leisure === 'garden' ||
-    e.tags?.landuse === 'recreation_ground'
+    e.tags?.landuse === 'recreation_ground') && isPublicPlace(e.tags)
   )
 
   const schoolElements = elements.filter(e => ['school', 'college', 'university', 'kindergarten'].includes(e.tags?.amenity || ''))
@@ -297,7 +307,7 @@ function scoreAmenities(data: { elements: OverpassElement[]; radius?: number }, 
 
   const worshipElements = elements.filter(e => e.tags?.amenity === 'place_of_worship')
 
-  const parkingElements = elements.filter(e => e.tags?.amenity === 'parking')
+  const parkingElements = elements.filter(e => e.tags?.amenity === 'parking' && isPublicPlace(e.tags))
 
   const groceryCount = groceryElements.length
   const transitCount = transitElements.length
@@ -351,7 +361,7 @@ function scoreAmenities(data: { elements: OverpassElement[]; radius?: number }, 
     walkabilityScore,
     radius: usedRadius,
     nearestGrocery: nearest(groceryElements, lat, lng, 'Grocery store (no name in OSM)', 'grocery', nodeMap),
-    nearestPark: nearest(parkElements, lat, lng, 'Park (no name in OSM)', 'park', nodeMap),
+    nearestPark: nearest(parkElements, lat, lng, 'Green space (no name in OSM)', 'park', nodeMap),
     nearestSchool: nearest(schoolElements, lat, lng, 'School (no name in OSM)', 'school', nodeMap),
     nearestHealthcare: nearest(healthcareElements, lat, lng, 'Healthcare facility (no name in OSM)', 'healthcare', nodeMap),
     nearestDining: nearest(diningElements, lat, lng, 'Restaurant/cafe (no name in OSM)', 'dining', nodeMap),
@@ -362,7 +372,7 @@ function scoreAmenities(data: { elements: OverpassElement[]; radius?: number }, 
     places: {
       grocery:    nearestList(groceryElements,    lat, lng, 'Grocery store (no name in OSM)',         'grocery',    8,  nodeMap, '#f97316'),
       transit:    nearestList(transitElements,    lat, lng, 'Transit stop (no name in OSM)',           'transit',    20),
-      park:       nearestList(parkElements,       lat, lng, 'Park (no name in OSM)',                  'park',       8,  nodeMap, '#22c55e'),
+      park:       nearestList(parkElements,       lat, lng, 'Green space (no name in OSM)',                  'park',       8,  nodeMap, '#22c55e'),
       school:     nearestList(schoolElements,     lat, lng, 'School (no name in OSM)',                'school',     8,  nodeMap, '#3b82f6'),
       healthcare: nearestList(healthcareElements, lat, lng, 'Healthcare facility (no name in OSM)',   'healthcare', 8,  nodeMap, '#ef4444'),
       dining:     nearestList(diningElements,     lat, lng, 'Restaurant/cafe (no name in OSM)',       'dining', 8, nodeMap),

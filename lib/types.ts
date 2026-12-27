@@ -60,8 +60,13 @@ export interface TransitCHResult {
   available: boolean
   score: number | null
   stationCount: number
+  /** The source lists only the 10 nearest, and all of them are within the radius: there may be more */
+  stationCountIsMinimum?: boolean
   radiusM?: number
+  /** Reports saved before 2026-12-27: departures in the hour after the search */
   departuresNextHour?: number
+  /** Departures from the nearest station on a normal weekday, 08:00-09:00 */
+  departuresPeakHour?: number
   nearest: TransitStation | null
   stations: TransitStation[]
   source?: string
@@ -93,6 +98,12 @@ export interface AmenityPlaces {
  * readStoredMetrics in lib/metrics.ts).
  */
 export type OsmStatus = 'ok' | 'error'
+
+/**
+ * How a Swiss lookup ended. 'error': the source didn't answer, so a missing
+ * value says nothing about the place; 'no_data': it answered, and has none here.
+ */
+export type MetricStatus = 'ok' | 'no_data' | 'error'
 
 export interface AmenityScores {
   status: OsmStatus
@@ -148,15 +159,19 @@ export interface StateCrimeContext {
 }
 
 export interface CrimeResult {
+  status: MetricStatus
   incidentCount: number
   topIncidentTypes: string[]
-  safetyScore: number
+  /** Null unless status is 'ok' */
+  safetyScore: number | null
   note?: string
   incidents?: CrimeIncidentLocation[]
   stateContext?: StateCrimeContext
 }
 
 export interface SunlightResult {
+  /** Absent on reports saved before 2026-12-27 */
+  status?: MetricStatus
   score: number | null
   hoursPerYear: number | null
   available: boolean
@@ -170,6 +185,8 @@ export interface NoiseRoad {
 }
 
 export interface NoiseResult {
+  /** Absent on reports saved before 2026-12-27 */
+  status?: MetricStatus
   score: number | null
   level: string | null
   nearestRoad: NoiseRoad | null
@@ -194,6 +211,8 @@ export interface DemographicsResult {
   bfsNumber?: number
   source?: string
   available: boolean
+  /** The lookup itself failed, so whether there is a commune isn't known */
+  failed?: true
   message?: string
 }
 
@@ -397,8 +416,9 @@ export interface UsNoiseResult {
   /** All modes combined; 'below_45' = under the map's 45 dBA floor */
   band: NoiseBand | null
   score: number | null
-  /** Per mode; null when that layer doesn't cover the state (e.g. rail in Hawaii) or failed */
+  /** Per mode; null when that layer doesn't cover the state (e.g. rail in Hawaii) or is in failedModes */
   modes: Record<NoiseMode, NoiseBand | null>
+  failedModes?: NoiseMode[]
   message?: string
 }
 
@@ -534,7 +554,7 @@ export interface UsWalkabilityResult {
   index: number | null
   score: number | null
   /** The four inputs, each ranked 1-20 nationally (higher = more walkable) */
-  ranks: { intersectionDensity: number; transitProximity: number; employmentMix: number; employmentHousingMix: number } | null
+  ranks: Record<'intersectionDensity' | 'transitProximity' | 'employmentMix' | 'employmentHousingMix', number | null> | null
   blockGroup: string | null
 }
 
@@ -691,9 +711,11 @@ export interface AddressMetrics {
   id: string
   address: string
   location: GeoLocation
-  aqi: number
-  aqiCategory: string
-  aqiScore: number
+  /** The four air fields are null when the lookup failed or has no value here (see aqiStatus) */
+  aqi: number | null
+  aqiCategory: string | null
+  aqiScore: number | null
+  aqiStatus?: MetricStatus
   /** Applies to every amenity count and score below; null when 'error' */
   amenityStatus?: OsmStatus
   walkabilityScore: number | null
@@ -721,9 +743,11 @@ export interface AddressMetrics {
   parkingScore: number | null
   crimeIncidentCount: number
   crimeTopTypes: string[]
-  safetyScore: number
+  safetyScore: number | null
+  safetyStatus?: MetricStatus
   safetyNote?: string
-  overallScore: number
+  /** Null when less than half of its weight could be measured (lib/metrics.ts) */
+  overallScore: number | null
   radius: number
   nearestGrocery: NearestAmenity | null
   nearestPark: NearestAmenity | null

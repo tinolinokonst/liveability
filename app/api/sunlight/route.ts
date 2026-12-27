@@ -17,14 +17,15 @@ import { parseCoords } from '@/lib/coords'
 const MIN_HOURS = 950
 const MAX_HOURS = 1350
 
-const UNAVAILABLE = { score: null, hoursPerYear: null, available: false, message: 'Solar data not available for this building' }
+/** Google has no data for this building. A failed lookup is an error, never this. */
+const NO_DATA = { status: 'no_data', score: null, hoursPerYear: null, available: false, message: 'Google has no solar data for this building' } as const
 
 // Google Solar is billed per call: all guests together get this many a day.
-// Once spent, guests quietly get "not available" (the search still works);
+// Once spent, guests see "Temporarily unavailable" (the search still works);
 // signed-in users are never affected.
 const GUEST_DAILY_CAP = 1000
 
-type SolarResult = { score: number; hoursPerYear: number; available: true } | typeof UNAVAILABLE
+type SolarResult = { status: 'ok'; score: number; hoursPerYear: number; available: true } | typeof NO_DATA
 
 /** Thrown for anything to retry rather than cache: quota, 429, 5xx, network */
 class SolarRetry extends Error {}
@@ -53,21 +54,21 @@ async function lookupSolar(lat: number, lng: number): Promise<SolarResult> {
   }
 
   // 404: no building near this point. That doesn't change, so it's cached like an answer
-  if (res.status === 404) return UNAVAILABLE
+  if (res.status === 404) return NO_DATA
   if (!res.ok) throw new SolarRetry(`status ${res.status}`)
 
   const data = await res.json()
   const hours = data?.solarPotential?.maxSunshineHoursPerYear
-  if (typeof hours !== 'number') return UNAVAILABLE
+  if (typeof hours !== 'number') return NO_DATA
 
   const score = Math.round(Math.max(0, Math.min(100, ((hours - MIN_HOURS) / (MAX_HOURS - MIN_HOURS)) * 100)))
-  return { score, hoursPerYear: Math.round(hours), available: true }
+  return { status: 'ok', score, hoursPerYear: Math.round(hours), available: true }
 }
 
 // Rooftop sunshine is a long-term building property: one billed call per
 // building a month. Keyed on the coordinate rounded to ~1 m; anything thrown
 // is never stored, so failures and spent budgets are retried next time.
-const cachedSolar = unstable_cache(lookupSolar, ['google-solar-v1'], { revalidate: 30 * 24 * 60 * 60 })
+const cachedSolar = unstable_cache(lookupSolar, ['google-solar-v2'], { revalidate: 30 * 24 * 60 * 60 })
 
 export async function GET(request: NextRequest) {
   const guard = await guardRequestOrGuest('sunlight', 60, 20, 3600)
@@ -87,6 +88,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result)
   } catch (err) {
     console.log('Solar API lookup failed:', err instanceof Error ? err.message : err)
-    return NextResponse.json(UNAVAILABLE)
+    return NextResponse.json({ error: 'Solar data temporarily unavailable' }, { status: 502 })
   }
 }

@@ -12,7 +12,14 @@ const DEFAULT_TIMEOUT_MS = 10000
 /** NWS requires an identifying User-Agent; the other services get the same one */
 export const USER_AGENT = 'Liveability (contact@liveability.live)'
 
-export class UsLookupError extends Error {}
+export class UsLookupError extends Error {
+  /** The upstream's HTTP status, when it answered */
+  readonly httpStatus?: number
+  constructor(message?: string, httpStatus?: number) {
+    super(message)
+    this.httpStatus = httpStatus
+  }
+}
 
 export async function fetchUpstream(
   url: string,
@@ -29,7 +36,7 @@ export async function fetchUpstream(
       cache: 'no-store',
       headers: { 'User-Agent': USER_AGENT, ...opts.headers },
     })
-    if (!res.ok) throw new UsLookupError(`upstream ${res.status}`)
+    if (!res.ok) throw new UsLookupError(`upstream ${res.status}`, res.status)
     return res
   } catch (err) {
     if (err instanceof UsLookupError) throw err

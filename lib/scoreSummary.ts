@@ -50,6 +50,9 @@ export type MissingReason =
 
 export interface MissingInput { label: string; reason: MissingReason }
 
+/** Fewer than half of the score's weight could be measured */
+export const NOT_ENOUGH_DATA = 'Not enough data for a score'
+
 /** "Not included: a, b (temporarily unavailable); c (not available for this canton)" */
 export function notIncludedLine(missing: MissingInput[]): string | null {
   if (!missing.length) return null

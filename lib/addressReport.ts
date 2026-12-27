@@ -3,18 +3,13 @@
 // AddressMetrics. Shared by Address Search and the public shared report
 // (/r/<id>), so both show exactly the same report.
 
-import { AQIResult } from './airquality'
 import { countryOf } from './country'
 import { buildMetrics } from './metrics'
 import { providersFor } from './providers'
-import type { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from './types'
+import type { AddressMetrics, GeoLocation } from './types'
 
 export interface AddressReport {
   metrics: AddressMetrics
-  /** Kept for re-querying amenities when the radius changes */
-  aqi: AQIResult
-  amenity: AmenityScores
-  crime: CrimeResult
 }
 
 /**
@@ -46,6 +41,7 @@ export async function fetchAddressReport(
   ])
 
   const base = buildMetrics(address, location, aqi, amenity, crime, sunlight, noise, census, nearest, transitCh, undefined, risks)
-  const metrics = cityAqi != null ? { ...base, cityAqi: cityAqi.aqi, cityAqiName: cityAqi.name } : base
-  return { metrics, aqi, amenity, crime }
+  // Only comparable when both figures come from the same source (lib/airquality.ts has two)
+  const metrics = cityAqi && cityAqi.source === aqi.source ? { ...base, cityAqi: cityAqi.aqi, cityAqiName: cityAqi.name } : base
+  return { metrics }
 }

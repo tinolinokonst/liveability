@@ -60,8 +60,15 @@ function tilePixel(lat: number, lng: number): { x: number; y: number; px: number
   return { x: Math.floor(fx), y: Math.floor(fy), px: Math.floor((fx % 1) * 256), py: Math.floor((fy % 1) * 256) }
 }
 
-async function lookupBand(service: string, x: number, y: number, px: number, py: number): Promise<NoiseBand> {
-  const res = await fetchUpstream(`${BASE}/${service}/MapServer/tile/${ZOOM}/${y}/${x}`)
+async function lookupBand(service: string, x: number, y: number, px: number, py: number): Promise<NoiseBand | 'no_tile'> {
+  let res: Response
+  try {
+    res = await fetchUpstream(`${BASE}/${service}/MapServer/tile/${ZOOM}/${y}/${x}`)
+  } catch (err) {
+    // BTS has no tiles outside the modeled area (e.g. northern Alaska): that's an answer, not a failure
+    if (err instanceof UsLookupError && err.httpStatus === 404) return 'no_tile'
+    throw err
+  }
   if (!res.headers.get('content-type')?.includes('image/png')) throw new UsLookupError('noise tile: not a PNG')
   let rgba: [number, number, number, number]
   try {
@@ -76,7 +83,7 @@ async function lookupBand(service: string, x: number, y: number, px: number, py:
   return band
 }
 
-const cachedBand = unstable_cache(lookupBand, ['us-bts-noise-v1'], { revalidate: CACHE_SECONDS })
+const cachedBand = unstable_cache(lookupBand, ['us-bts-noise-v2'], { revalidate: CACHE_SECONDS })
 
 export async function getUsNoise(lat: number, lng: number): Promise<UsNoiseResult> {
   const services = SERVICES[usRegion(lat, lng)]
@@ -84,12 +91,16 @@ export async function getUsNoise(lat: number, lng: number): Promise<UsNoiseResul
   const band = (service: string | null) =>
     service ? orError(() => cachedBand(service, x, y, px, py), null, 'us-noise') : Promise.resolve(null)
 
-  const [combined, road, rail, aviation] = await Promise.all([
+  const [all, ...each] = await Promise.all([
     band(services.combined), band(services.road), band(services.rail), band(services.aviation),
   ])
+  const [road, rail, aviation] = each.map(b => (b === 'no_tile' ? null : b))
   const modes = { road, rail, aviation }
-  if (!combined) {
-    return { status: 'error', band: null, score: null, modes, message: 'Noise data is temporarily unavailable.' }
+  // A layer that exists but didn't answer, as opposed to one that isn't there
+  const failedModes = (['road', 'rail', 'aviation'] as const).filter((m, i) => services[m] !== null && each[i] === null)
+  if (all === 'no_tile') return { status: 'no_data', band: null, score: null, modes, failedModes }
+  if (!all) {
+    return { status: 'error', band: null, score: null, modes, failedModes, message: 'Noise data is temporarily unavailable.' }
   }
-  return { status: 'ok', band: combined, score: scoreForNoiseBand(combined), modes }
+  return { status: 'ok', band: all, score: scoreForNoiseBand(all), modes, failedModes }
 }

@@ -29,7 +29,7 @@ import ReportLayout, { type ReportSection } from './report/ReportLayout'
 import { MapCard } from './report/ReportContext'
 import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { computeUsScore, type UsScore } from '@/lib/usScore'
-import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
+import { bestAndWorst, NOT_ENOUGH_DATA, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { noiseLevel } from '@/lib/usMetrics'
 import type { GeoLocation, NearestAmenity, UsNearby, UsPlace } from '@/lib/types'
 
@@ -65,12 +65,14 @@ function ScoreBanner({ s }: { s: UsScore }) {
   const notIncluded = s.ready ? notIncludedLine(s.notIncluded) : null
   if (!s.ready || s.score === null) {
     return (
-      <div className="rounded-2xl p-5 flex items-center gap-5 animate-pulse" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-        <div className="h-12 w-16 rounded" style={{ backgroundColor: '#2a2a2a' }} />
+      <div className={`rounded-2xl p-5 flex items-center gap-5 ${s.ready ? '' : 'animate-pulse'}`} style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
+        {s.ready
+          ? <div className="text-5xl font-black leading-none w-20 text-center shrink-0" style={{ color: '#a0a0a0' }}>—</div>
+          : <div className="h-12 w-16 rounded" style={{ backgroundColor: '#2a2a2a' }} />}
         <div className="flex flex-col gap-2">
           <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
           <div className="text-sm" style={{ color: '#a0a0a0' }}>
-            {s.ready ? 'Not enough data for this address to score it.' : 'Calculating from each source as it answers…'}
+            {s.ready ? NOT_ENOUGH_DATA : 'Calculating from each source as it answers…'}
           </div>
           {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
         </div>

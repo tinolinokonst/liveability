@@ -286,7 +286,7 @@ export function NoiseCard({ n }: { n: UsNoiseResult }) {
               <Row
                 key={m}
                 label={modeLabel[m]}
-                value={n.modes[m] ? NOISE_BAND_LABEL[n.modes[m]!] : 'Not modeled here'}
+                value={n.modes[m] ? NOISE_BAND_LABEL[n.modes[m]!] : n.failedModes?.includes(m) ? 'Temporarily unavailable' : 'Not modeled here'}
                 color={n.modes[m] ? 'white' : NEUTRAL}
               />
             ))}
@@ -349,7 +349,7 @@ export function SunlightCard({ s }: { s: UsSunlightResult }) {
           )}
           <p className="text-xs">
             Climate, not shading: nearby buildings, trees and orientation aren&apos;t included. The score spans the US
-            range, from about 3.4 kWh/m² a day in Seattle (low) to 5.8 in Phoenix (high).
+            range, from about 3.5 kWh/m² a day in Seattle (low) to 5.8 in Phoenix (high).
           </p>
         </>
       }
@@ -464,8 +464,8 @@ export function NriCard({ n }: { n: UsNriResult }) {
           detail={
             <>
               <p>
-                <strong className="text-white">FEMA rates the overall natural hazard risk of this census tract as {area.rating.toLowerCase()}</strong>,
-                relative to all US tracts. The highest-rated hazards are listed below.
+                <strong className="text-white">FEMA rates the overall natural hazard risk of this {n.tract ? 'census tract' : 'county'} as {area.rating.toLowerCase()}</strong>,
+                relative to all US {n.tract ? 'tracts' : 'counties'}. The highest-rated hazards are listed below.
               </p>
               {n.tract && <NriBlock area={n.tract} title="Census tract" />}
               {n.county && <NriBlock area={n.county} title="County" />}

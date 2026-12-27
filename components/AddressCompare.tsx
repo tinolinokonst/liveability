@@ -7,8 +7,8 @@ import { MetricKey } from '@/lib/metricInfo'
 import MetricInfoModal from './MetricInfoModal'
 import { buildDetail, buildComparison } from './AddressResults'
 import { BudgetComparison } from './MonthlyBudget'
-import { capture } from '@/lib/analytics'
-import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
+import { hasFailedSource, missingMetrics } from '@/lib/metrics'
 import { createClient } from '@/lib/supabase'
 
 const ACCENT_COLORS = ['#f97316', '#3b82f6', '#a855f7']
@@ -43,17 +43,25 @@ interface OpenModal {
   addr: AddressMetrics
 }
 
-/** null: the source didn't answer for this address */
+/** null: no score for this address (missingText says why) */
 function scoreFor(m: (typeof METRICS)[number], a: AddressMetrics): number | null {
   return a[m.key] ?? null
 }
 
+function missingText(m: (typeof METRICS)[number], a: AddressMetrics): string {
+  const failed = m.key === 'overallScore' ? hasFailedSource(a)
+    : m.key === 'aqiScore' ? a.aqiStatus === 'error'
+    : m.key === 'safetyScore' ? a.safetyStatus === 'error'
+    : a.amenityStatus === 'error'
+  return failed ? 'Temporarily unavailable' : 'No data'
+}
+
 /**
  * The best score, or null when the addresses can't be ranked: one has no score
- * here, or an overall score that had to leave the amenities out.
+ * here, or an overall score that had to leave out a source that didn't answer.
  */
 function bestScore(m: (typeof METRICS)[number], addresses: AddressMetrics[]): number | null {
-  if (m.key === 'overallScore' && addresses.some(a => a.amenityStatus === 'error')) return null
+  if (m.key === 'overallScore' && addresses.some(hasFailedSource)) return null
   const values = addresses.map(a => scoreFor(m, a)).filter(v => v !== null)
   if (values.length < addresses.length) return null
   return m.higherIsBetter ? Math.max(...values) : Math.min(...values)
@@ -183,7 +191,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
                       className="flex-1 min-w-0 py-3 px-2 sm:px-4 text-xs"
                       style={{ color: '#a0a0a0', borderRight: i < addresses.length - 1 ? '1px solid #2a2a2a' : undefined }}
                     >
-                      Temporarily unavailable
+                      {missingText(metric, addr)}
                     </div>
                   )
                   const isWinner = val === best
@@ -234,10 +242,10 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
               <p className="text-xs font-semibold mb-2" style={{ color: ACCENT_COLORS[i] }}>
                 Address {String.fromCharCode(65 + i)}
               </p>
-              <p className="text-3xl font-bold text-white mb-1">{addr.overallScore}</p>
+              <p className="text-3xl font-bold text-white mb-1">{addr.overallScore ?? '—'}</p>
               <p style={{ color: '#a0a0a0' }} className="text-xs">overall score</p>
-              {addr.amenityStatus === 'error' && (
-                <p style={{ color: '#a0a0a0' }} className="text-xs">without amenities (temporarily unavailable)</p>
+              {missingMetrics(addr).length > 0 && (
+                <p style={{ color: '#a0a0a0' }} className="text-xs">without {missingMetrics(addr).map(x => x.label).join(', ')}</p>
               )}
               <p className="text-xs mt-2 font-medium" style={{ color: '#f97316' }}>
                 {wins} metric{wins !== 1 ? 's' : ''} won
@@ -255,7 +263,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
           ] as number | undefined}
           places={getPlacesForMetric(openModal.metricKey, openModal.addr)}
           center={{ lat: openModal.addr.location.lat, lng: openModal.addr.location.lng }}
-          category={openModal.addr.aqiCategory}
+          category={openModal.addr.aqiCategory ?? undefined}
           crimeIncidents={openModal.addr.crimeIncidents}
           searchRadius={openModal.addr.radius ?? 800}
           detail={buildDetail(openModal.metricKey, openModal.addr)}

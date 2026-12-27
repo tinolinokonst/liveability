@@ -1,6 +1,6 @@
 "use client"
 
-import { ReactNode, useState, useEffect } from 'react'
+import { ReactNode, useState, useEffect, useLayoutEffect } from 'react'
 import { MapContainer, TileLayer, WMSTileLayer, Pane, Marker, Popup, Circle, Polygon, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -61,9 +61,8 @@ interface MetricInfoMapProps {
   /** swisstopo only covers Switzerland; US addresses use the USGS National Map */
   basemap?: 'ch' | 'us'
   /**
-   * Frame a circle of this radius around the centre. MapContainer ignores
-   * `bounds` whenever `center` and `zoom` are set (as they always are here),
-   * so without this the map opens at zoom 14 — too close for a 10-mile radius.
+   * Frame a circle of this radius around the centre, instead of whatever is
+   * drawn on the map.
    */
   fitRadiusMeters?: number
 }
@@ -100,6 +99,27 @@ function MapScrollController({ enabled }: { enabled: boolean }) {
     if (enabled) map.scrollWheelZoom.enable()
     else map.scrollWheelZoom.disable()
   }, [map, enabled])
+  return null
+}
+
+/**
+ * Leaflet finishes a zoom animation on a timer that outlives the map, and then
+ * reads a map pane that is gone. Runs before react-leaflet removes the map.
+ */
+export function EndZoomOnUnmount() {
+  const map = useMap()
+  useLayoutEffect(() => () => { (map as unknown as { _animatingZoom: boolean })._animatingZoom = false }, [map])
+  return null
+}
+
+/** Frames everything drawn: MapContainer ignores `bounds` when it also gets a centre and zoom */
+function FitBounds({ bounds }: { bounds: L.LatLngBounds }) {
+  const map = useMap()
+  const key = bounds.toBBoxString()
+  useEffect(() => {
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, animate: false })
+    // key stands for the bounds, which are a new object on every render
+  }, [map, key]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
@@ -399,8 +419,6 @@ export default function MetricInfoMap({
         <MapContainer
           center={[center.lat, center.lng]}
           zoom={14}
-          bounds={bounds.length > 1 ? bounds : undefined}
-          boundsOptions={{ padding: [30, 30] }}
           style={{ height: '100%', width: '100%' }}
           className={basemap === 'us' ? 'lv-map lv-map-us' : 'lv-map'}
           scrollWheelZoom={false}
@@ -410,7 +428,12 @@ export default function MetricInfoMap({
           <MapScrollController enabled={fullscreen} />
           <MapResizer trigger={fullscreen} />
           <MotionSettledResizer />
-          {fitRadiusMeters !== undefined && <FitRadius center={center} radiusMeters={fitRadiusMeters} />}
+          <EndZoomOnUnmount />
+          {fitRadiusMeters !== undefined
+            ? <FitRadius center={center} radiusMeters={fitRadiusMeters} />
+            : bounds.length > 1
+              ? <FitBounds bounds={L.latLngBounds(bounds)} />
+              : searchRadiusMeters !== undefined && <FitRadius center={center} radiusMeters={searchRadiusMeters} />}
           {mapChildren}
         </MapContainer>
 

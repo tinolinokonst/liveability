@@ -319,7 +319,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
               actions={<>
                 <div className="text-right">
                   <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
-                  <p className="text-2xl font-bold" style={{ color: '#f97316' }}>{metrics.overallScore}</p>
+                  <p className="text-2xl font-bold" style={{ color: '#f97316' }}>{metrics.overallScore ?? '—'}</p>
                 </div>
                 {(
                   <button

@@ -7,9 +7,8 @@ import { isValidAddress } from '@/lib/addressInput'
 import { takeReportPreload } from '@/lib/reportPreload'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { useFeatureFlags } from './FeatureFlags'
-import { buildMetrics } from '@/lib/metrics'
+import { withAmenities } from '@/lib/metrics'
 import { fetchAddressReport } from '@/lib/addressReport'
-import { AQIResult } from '@/lib/airquality'
 import { countryOf } from '@/lib/country'
 import { providersFor } from '@/lib/providers'
 import { usePlaceSuggestions, type PlaceSuggestion } from '@/lib/usePlaceSuggestions'
@@ -19,7 +18,7 @@ import { clearPendingAction, dashboardPath, getPendingAction, GuestLimitError, G
 import { SignupButtons, useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
 import { getPriorities } from '@/lib/priorities'
-import { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from '@/lib/types'
+import { AddressMetrics, GeoLocation } from '@/lib/types'
 import AddressResults from './AddressResults'
 import CoverageComingSoon from './CoverageComingSoon'
 import MoreMenu, { type MoreAction } from './MoreMenu'
@@ -58,9 +57,6 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   const [error, setError] = useState<string | null>(null)
   const [validationError, setValidationError] = useState(false)
   const [result, setResult] = useState<AddressMetrics | null>(null)
-  const [amenityData, setAmenityData] = useState<AmenityScores | null>(null)
-  const [aqiData, setAqiData] = useState<AQIResult | null>(null)
-  const [crimeData, setCrimeData] = useState<CrimeResult | null>(null)
   // Resolved, but in a country whose metrics aren't all available yet (US, for now)
   const [unscored, setUnscored] = useState<GeoLocation | null>(null)
   const [radius, setRadius] = useState(800)
@@ -167,9 +163,6 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         capture('address_search_completed', { guest: !userId })
         return
       }
-      setAqiData(report.aqi)
-      setAmenityData(report.amenity)
-      setCrimeData(report.crime)
       setResult(report.metrics)
       capture('address_search_completed', { guest: !userId })
     } catch (err) {
@@ -198,7 +191,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
 
   // Re-query Overpass when the amenity radius changes
   useEffect(() => {
-    if (!result || !aqiData || !crimeData) return
+    if (!result) return
     const providers = providersFor(countryOf(result.location))
     if (!providers) return
 
@@ -208,25 +201,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     providers.amenities(result.location.lat, result.location.lng, radius)
       .then(amenity => {
         if (cancelled) return
-        setAmenityData(amenity)
-        setResult(prev => {
-          if (!prev) return null
-          const updated = buildMetrics(
-            prev.address,
-            prev.location,
-            aqiData,
-            amenity,
-            crimeData,
-            prev.sunlight ?? { score: null, hoursPerYear: null, available: false },
-            prev.noise ?? { score: null, level: null, nearestRoad: null, available: false },
-            prev.censusData ?? { medianHouseholdIncome: null, totalPopulation: null, available: false },
-            prev.nearestEssentials,
-            prev.transitCh,
-            prev.id,
-            prev.risks
-          )
-          return { ...updated, cityAqi: prev.cityAqi, cityAqiName: prev.cityAqiName }
-        })
+        setResult(prev => prev && withAmenities(prev, amenity))
       })
       .finally(() => {
         if (!cancelled) setRadiusLoading(false)
@@ -525,7 +500,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         </div>
       )}
 
-      {result && amenityData && (
+      {result && (
         <AddressResults metrics={result} onUpdate={updateResult} radiusControl={radiusControl} />
       )}
     </div>

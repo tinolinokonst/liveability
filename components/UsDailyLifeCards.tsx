@@ -100,7 +100,7 @@ export function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
     )
   }
   const cat = walkCategory(w.index)
-  const rankRows: Array<[string, number, string]> = [
+  const rankRows: Array<[string, number | null, string]> = [
     ['Street intersection density', w.ranks.intersectionDensity, 'More intersections mean shorter, more direct walks'],
     ['Proximity to transit', w.ranks.transitProximity, 'Distance from the block group to the nearest transit stop'],
     ['Mix of jobs', w.ranks.employmentMix, 'Shops, offices, services and more, side by side'],
@@ -125,7 +125,7 @@ export function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
               <li key={label} className="flex flex-col gap-0.5">
                 <span className="flex items-baseline justify-between gap-3">
                   <span>{label}</span>
-                  <span className="text-xs font-semibold text-white">{rank} / 20</span>
+                  <span className="text-xs font-semibold text-white">{rank === null ? 'No data' : `${rank} / 20`}</span>
                 </span>
                 <span className="text-[11px]" style={{ color: NEUTRAL }}>{hint}</span>
               </li>
@@ -206,7 +206,7 @@ export function TransitCard({ t, center }: { t: UsTransitResult; center: Center 
   }
   const s = t.stops
   const description = s.count
-    ? [`within ½ mi`, t.stationCount ? `${t.stationCount} rail station${t.stationCount === 1 ? '' : 's'}` : null, agencyText].filter(Boolean).join(' · ')
+    ? [`within ½ mi`, t.stationCount ? `${t.stationCount} rail or subway station${t.stationCount === 1 ? '' : 's'}` : null, agencyText].filter(Boolean).join(' · ')
     : s.nearestOutside ? `None within ½ mi · nearest ${mi(s.nearestOutside.distanceKm)} away` : 'None within ½ mi'
 
   return (
@@ -223,7 +223,7 @@ export function TransitCard({ t, center }: { t: UsTransitResult; center: Center 
         <>
           {s.count ? (
             <>
-              <p><strong className="text-white">{s.count} public transport stops within half a mile{t.stationCount ? `, ${t.stationCount} of them rail stations` : ''}.</strong></p>
+              <p><strong className="text-white">{s.count} public transport stop{s.count === 1 ? '' : 's'} within half a mile{t.stationCount ? `, including ${t.stationCount} rail or subway station${t.stationCount === 1 ? '' : 's'}` : ''}.</strong></p>
               <PlaceList places={s.places} max={8} />
             </>
           ) : <OutsideNote nearby={s} noun="transit stops" />}

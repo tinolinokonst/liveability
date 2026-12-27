@@ -11,9 +11,6 @@ import Modal from './motion/Modal'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
-export const CRIME_RADIUS_METERS = 1000
-export const AQI_CONTEXT_RADIUS_METERS = 5000
-
 const POLYGON_METRIC_COLOR: Partial<Record<MetricKey, string>> = {
   green:      '#22c55e',
   grocery:    '#f97316',
@@ -22,10 +19,23 @@ const POLYGON_METRIC_COLOR: Partial<Record<MetricKey, string>> = {
   library:    '#8b5cf6',
 }
 
+const AMENITY_ONE: Partial<Record<MetricKey, string>> = {
+  grocery:    'a grocery store',
+  transit:    'a transit stop',
+  green:      'a green space',
+  healthcare: 'a healthcare facility',
+  school:     'a school',
+  dining:     'a restaurant or cafe',
+  library:    'a library',
+  bank:       'a bank or ATM',
+  worship:    'a place of worship',
+  parking:    'a parking lot',
+}
+
 const AMENITY_NOUN: Partial<Record<MetricKey, string>> = {
   grocery:    'grocery stores',
   transit:    'transit stops',
-  green:      'parks',
+  green:      'green spaces',
   healthcare: 'healthcare facilities',
   school:     'schools',
   dining:     'dining options',
@@ -159,48 +169,28 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
             center={center}
             centerLabel={
               <div className="flex flex-col gap-0.5">
-                <span className="font-semibold text-white text-xs">Nearest air quality reading</span>
+                <span className="font-semibold text-white text-xs">Modeled air quality here</span>
                 <span className="text-xs" style={{ color: '#a0a0a0' }}>
                   AQI {value ?? '—'} · {category ?? 'Unknown'}
                 </span>
               </div>
             }
             centerColor={aqiColor(category ?? '')}
-            contextCircle={{
-              radiusMeters: AQI_CONTEXT_RADIUS_METERS,
-              label: 'Approximate area represented by this reading',
-              color: aqiColor(category ?? ''),
-            }}
             legend={AQI_LEGEND.map(item => ({ ...item, active: item.category === category }))}
           />
         )}
 
-        {center && metricKey === 'safety' && (
-          <>
-            <MetricInfoMap
-              center={center}
-              centerLabel="Your address"
-              incidents={crimeIncidents ?? []}
-              circleRadiusMeters={!crimeIncidents || crimeIncidents.length === 0 ? CRIME_RADIUS_METERS : undefined}
-              circleLabel="Approximate search radius (~1km) — incident locations not available"
-              legend={
-                crimeIncidents && crimeIncidents.length > 0
-                  ? [
-                      { color: '#f97316', label: 'Your address' },
-                      { color: '#ef4444', label: 'Reported incident' },
-                    ]
-                  : [
-                      { color: '#f97316', label: 'Your address' },
-                      { color: '#ef4444', label: 'Search radius (~1km)' },
-                    ]
-              }
-            />
-            {(!crimeIncidents || crimeIncidents.length === 0) && (
-              <p style={{ color: '#a0a0a0' }} className="text-xs">
-                Incident locations not available, showing search radius
-              </p>
-            )}
-          </>
+        {/* Only with incident locations: a map of a canton-level figure would suggest it is local */}
+        {center && metricKey === 'safety' && !!crimeIncidents?.length && (
+          <MetricInfoMap
+            center={center}
+            centerLabel="Your address"
+            incidents={crimeIncidents}
+            legend={[
+              { color: '#f97316', label: 'Your address' },
+              { color: '#ef4444', label: 'Reported incident' },
+            ]}
+          />
         )}
 
         {center && isAmenityMetric && (
@@ -239,7 +229,7 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
                 <span style={{ color: '#a0a0a0' }}>
                   No {amenityNoun} found within the search radius. The nearest is{' '}
                   <strong className="text-white">
-                    {nearestEssential!.name ?? `a ${amenityNoun.replace(/s$/, '')}`}
+                    {nearestEssential!.name ?? AMENITY_ONE[metricKey] ?? 'unnamed'}
                   </strong>
                   {', '}
                   <strong className="text-white">{formatDistance(nearestEssential!.distanceKm)}</strong> away

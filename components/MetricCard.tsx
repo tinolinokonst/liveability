@@ -9,7 +9,8 @@ import { RetryButton } from './RetrySource'
 
 interface MetricCardProps {
   label: string
-  value: string
+  /** Null when there is no figure: the card then shows `noData`, without a rating */
+  value: string | null
   score: number
   description?: string
   source?: string
@@ -33,6 +34,8 @@ interface MetricCardProps {
    * shows no value, rating or details, whatever the other props say.
    */
   unavailable?: string | false
+  /** Shown in place of a null value */
+  noData?: string
 }
 
 export function qualityColor(score: number): string {
@@ -47,11 +50,12 @@ export function qualityLabel(score: number): string {
   return 'Poor'
 }
 
-export default function MetricCard({ label, value, score, description, source, extra, metricKey, places, center, category, crimeIncidents, searchRadius, detail, comparison, nearestEssentials, icon: Icon, map, sources, unavailable }: MetricCardProps) {
+export default function MetricCard({ label, value, score, description, source, extra, metricKey, places, center, category, crimeIncidents, searchRadius, detail, comparison, nearestEssentials, icon: Icon, map, sources, unavailable, noData = 'Not in this report' }: MetricCardProps) {
   const [showInfo, setShowInfo] = useState(false)
   const color = qualityColor(score)
   const quality = qualityLabel(score)
-  const clickable = !!metricKey && !unavailable
+  const hasValue = !unavailable && value !== null
+  const clickable = !!metricKey && hasValue
 
   return (
     <>
@@ -70,7 +74,7 @@ export default function MetricCard({ label, value, score, description, source, e
             {Icon && <Icon size={14} className="shrink-0" />}
             {label}
           </span>
-          {!unavailable && (
+          {hasValue && (
             <span
               className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
               style={{ color, backgroundColor: `${color}1a` }}
@@ -80,8 +84,8 @@ export default function MetricCard({ label, value, score, description, source, e
           )}
         </div>
 
-        {unavailable
-          ? <div className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>Temporarily unavailable</div>
+        {!hasValue
+          ? <div className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>{unavailable ? 'Temporarily unavailable' : noData}</div>
           : <div className="text-2xl font-bold text-white">{value}</div>}
 
         {description && (
@@ -90,7 +94,7 @@ export default function MetricCard({ label, value, score, description, source, e
           </p>
         )}
 
-        {unavailable ? <RetryButton source={unavailable} label={label} /> : <>
+        {unavailable ? <RetryButton source={unavailable} label={label} /> : hasValue && <>
           {extra}
 
           <div style={{ backgroundColor: '#2a2a2a' }} className="rounded-full h-1.5 w-full overflow-hidden">

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
-import { findCommune } from '@/lib/geoAdmin'
+import { lookupCommune } from '@/lib/geoAdmin'
 import { CANTON_CRIME_2024, CRIME_DATA_YEAR, safetyScoreForRate } from '@/lib/swissCrime'
 
 // Safety indicator for Swiss addresses.
@@ -15,8 +15,6 @@ import { CANTON_CRIME_2024, CRIME_DATA_YEAR, safetyScoreForRate } from '@/lib/sw
 // The response never fakes address-level precision: incidentCount stays 0, no
 // incident coordinates are returned, and the note labels the data canton-level.
 
-const FALLBACK = { incidentCount: 0, topIncidentTypes: [], safetyScore: 60, note: 'Safety data unavailable' }
-
 export async function GET(request: NextRequest) {
   const guard = await guardRequestOrGuest('crime', 60, 20, 3600)
   if ('response' in guard) return guard.response
@@ -28,31 +26,28 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Valid Switzerland lat and lng are required' }, { status: 400 })
   }
 
-  try {
-    const communeInfo = await findCommune(coords.lat, coords.lng)
-    const canton = communeInfo ? CANTON_CRIME_2024[communeInfo.canton] : undefined
-
-    if (!communeInfo || !canton) {
-      console.log('[crime] could not resolve canton for coordinate')
-      return NextResponse.json(FALLBACK)
-    }
-
-    const safetyScore = safetyScoreForRate(canton.ratePer1000)
-
-    return NextResponse.json({
-      incidentCount: 0,
-      topIncidentTypes: [],
-      safetyScore,
-      note: `Canton-level (${communeInfo.canton}), Source: Swiss Federal Statistical Office`,
-      stateContext: {
-        state: `Canton of ${canton.name} (${communeInfo.canton})`,
-        rate: canton.ratePer1000,
-        year: CRIME_DATA_YEAR,
-        available: true,
-      },
-    })
-  } catch (err) {
-    console.log('[crime] canton lookup error:', err)
-    return NextResponse.json(FALLBACK)
+  const communeInfo = await lookupCommune(coords.lat, coords.lng)
+  if (communeInfo === 'failed') {
+    return NextResponse.json({ error: 'Safety data temporarily unavailable' }, { status: 502 })
   }
+
+  const canton = communeInfo ? CANTON_CRIME_2024[communeInfo.canton] : undefined
+  if (!communeInfo || !canton) {
+    // Outside Switzerland (Liechtenstein is on the same maps): no canton, so no figure
+    return NextResponse.json({ status: 'no_data', incidentCount: 0, topIncidentTypes: [], safetyScore: null })
+  }
+
+  return NextResponse.json({
+    status: 'ok',
+    incidentCount: 0,
+    topIncidentTypes: [],
+    safetyScore: safetyScoreForRate(canton.ratePer1000),
+    note: `Canton-level (${communeInfo.canton}), Source: Swiss Federal Statistical Office`,
+    stateContext: {
+      state: `Canton of ${canton.name} (${communeInfo.canton})`,
+      rate: canton.ratePer1000,
+      year: CRIME_DATA_YEAR,
+      available: true,
+    },
+  })
 }

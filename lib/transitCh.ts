@@ -6,17 +6,31 @@ const UNAVAILABLE: TransitCHResult = {
   stationCount: 0,
   nearest: null,
   stations: [],
-  message: 'Swiss public transport data unavailable',
+  message: 'Swiss public transport data temporarily unavailable',
 }
 
+/** Never throws: a failed lookup comes back with available: false */
 export async function fetchTransitCh(lat: number, lng: number): Promise<TransitCHResult> {
+  const result = await loadTransitCh(lat, lng)
+  return result === null || result === 'limited' ? UNAVAILABLE : result
+}
+
+/** For the card's "Try again", which says why it failed. null: no answer. */
+export async function loadTransitCh(lat: number, lng: number): Promise<TransitCHResult | 'limited' | null> {
   try {
     const res = await fetch(`/api/transit-ch?lat=${lat}&lng=${lng}`)
-    if (!res.ok) return UNAVAILABLE
-    return await res.json()
+    if (res.status === 429) return 'limited'
+    if (!res.ok) return null
+    const data: TransitCHResult = await res.json()
+    return data.available ? data : null
   } catch {
-    return UNAVAILABLE
+    return null
   }
+}
+
+/** "3", or "10+" where the source lists no more than the 10 nearest */
+export function stationCountLabel(t: TransitCHResult): string {
+  return `${t.stationCount}${t.stationCountIsMinimum ? '+' : ''}`
 }
 
 export function formatDepartureTime(iso: string): string {

@@ -66,11 +66,11 @@ const METHODOLOGY_US = [
 
 const FRESHNESS_US = [
   { icon: Wind, title: 'Air & weather (US)', desc: 'AirNow and NWS alerts are near real time; EPA annual air data, crime figures (FBI, latest full year) and Census ACS (5-year, latest release) update yearly.' },
-  { icon: Footprints, title: 'Rent & tax (US)', desc: 'HUD Fair Market Rents for the current federal fiscal year; federal and state income tax rules for 2026.' },
+  { icon: Footprints, title: 'Rent & tax (US)', desc: 'HUD Fair Market Rents, the latest year in HUD’s open data (named on each card); federal and state income tax rules for 2026.' },
 ]
 
 const FRESHNESS = [
-  { icon: Wind, title: 'Air quality', swiss: true, desc: 'BAFU annual pollution modeling, updated yearly; Open-Meteo real-time data as fallback.' },
+  { icon: Wind, title: 'Air quality', swiss: true, desc: 'BAFU annual pollution modeling, updated yearly; Open-Meteo’s modeled current air quality as fallback.' },
   { icon: Shield, title: 'Crime data', swiss: true, desc: 'FSO Police Crime Statistics, published annually (currently 2024 data).' },
   { icon: Footprints, title: 'OpenStreetMap amenities', desc: 'Community-maintained, generally accurate but can lag for very recent openings or closures.' },
 ]
@@ -188,9 +188,9 @@ export default function HowItWorks() {
             className="text-lg sm:text-xl leading-relaxed max-w-xl"
             style={{ color: '#a0a0a0' }}
           >
-            Liveability shows verified, address-level data on air quality, safety, walkability,
-            and nearby amenities for {us ? 'Switzerland and the United States' : 'Switzerland'} — pulled
-            straight from official sources for the exact coordinates of the address you search.
+            Liveability shows sourced data on air quality, safety, walkability and nearby amenities
+            for addresses in {us ? 'Switzerland and the United States' : 'Switzerland'}. Each card names its
+            source and says whether its figure describes the address, the neighborhood, the city or the canton.
           </motion.p>
         </section>
 
@@ -366,8 +366,9 @@ export default function HowItWorks() {
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Amenity scores</span> (grocery, transit, parks,
                   schools, healthcare, dining, libraries, banks, worship, parking) are based on how many
-                  of each are found, and how close they are, within the radius you select. Where live Swiss
-                  departures are available, transit is scored on distance and departure frequency instead.
+                  of each are found within the radius you select, or the fixed one the card names. Transit is
+                  scored on the distance to the nearest station and its weekday departures between 08:00 and
+                  09:00 instead, and only falls back to counting stops when that source is unavailable.
                 </p>
               </div>
               <div className="flex items-start gap-4">
@@ -391,8 +392,8 @@ export default function HowItWorks() {
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Liveability Score</span> is a weighted average of
                   eleven metrics: air quality, walkability, grocery, transit, green space, schools, healthcare,
-                  dining, safety, sunlight and quiet, re-weighted over whichever have data. A natural hazard zone
-                  (−3 low, −8 medium, −15 high) or a contaminated site at or near the address lowers it.
+                  dining, safety, sunlight and quiet, re-weighted over whichever have data. If less than half
+                  of that weight could be measured, there is no score. A natural hazard zone (−3 low, −8 medium, −15 high) or a contaminated site at or near the address lowers it.
                 </p>
               </div>
               {us && (

@@ -73,7 +73,7 @@ export function withRisks(metrics: AddressMetrics, patch: Partial<RisksResult>):
   if (!metrics.risks) return metrics
   const risks = { ...metrics.risks, ...patch }
   const change = riskPenalty(risks) - riskPenalty(metrics.risks)
-  return { ...metrics, risks, overallScore: Math.max(0, metrics.overallScore - change) }
+  return { ...metrics, risks, overallScore: metrics.overallScore === null ? null : Math.max(0, metrics.overallScore - change) }
 }
 
 /** The scored risks the score had to leave out, and why; nothing for areas, which have no risks */

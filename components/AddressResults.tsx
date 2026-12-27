@@ -5,25 +5,29 @@ import { StaggerGrid, StaggerItem, StaggerScope } from './motion'
 import { Sun, Volume2, Leaf, DollarSign } from 'lucide-react'
 import { AddressMetrics, AmenityPlaces, NearestAmenity, TransitCHResult } from '@/lib/types'
 import { roundKm, formatDistance } from '@/lib/format'
-import { getSwissAverages } from '@/lib/neighborhoods'
-import { formatDepartureTime, formatStationDistance } from '@/lib/transitCh'
-import { aqiColor, MetricKey } from '@/lib/metricInfo'
+import { getSwissAverages, SWISS_AREAS } from '@/lib/neighborhoods'
+import { formatDepartureTime, formatStationDistance, loadTransitCh, stationCountLabel } from '@/lib/transitCh'
+import type { MetricKey } from '@/lib/metricInfo'
 import MetricCard, { qualityLabel } from './MetricCard'
 import NearestEssentials, { ESSENTIAL_CATEGORIES } from './NearestEssentials'
 import { MonthlyBudgetCard } from './MonthlyBudget'
 import { ContaminationCard, HazardCard, hazardHasMap, hazardOverlay, RadonCard, siteMarkers } from './RiskCards'
 import { swissHazardCards, swissHazardLayers } from './SwissHazardCards'
-import { AQI_CONTEXT_RADIUS_METERS, CRIME_RADIUS_METERS, nearestFromEssentials } from './MetricInfoModal'
+import { nearestFromEssentials } from './MetricInfoModal'
 import { useFeatureFlags } from './FeatureFlags'
 import { RetryProvider, type RetryOutcome } from './RetrySource'
 import ReportLayout, { type ReportSection } from './report/ReportLayout'
 import { MapCard } from './report/ReportContext'
 import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { contaminationPenalty, hazardPenalty, missingRisks, refetchRisk, withRisks, type RiskSource } from '@/lib/risks'
-import { missingAmenities, withAmenities } from '@/lib/metrics'
+import { airFields, missingMetrics, safetyFields, withAmenities, withSources, withTransit } from '@/lib/metrics'
+import { loadAQI } from '@/lib/airquality'
+import { loadCrimeScore } from '@/lib/crime'
+import { loadNoise } from '@/lib/noise'
+import { loadSunlight } from '@/lib/sunlight'
 import { loadAmenityScores } from '@/lib/overpass'
 import { loadNearestEssentials } from '@/lib/nearest'
-import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
+import { bestAndWorst, NOT_ENOUGH_DATA, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { radonPenalty, RADON_BAND_INFO } from '@/lib/radon'
 
 interface AddressResultsProps {
@@ -38,7 +42,9 @@ interface AddressResultsProps {
   radiusControl?: React.ReactNode
 }
 
-const NA = 'Data not available - refresh to update'
+const NA = 'Not in this report. Refresh to load it.'
+const UNAVAILABLE = 'Temporarily unavailable. Please try again shortly.'
+const NO_DATA_HERE = 'No data here'
 const AMENITIES_DOWN = 'Temporarily unavailable: OpenStreetMap didn\'t answer, so we can\'t say what is nearby.'
 
 /** Searched over the same distance whatever the amenity radius is (app/api/overpass) */
@@ -59,12 +65,13 @@ const EMPTY_PLACES: AmenityPlaces = {
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-function fmtCount(count: number | null | undefined, suffix: string): string {
-  return count == null ? NA : `${count} ${suffix}`
+/** "1 park", "3 parks"; null when there is no figure (MetricCard then says so) */
+function fmtCount(count: number | null | undefined, one: string, many = `${one}s`): string | null {
+  return count == null ? null : `${count} ${count === 1 ? one : many}`
 }
 
-function fmtScore(score: number | null | undefined): string {
-  return score == null ? NA : `${score}/100`
+function fmtScore(score: number | null | undefined): string | null {
+  return score == null ? null : `${score}/100`
 }
 
 export function nearestLabel(nearest: NearestAmenity | null | undefined): string | undefined {
@@ -194,8 +201,8 @@ function avgComparison(label: string, score: number | null | undefined, avg: num
   const dir = compareDir(score, avg)
   const diff = Math.abs(score - avg)
   const rel = dir === 'similar'
-    ? `comparable to the Swiss area average of ${avg}/100`
-    : `${dir} the Swiss area average of ${avg}/100 by ${diff} points`
+    ? `comparable to ${avg}/100, the average of our own estimates for ${SWISS_AREAS.length} Swiss cities`
+    : `${diff} points ${dir} ${avg}/100, the average of our own estimates for ${SWISS_AREAS.length} Swiss cities`
   return <ComparisonBlock>{label} is <strong>{rel}</strong>.</ComparisonBlock>
 }
 
@@ -210,11 +217,11 @@ export function buildComparison(metricKey: string, metrics: AddressMetrics): Rea
       const colCat = colAqiCat(cityAqi)
       let rel: string
       if (absDiff < 5) {
-        rel = `similar to the reading of ${cityAqi} (${colCat}) at ${cityName}'s city center`
+        rel = `similar to the modeled ${cityAqi} (${colCat}) in the center of ${cityName}`
       } else if (diff < 0) {
-        rel = `${absDiff} pts lower than the reading of ${cityAqi} (${colCat}) at ${cityName}'s city center — better air`
+        rel = `${absDiff} pts lower than the modeled ${cityAqi} (${colCat}) in the center of ${cityName} — better air`
       } else {
-        rel = `${absDiff} pts higher than the reading of ${cityAqi} (${colCat}) at ${cityName}'s city center — worse air`
+        rel = `${absDiff} pts higher than the modeled ${cityAqi} (${colCat}) in the center of ${cityName} — worse air`
       }
       return <ComparisonBlock>This AQI of <strong>{metrics.aqi}</strong> is <strong>{rel}</strong>.</ComparisonBlock>
     }
@@ -238,7 +245,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
 
   switch (metricKey) {
     case 'aqi': {
-      if (metrics.aqi === undefined || metrics.aqiCategory === undefined) return <p>{NA}</p>
+      if (metrics.aqi == null || metrics.aqiCategory == null) return <p>{metrics.aqiStatus === 'error' ? UNAVAILABLE : metrics.aqiStatus ? NO_DATA_HERE : NA}</p>
       const info = AQI_INFO[metrics.aqiCategory] ?? { quality: 'uncertain', risk: 'an uncertain level of risk' }
       return (
         <p>
@@ -281,16 +288,19 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
             <p>
               The nearest station is <strong>{nearest.name}</strong>,{' '}
               <strong>{formatStationDistance(nearest.distanceM)} away</strong>. There{' '}
-              {isAre(transit.stationCount)} <strong>{transit.stationCount} station{transit.stationCount === 1 ? '' : 's'}</strong>{' '}
-              within {radiusLabel(transit.radiusM ?? 800)}
-              {typeof transit.departuresNextHour === 'number' && (
-                <>, with <strong>{transit.departuresNextHour} departure{transit.departuresNextHour === 1 ? '' : 's'} in the
-                next hour</strong> at the nearest station</>
-              )}.
+              {isAre(transit.stationCount)} <strong>{stationCountLabel(transit)} station{transit.stationCount === 1 ? '' : 's'}</strong>{' '}
+              within {radiusLabel(transit.radiusM ?? 800)}.
+              {typeof transit.departuresPeakHour === 'number' ? (
+                <> On a normal weekday, the nearest one has <strong>{transit.departuresPeakHour}{' '}
+                departure{transit.departuresPeakHour === 1 ? '' : 's'} between 08:00 and 09:00</strong>.</>
+              ) : typeof transit.departuresNextHour === 'number' && (
+                <> The nearest one had <strong>{transit.departuresNextHour} departure{transit.departuresNextHour === 1 ? '' : 's'}</strong> in
+                the hour after this report was made.</>
+              )}
             </p>
             {nextDepartures.length > 0 && (
               <div className="flex flex-col gap-1">
-                <p className="font-semibold text-white">Next departures from {nearest.name}:</p>
+                <p className="font-semibold text-white">Next departures from {nearest.name} when this report was made:</p>
                 <ul style={{ paddingLeft: '1rem', listStyleType: 'disc' }} className="flex flex-col gap-1">
                   {nextDepartures.map((d, i) => (
                     <li key={i}>
@@ -303,11 +313,13 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
               </div>
             )}
             <p>
-              Departures are live at the time of your search. Source: transport.opendata.ch / Swiss public transport.
+              Source: transport.opendata.ch / Swiss public transport.
             </p>
           </>
         )
       }
+
+      if (transit?.available) return <p>No public transport station was found near this address.</p>
 
       // Fallback: OSM stop counts
       const count = metrics.transitCount
@@ -340,7 +352,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
       )
     }
     case 'green':
-      return amenityDetail(places?.park?.[0] ?? null, metrics.parkCount, 'park', 'green space', 'green spaces', radius, places?.park, 'Green spaces')
+      return amenityDetail(places?.park?.[0] ?? null, metrics.parkCount, 'green space', 'green space', 'green spaces', radius, places?.park, 'Green spaces')
     case 'healthcare':
       return amenityDetail(places?.healthcare?.[0] ?? null, metrics.healthcareCount, 'healthcare facility', 'healthcare facility', 'healthcare facilities', radius, places?.healthcare, 'Healthcare facilities')
     case 'school':
@@ -356,7 +368,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
     case 'parking':
       return amenityDetail(places?.parking?.[0] ?? null, metrics.parkingCount, 'parking option', 'parking option', 'parking options', 400, places?.parking, 'Parking options')
     case 'safety': {
-      if (metrics.safetyScore === undefined) return <p>{NA}</p>
+      if (metrics.safetyScore == null) return <p>{metrics.safetyStatus === 'error' ? UNAVAILABLE : metrics.safetyStatus ? NO_DATA_HERE : NA}</p>
       const stateCtx = metrics.stateCrimeContext
       const hasIncidents = (metrics.crimeIncidents?.length ?? 0) > 0
 
@@ -392,7 +404,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
     }
     case 'sunlight': {
       if (!metrics.sunlight?.available || metrics.sunlight.score === null) {
-        return <p>{metrics.sunlight?.message ?? 'Solar data not available for this building'}</p>
+        return <p>{metrics.sunlight?.message ?? NO_DATA_HERE}</p>
       }
       return (
         <p>
@@ -404,23 +416,17 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
     }
     case 'noise': {
       if (!metrics.noise?.available || metrics.noise.score === null) {
-        return <p>{metrics.noise?.message ?? 'Noise data unavailable'}</p>
+        return <p>{metrics.noise?.message ?? NO_DATA_HERE}</p>
       }
       const noise = metrics.noise
       if (noise.source?.includes('sonBASE')) {
         return (
           <>
-            {noise.db != null ? (
+            {noise.db != null && (
               <p>
                 Modeled road traffic noise at this address is <strong>{noise.db} dB during the day</strong>
                 {noise.dbNight != null && <> and <strong>{noise.dbNight} dB at night</strong></>}, giving it a
                 noise score of <strong>{noise.score}/100 ({noise.level})</strong>.
-              </p>
-            ) : (
-              <p>
-                There is <strong>no mapped road noise</strong> at this location — it sits below the mapping
-                threshold of the federal noise database, indicating a quiet setting
-                (score <strong>{noise.score}/100</strong>).
               </p>
             )}
             <p>
@@ -504,6 +510,8 @@ interface RentEstimate {
   rentRangeLow: number
   rentRangeHigh: number
   city?: string
+  distanceKm?: number
+  outsideCoverage?: boolean
   estimated?: boolean
   subjectProperty?: { propertyType?: string; bedrooms?: number; bathrooms?: number }
 }
@@ -548,7 +556,16 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
         </div>
       )}
 
-      {status === 'ok' && data && (
+      {status === 'ok' && data?.outsideCoverage && (
+        <>
+          <div className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>{NO_DATA_HERE}</div>
+          <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
+            Our rent estimates cover larger Swiss cities. The nearest is {data.city}, {data.distanceKm} km away.
+          </p>
+        </>
+      )}
+
+      {status === 'ok' && data && !data.outsideCoverage && (
         <>
           <div className="text-2xl font-bold text-white">
             CHF {data.rent.toLocaleString()}<span className="text-base font-normal" style={{ color: '#a0a0a0' }}>/mo</span>
@@ -561,7 +578,7 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
           </p>
           {data.estimated ? (
             <p style={{ color: '#a0a0a0' }} className="text-xs -mb-1">
-              Estimated, area-level average{data.city ? ` (${data.city})` : ''} — not an address-specific figure
+              Liveability&apos;s own area-level estimate{data.city ? ` (${data.city})` : ''}, not a figure for this address
             </p>
           ) : (
             <p style={{ color: '#a0a0a0' }} className="text-xs flex items-center gap-1 -mb-1">
@@ -581,11 +598,10 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
 // ─── sub-components ──────────────────────────────────────────────────────────
 
 function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; radonOn: boolean }) {
-  const score = metrics.overallScore ?? 0
-  const color = scoreColor(score)
-  const label = scoreLabel(score)
+  const score = metrics.overallScore
+  const color = score === null ? '#a0a0a0' : scoreColor(score)
   const subtitle = compositeSubtitle(metrics)
-  const notIncluded = notIncludedLine([...missingAmenities(metrics), ...missingRisks(metrics.risks, radonOn)])
+  const notIncluded = notIncludedLine([...missingMetrics(metrics), ...missingRisks(metrics.risks, radonOn)])
 
   return (
     <div
@@ -593,13 +609,13 @@ function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; r
       style={{ backgroundColor: '#1a1a1a', border: `1px solid ${color}40` }}
     >
       <div className="flex flex-col items-center justify-center shrink-0 w-20">
-        <div className="text-5xl font-black leading-none" style={{ color }}>{score}</div>
-        <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color }}>{label}</div>
+        <div className="text-5xl font-black leading-none" style={{ color }}>{score ?? '—'}</div>
+        {score !== null && <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color }}>{scoreLabel(score)}</div>}
       </div>
       <div className="w-px self-stretch" style={{ backgroundColor: '#2a2a2a' }} />
       <div className="flex flex-col gap-1 min-w-0">
         <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
-        <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{subtitle}</div>
+        <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{score === null ? NOT_ENOUGH_DATA : subtitle}</div>
         {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
       </div>
     </div>
@@ -641,7 +657,7 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
   const radius = metrics.radius ?? 800
   // A failed search has nothing to draw, and "none within" would be a claim
   const layers: ReportLayers = metrics.amenityStatus === 'error' ? {} : {
-    parks: amenityLayer('Parks', 'green', places.park, radius, metrics, metrics.parkCount),
+    parks: amenityLayer('Green spaces', 'green', places.park, radius, metrics, metrics.parkCount),
     walkability: amenityLayer('Walkable amenities', 'walkability', combinedWalkabilityPlaces(places).slice(0, 8), radius, metrics),
     parking: amenityLayer('Parking', 'parking', places.parking, FIXED_RADIUS.parking, metrics, metrics.parkingCount),
     grocery: amenityLayer('Grocery stores', 'grocery', places.grocery, radius, metrics, metrics.groceryCount),
@@ -655,28 +671,13 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
 
   // Stations have their own source; OpenStreetMap stops are the fallback
   if (metrics.transitCh?.available) {
-    layers.transit = amenityLayer('Stations', 'transit', transitStationMarkers(metrics.transitCh) ?? places.transit, 800, metrics, metrics.transitCh.stationCount)
+    layers.transit = amenityLayer('Stations', 'transit', transitStationMarkers(metrics.transitCh) ?? [], 800, metrics, metrics.transitCh.stationCount)
   } else if (metrics.amenityStatus !== 'error') {
     layers.transit = amenityLayer('Transit stops', 'transit', places.transit, 800, metrics, metrics.transitCount)
   }
 
-  if (metrics.aqi !== undefined) {
-    layers.airContext = {
-      label: `Air quality reading · AQI ${metrics.aqi}`,
-      contextCircle: {
-        radiusMeters: AQI_CONTEXT_RADIUS_METERS,
-        label: 'Approximate area represented by this reading',
-        color: aqiColor(metrics.aqiCategory ?? ''),
-      },
-    }
-  }
-
-  if (metrics.safetyScore !== undefined) {
-    const incidents = metrics.crimeIncidents ?? []
-    layers.crime = incidents.length
-      ? { label: `Reported incidents · ${incidents.length}`, incidents }
-      : { label: 'Search radius (~1 km) · incident locations not published', radiusMeters: CRIME_RADIUS_METERS, radiusColor: '#ef4444' }
-  }
+  const incidents = metrics.crimeIncidents ?? []
+  if (incidents.length) layers.crime = { label: `Reported incidents · ${incidents.length}`, incidents }
 
   const ess = metrics.nearestEssentials
   if (ess) {
@@ -729,9 +730,9 @@ function swissRatings(metrics: AddressMetrics): RatedCard[] {
   const add = (cardId: string, label: string, hasData: boolean, score: number | null | undefined) => {
     if (hasData && score != null) out.push({ cardId, label, poor: qualityLabel(score) === 'Poor' })
   }
-  add('safety', 'Safety', metrics.safetyScore !== undefined, metrics.safetyScore)
+  add('safety', 'Safety', metrics.safetyScore != null, metrics.safetyScore)
   add('worship', 'Places of Worship', metrics.worshipCount !== undefined, metrics.worshipScore)
-  add('aqi', 'Air Quality', metrics.aqi !== undefined, metrics.aqiScore)
+  add('aqi', 'Air Quality', metrics.aqi != null, metrics.aqiScore)
   add('noise', 'Noise', !!metrics.noise?.available && metrics.noise.level !== null, metrics.noise?.score)
   add('sunlight', 'Sunlight', !!metrics.sunlight?.available && metrics.sunlight.hoursPerYear !== null, metrics.sunlight?.score)
   add('green', 'Green Space', metrics.parkCount !== undefined, metrics.greenScore)
@@ -762,6 +763,30 @@ function swissPinned(metrics: AddressMetrics, rated: RatedCard[]): string[] {
   return out
 }
 
+// ─── "Try again" ─────────────────────────────────────────────────────────────
+// How each single-source card is reloaded: the change to make to the report.
+// The amenity cards, the essentials and the risks have their own (reload below).
+
+type SourceUpdate = (current: AddressMetrics) => AddressMetrics
+type SourceLoader = (lat: number, lng: number) => Promise<SourceUpdate | 'limited' | null>
+
+function loader<T extends object>(load: (lat: number, lng: number) => Promise<T | 'limited' | null>, apply: (m: AddressMetrics, result: T) => AddressMetrics): SourceLoader {
+  return async (lat, lng) => {
+    const result = await load(lat, lng)
+    if (result === null) return null
+    if (result === 'limited') return 'limited'
+    return m => apply(m, result as T)
+  }
+}
+
+const SOURCE_LOADERS: Record<string, SourceLoader | undefined> = {
+  air: loader(loadAQI, (m, r) => withSources(m, airFields(r))),
+  safety: loader(loadCrimeScore, (m, r) => withSources(m, safetyFields(r))),
+  noise: loader(loadNoise, (m, r) => withSources(m, { noise: r })),
+  sunlight: loader(loadSunlight, (m, r) => withSources(m, { sunlight: r })),
+  transit: loader(loadTransitCh, withTransit),
+}
+
 // ─── main component ──────────────────────────────────────────────────────────
 
 export default function AddressResults({ metrics, onUpdate, radiusControl }: AddressResultsProps) {
@@ -789,10 +814,12 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MetricCard
               label="Safety / Crime"
               value={(metrics.crimeIncidents?.length ?? 0) > 0
-                ? fmtCount(metrics.crimeIncidentCount, 'incidents')
+                ? fmtCount(metrics.crimeIncidentCount, 'incident')
                 : fmtScore(metrics.safetyScore)}
+              unavailable={metrics.safetyStatus === 'error' && 'safety'}
+              noData={metrics.safetyStatus && NO_DATA_HERE}
               score={metrics.safetyScore ?? 0}
-              description={metrics.safetyNote || ((metrics.crimeTopTypes ?? []).length ? `Top: ${(metrics.crimeTopTypes ?? []).join(', ')}` : 'Within 1km, last 12 months')}
+              description={metrics.safetyNote || ((metrics.crimeTopTypes ?? []).length ? `Top: ${(metrics.crimeTopTypes ?? []).join(', ')}` : 'Crime figures are published per Swiss canton')}
               source="Swiss Federal Statistical Office (Police Crime Statistics)"
               metricKey="safety"
               center={center}
@@ -839,13 +866,15 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="aqi" id="aqi">
               <MetricCard
                 label="Air Quality (AQI)"
-                value={metrics.aqi === undefined ? NA : `${metrics.aqi}`}
+                value={metrics.aqi == null ? null : `${metrics.aqi}`}
+                unavailable={metrics.aqiStatus === 'error' && 'air'}
+                noData={metrics.aqiStatus && NO_DATA_HERE}
                 score={metrics.aqiScore ?? 0}
-                description={metrics.aqiCategory ?? NA}
+                description={metrics.aqiCategory ?? undefined}
                 source={metrics.aqiSource ?? 'Open-Meteo Air Quality API'}
                 metricKey="aqi"
                 center={center}
-                category={metrics.aqiCategory}
+                category={metrics.aqiCategory ?? undefined}
                 detail={buildDetail('aqi', metrics)}
                 comparison={buildComparison('aqi', metrics)}
               />
@@ -853,14 +882,16 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="noise" id="noise">
               <MetricCard
                 label="Noise"
-                value={metrics.noise?.available && metrics.noise.level !== null ? metrics.noise.level : NA}
+                value={metrics.noise?.available ? metrics.noise.level : null}
+                unavailable={metrics.noise?.status === 'error' && 'noise'}
+                noData={metrics.noise?.status && NO_DATA_HERE}
                 score={metrics.noise?.score ?? 0}
-                description={metrics.noise?.source?.includes('sonBASE')
-                  ? (metrics.noise?.db != null ? `Modeled ${metrics.noise.db} dB (day)` : 'No mapped road noise here')
-                  : 'Based on nearby roads (estimated)'}
-                source={metrics.noise?.source?.includes('sonBASE')
-                  ? 'Swiss Federal Office for the Environment (sonBASE)'
-                  : 'OpenStreetMap road proximity (estimated)'}
+                description={!metrics.noise?.available
+                  ? (metrics.noise?.status === 'no_data' ? metrics.noise.message : 'Road traffic noise')
+                  : metrics.noise.db != null ? `Road traffic, modeled ${metrics.noise.db} dB (day)` : 'Based on nearby roads (estimated)'}
+                source={metrics.noise?.available && metrics.noise.db == null
+                  ? 'OpenStreetMap road proximity (estimated)'
+                  : 'Swiss Federal Office for the Environment (sonBASE)'}
                 metricKey="noise"
                 icon={Volume2}
                 detail={buildDetail('noise', metrics)}
@@ -869,7 +900,9 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="sunlight" id="sunlight">
               <MetricCard
                 label="Sunlight"
-                value={metrics.sunlight?.available && metrics.sunlight.hoursPerYear !== null ? `${metrics.sunlight.hoursPerYear} hrs/yr` : NA}
+                value={metrics.sunlight?.available && metrics.sunlight.hoursPerYear !== null ? `${metrics.sunlight.hoursPerYear} hrs/yr` : null}
+                unavailable={metrics.sunlight?.status === 'error' && 'sunlight'}
+                noData={metrics.sunlight?.status && 'No data for this building'}
                 score={metrics.sunlight?.score ?? 0}
                 description="Estimated annual rooftop sunshine"
                 source="Google Solar API"
@@ -881,9 +914,9 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="green" id="green">
               <MetricCard
                 label="Green Space"
-                value={fmtCount(metrics.parkCount, 'parks')}
+                value={fmtCount(metrics.parkCount, 'green space')}
                 score={metrics.greenScore ?? 0}
-                description={`Parks within ${radius}m`}
+                description={`Parks, gardens and recreation grounds within ${radius}m`}
                 extra={nearestLabel(metrics.nearestPark) && (
                   <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestPark)}</p>
                 )}
@@ -920,18 +953,18 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
               <MetricCard
                 label="Transit Access"
                 value={metrics.transitCh?.available
-                  ? fmtCount(metrics.transitCh.stationCount, 'stations')
-                  : fmtCount(metrics.transitCount, 'stops')}
+                  ? `${stationCountLabel(metrics.transitCh)} station${metrics.transitCh.stationCount === 1 ? '' : 's'}`
+                  : fmtCount(metrics.transitCount, 'stop')}
                 score={metrics.transitScore ?? 0}
                 description={metrics.transitCh?.available && metrics.transitCh.nearest
                   ? `Nearest: ${metrics.transitCh.nearest.name} — ${formatStationDistance(metrics.transitCh.nearest.distanceM)}`
-                  : 'Bus stops & stations, always within 800m'}
+                  : metrics.transitCh?.available ? 'None found nearby' : 'Bus stops & stations, always within 800m'}
                 source={metrics.transitCh?.available
                   ? 'transport.opendata.ch / Swiss public transport'
                   : 'OpenStreetMap (Overpass)'}
                 metricKey="transit"
-                unavailable={!metrics.transitCh?.available && amenitiesDown}
-                places={transitStationMarkers(metrics.transitCh) ?? places?.transit}
+                unavailable={!metrics.transitCh?.available && metrics.amenityStatus === 'error' && 'transit'}
+                places={metrics.transitCh?.available ? transitStationMarkers(metrics.transitCh) ?? [] : places?.transit}
                 center={center}
                 searchRadius={800}
                 detail={buildDetail('transit', metrics)}
@@ -959,7 +992,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="grocery" id="grocery">
               <MetricCard
                 label="Grocery Access"
-                value={fmtCount(metrics.groceryCount, 'stores')}
+                value={fmtCount(metrics.groceryCount, 'store')}
                 score={metrics.groceryScore ?? 0}
                 description={`Within ${radius}m`}
                 extra={nearestLabel(metrics.nearestGrocery) && (
@@ -979,7 +1012,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="school" id="school">
               <MetricCard
                 label="Schools Nearby"
-                value={fmtCount(metrics.schoolCount, 'schools')}
+                value={fmtCount(metrics.schoolCount, 'school')}
                 score={metrics.schoolScore ?? 0}
                 description={`Within ${radius}m`}
                 extra={nearestLabel(metrics.nearestSchool) && (
@@ -999,7 +1032,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="dining" id="dining">
               <MetricCard
                 label="Dining & Cafes"
-                value={fmtCount(metrics.diningCount, 'spots')}
+                value={fmtCount(metrics.diningCount, 'spot')}
                 score={metrics.diningScore ?? 0}
                 description={`Restaurants & cafes within ${radius}m`}
                 extra={nearestLabel(metrics.nearestDining) && (
@@ -1019,9 +1052,9 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="healthcare" id="healthcare">
               <MetricCard
                 label="Healthcare Access"
-                value={fmtCount(metrics.healthcareCount, 'facilities')}
+                value={fmtCount(metrics.healthcareCount, 'facility', 'facilities')}
                 score={metrics.healthcareScore ?? 0}
-                description={`Hospitals, clinics & pharmacies within ${radius}m`}
+                description={`Hospitals, clinics, doctors & pharmacies within ${radius}m`}
                 extra={nearestLabel(metrics.nearestHealthcare) && (
                   <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestHealthcare)}</p>
                 )}
@@ -1039,7 +1072,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="parking" id="parking">
               <MetricCard
                 label="Parking"
-                value={fmtCount(metrics.parkingCount, 'found')}
+                value={fmtCount(metrics.parkingCount, 'found', 'found')}
                 score={metrics.parkingScore ?? 0}
                 description="Always within 400m"
                 extra={nearestLabel(metrics.nearestParking) && (
@@ -1058,7 +1091,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="library" id="library">
               <MetricCard
                 label="Libraries"
-                value={fmtCount(metrics.libraryCount, 'libraries')}
+                value={fmtCount(metrics.libraryCount, 'library', 'libraries')}
                 score={metrics.libraryScore ?? 0}
                 description="Always within 1.6km"
                 extra={nearestLabel(metrics.nearestLibrary) && (
@@ -1077,7 +1110,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="bank" id="bank">
               <MetricCard
                 label="Banks / ATMs"
-                value={fmtCount(metrics.bankCount, 'found')}
+                value={fmtCount(metrics.bankCount, 'found', 'found')}
                 score={metrics.bankScore ?? 0}
                 description="Always within 800m"
                 extra={nearestLabel(metrics.nearestBank) && (
@@ -1096,7 +1129,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
             <MapCard key="worship" id="worship">
               <MetricCard
                 label="Places of Worship"
-                value={fmtCount(metrics.worshipCount, 'found')}
+                value={fmtCount(metrics.worshipCount, 'found', 'found')}
                 score={metrics.worshipScore ?? 0}
                 description="Always within 1.6km"
                 extra={nearestLabel(metrics.nearestWorship) && (
@@ -1116,7 +1149,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
           {metrics.nearestEssentials && (
             <StaggerItem>
               <MapCard id="essentials">
-                <NearestEssentials data={metrics.nearestEssentials} metrics={metrics} center={center} />
+                <NearestEssentials data={metrics.nearestEssentials} center={center} />
               </MapCard>
             </StaggerItem>
           )}
@@ -1141,6 +1174,14 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
       if (nearest === 'limited') return 'limited'
       if (!nearest) return 'failed'
       onUpdate?.(current => (sameAddress(current) ? { ...current, nearestEssentials: nearest } : current))
+      return 'ok'
+    }
+    const load = SOURCE_LOADERS[source]
+    if (load) {
+      const update = await load(lat, lng)
+      if (update === 'limited') return 'limited'
+      if (!update) return 'failed'
+      onUpdate?.(current => (sameAddress(current) ? update(current) : current))
       return 'ok'
     }
     const patch = await refetchRisk(source as RiskSource, lat, lng)

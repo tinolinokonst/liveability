@@ -175,7 +175,7 @@ export function SafetyCard({ s }: { s: UsSafetyResult }) {
       icon={ShieldCheck}
       value={r.violent !== null ? `${r.violent.toLocaleString('en-US')} violent / 100k` : `${r.property?.toLocaleString('en-US')} property / 100k`}
       score={s.score}
-      description={`${SAFETY_LEVEL_LABEL} · ${s.agency.name}, ${s.year} · ${ratioText(r.violent, us?.violent ?? null)}`}
+      description={[SAFETY_LEVEL_LABEL, `${s.agency.name}, ${s.year}`, ratioText(r.violent, us?.violent ?? null)].filter(Boolean).join(' · ')}
       source="FBI Crime Data Explorer"
       metricKey="usSafety"
       detail={

@@ -15,7 +15,6 @@ import type { ContextCircle, NearestOutside, WmsOverlay } from '../MetricInfoMap
 import type { CrimeIncidentLocation, NearestAmenity } from '@/lib/types'
 
 export type LayerId =
-  | 'airContext'
   | 'airMonitors'
   | 'parks'
   | 'transit'
@@ -44,7 +43,6 @@ export type LayerId =
 /** cardId → the layer it highlights. Swiss and US cards share ids where they mean the same thing. */
 export const CARD_LAYER: Record<string, LayerId> = {
   // Environment
-  aqi: 'airContext',          // CH: area the reading represents
   usAqi: 'airMonitors',       // US: the AirNow / AQS monitors used
   green: 'parks',
   contamination: 'contaminatedSites',

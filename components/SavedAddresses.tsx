@@ -15,7 +15,7 @@ import {
 } from '@/lib/savedAddresses'
 import { usStateByAbbr } from '@/lib/usStates'
 import UsResults from './UsResults'
-import { fetchFullMetrics, losesOsmData } from '@/lib/metrics'
+import { fetchFullMetrics, lostSources, missingMetrics } from '@/lib/metrics'
 import { AddressMetrics, SavedAddress } from '@/lib/types'
 import { ALL_AREAS, nearestNeighborhood } from '@/lib/neighborhoods'
 import AddressResults from './AddressResults'
@@ -31,6 +31,8 @@ interface SavedAddressesProps {
 }
 
 const MAX_COMPARE = 4
+/** Saved addresses that aren't near any area we rank */
+const OTHER_PLACES = 'Other places'
 
 /** Ticks a saved place for Compare. Areas get a disabled box that says why. */
 function CompareCheckbox({ checked, disabled, title, onChange }: { checked: boolean; disabled?: boolean; title?: string; onChange: () => void }) {
@@ -104,7 +106,8 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
       for (const a of data) {
         // Only Swiss street addresses sit in a Swiss area
         if (isSwissSaved(a) && !NEIGHBORHOOD_NAMES.has(a.address)) {
-          map.set(a.id, nearestNeighborhood(a.lat, a.lng))
+          const area = nearestNeighborhood(a.lat, a.lng)
+          if (area) map.set(a.id, area)
         }
       }
       setNeighborhoodMap(map)
@@ -124,8 +127,9 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
       // Saved areas share this list; only entries saved from an address search
       // carry risks, and a refresh keeps it that way
       const metrics = await fetchFullMetrics(saved.address, location, radius, saved.metrics.id, saved.metrics.risks !== undefined, flags.radon)
-      if (losesOsmData(saved.metrics, metrics)) {
-        setError("OpenStreetMap didn't answer, so the saved report was kept. Try again shortly.")
+      const lost = lostSources(saved.metrics, metrics)
+      if (lost.length) {
+        setError(`Temporarily unavailable: ${lost.join(', ')}. The saved report was kept. Try again shortly.`)
         return
       }
       await updateSavedAddressMetrics(saved.id, metrics)
@@ -266,7 +270,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
             {hood && (
               <div className={`flex flex-wrap items-center gap-1.5 mt-1.5 ${SENSITIVE_TEXT}`}>
                 <MapPin size={12} style={{ color: '#a0a0a0' }} />
-                <span className="text-xs" style={{ color: '#a0a0a0' }}>Located in</span>
+                <span className="text-xs" style={{ color: '#a0a0a0' }}>Nearest area</span>
                 {onViewNeighborhood ? (
                   <button
                     onClick={() => onViewNeighborhood(hood)}
@@ -373,6 +377,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
 
         const renderCard = (saved: SwissSavedAddress, isNeighborhood: boolean) => {
           const hood = !isNeighborhood ? neighborhoodMap.get(saved.id) : null
+          const unavailable = missingMetrics(saved.metrics).filter(x => x.reason === 'temporarily unavailable').map(x => x.label)
           return (
             <div
               key={saved.id}
@@ -431,9 +436,9 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                 Saved {new Date(saved.created_at).toLocaleDateString()}
               </p>
 
-              {saved.metrics.amenityStatus === 'error' && (
+              {unavailable.length > 0 && (
                 <p style={{ color: '#a0a0a0' }} className="text-xs">
-                  Walkability and amenities temporarily unavailable, and left out of the score. Refresh to load them.
+                  Temporarily unavailable, and left out of the score: {unavailable.join(', ')}. Refresh to load {unavailable.length === 1 ? 'it' : 'them'}.
                 </p>
               )}
 
@@ -468,7 +473,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
           if (streetAddresses.length >= 3 && neighborhoodMap.size > 0) {
             const byNeighborhood = new Map<string, SwissSavedAddress[]>()
             for (const a of streetAddresses) {
-              const n = neighborhoodMap.get(a.id) ?? 'Other'
+              const n = neighborhoodMap.get(a.id) ?? OTHER_PLACES
               if (!byNeighborhood.has(n)) byNeighborhood.set(n, [])
               byNeighborhood.get(n)!.push(a)
             }
@@ -482,7 +487,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                       <span className="text-xs font-semibold" style={{ color: '#a0a0a0' }}>
                         {hood} ({addrs.length})
                       </span>
-                      {onViewNeighborhood && (
+                      {onViewNeighborhood && hood !== OTHER_PLACES && (
                         <button
                           onClick={() => onViewNeighborhood(hood)}
                           className="text-xs transition-colors ml-1"

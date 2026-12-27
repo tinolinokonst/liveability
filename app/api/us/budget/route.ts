@@ -36,6 +36,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Could not resolve the state for this location, try again later' }, { status: 502 })
   }
   const rent = await getUsRent(coords.lat, coords.lng)
+  // Without the rent, what's "left each month" would be overstated
+  if (rent.status === 'error') return NextResponse.json({ error: 'Rent data is temporarily unavailable, so the budget can’t be worked out. Try again shortly.' }, { status: 502 })
 
   const budget = computeUsBudget({
     stateAbbr: units.stateAbbr,

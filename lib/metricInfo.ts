@@ -74,7 +74,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   aqi: {
     label: 'Air Quality (AQI)',
     description:
-      "An air quality index computed from the Swiss Federal Office for the Environment's (BAFU) annual air pollution modeling, sampled at the exact coordinate: PM2.5, PM10, NO₂, and ozone concentrations are compared against the Swiss Ordinance on Air Pollution Control limit values. An index of 50 corresponds to pollution at the Swiss legal limits; lower numbers mean cleaner air and a higher score. Falls back to Open-Meteo real-time data when the BAFU layers are unavailable.",
+      "An air quality index computed from the Swiss Federal Office for the Environment's (BAFU) annual air pollution modeling, sampled at the exact coordinate: PM2.5, PM10, NO₂, and ozone concentrations are compared against the Swiss Ordinance on Air Pollution Control limit values. An index of 50 corresponds to pollution at the Swiss legal limits; lower numbers mean cleaner air and a higher score. Where BAFU has no complete figures or can't be reached, the card shows Open-Meteo's modeled current US AQI instead, on its own scale, and names it as the source.",
     source: 'Swiss Federal Office for the Environment (BAFU)',
     sourceUrl: 'https://www.bafu.admin.ch/bafu/en/home/topics/air.html',
   },
@@ -96,7 +96,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   transit: {
     label: 'Transit Access',
     description:
-      "Live Swiss public transport data: the nearest stations, their distance, and real upcoming departures. The score combines distance to the nearest station (a station within ~100m scores the full 60 distance points, fading to 0 at 1km) with departure frequency (12+ departures in the next hour earns the full 40 frequency points). Switzerland's dense network justifies this more generous scale than a stop-count approach.",
+      "Live Swiss public transport data: the nearest stations, their distance, and real upcoming departures. The score combines distance to the nearest station (a station within ~100m scores the full 60 distance points, fading to 0 at 1km) with departure frequency (12+ departures between 08:00 and 09:00 on a normal weekday earns the full 40 frequency points; beyond 1km these fade too, to 0 at 2km). It uses the timetable rather than the hour of your search, so the same address always gets the same score.",
     source: 'transport.opendata.ch / Swiss public transport',
     sourceUrl: 'https://transport.opendata.ch/',
     placesKey: 'transit',
@@ -104,7 +104,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   green: {
     label: 'Green Space',
     description:
-      "Counts parks and other green spaces tagged as 'leisure=park' within the selected radius. Proximity to green space is linked to better physical and mental health, so the score rewards having multiple parks nearby - 3 or more earns a perfect score.",
+      "Counts the parks, gardens and recreation grounds mapped in OpenStreetMap within the selected radius, leaving out those marked as private. 3 or more earns a perfect score. Forests, meadows and lakeshores aren't counted.",
     source: 'OpenStreetMap (Overpass)',
     sourceUrl: 'https://www.openstreetmap.org',
     placesKey: 'park',
@@ -119,7 +119,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   healthcare: {
     label: 'Healthcare Access',
     description:
-      "Counts hospitals, clinics, and pharmacies within the selected radius. The score is scaled so that 5 or more healthcare facilities nearby earns a perfect score, reflecting ease of access to medical care.",
+      "Counts hospitals, clinics, doctors' offices and pharmacies within the selected radius. The score is scaled so that 5 or more healthcare facilities nearby earns a perfect score, reflecting ease of access to medical care.",
     source: 'OpenStreetMap (Overpass)',
     sourceUrl: 'https://www.openstreetmap.org',
     placesKey: 'healthcare',
@@ -127,7 +127,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   school: {
     label: 'Schools Nearby',
     description:
-      "Counts schools within the selected radius. The score is scaled so that 3 or more schools nearby earns a perfect score, which is useful for families evaluating a location.",
+      "Counts schools, kindergartens, colleges and universities within the selected radius. The score is scaled so that 3 or more schools nearby earns a perfect score, which is useful for families evaluating a location.",
     source: 'OpenStreetMap (Overpass)',
     sourceUrl: 'https://www.openstreetmap.org',
     placesKey: 'school',
@@ -175,14 +175,14 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   sunlight: {
     label: 'Sunlight',
     description:
-      "Estimates how much direct sunlight this building's roof receives over a year, based on Google's Solar API rooftop exposure modeling (which accounts for nearby buildings, trees, and roof geometry). A higher score reflects more annual sunshine hours, scaled against a typical range of roughly 1,000-2,200 hours per year.",
+      "Estimates how much direct sunlight this building's roof receives over a year, based on Google's Solar API rooftop exposure modeling (which accounts for nearby buildings, trees, and roof geometry). A higher score reflects more annual sunshine hours, scaled from 950 hours a year (0) to 1,350 (100), the range across Swiss cities.",
     source: 'Google Solar API',
     sourceUrl: 'https://developers.google.com/maps/documentation/solar/overview',
   },
   noise: {
     label: 'Noise',
     description:
-      "Noise levels from sonBASE, the Swiss Federal Office for the Environment's countrywide noise model covering road, rail, and air traffic, day and night. The score maps the modeled decibel value at this exact location: around 45 dB (day) scores near 100, 75 dB or more scores 0. If the federal layer can't be queried, an OpenStreetMap road-proximity fallback is used instead and labeled \"(estimated)\".",
+      "Road traffic noise from sonBASE, the Swiss Federal Office for the Environment's countrywide noise model, day and night. Rail and aircraft noise aren't included. The score maps the modeled daytime value at this location: 45 dB or less scores 100, 75 dB or more scores 0. Some places aren't modeled, such as car-free resorts, and show no data. If the federal layer can't be queried, an OpenStreetMap road-proximity fallback is used instead and labeled \"(estimated)\".",
     source: 'Swiss Federal Office for the Environment (sonBASE)',
     sourceUrl: 'https://www.bafu.admin.ch/bafu/en/home/topics/noise.html',
   },
@@ -289,7 +289,7 @@ export const METRIC_INFO: Record<MetricKey, MetricInfo> = {
   usSunlight: {
     label: 'Sunlight',
     description:
-      "Long-term average solar irradiance for the ~4 km area around this address from the National Solar Radiation Database, in kWh/m² per day — the same number as daily 'peak sun hours'. It describes the area's climate, not this building's shading. The score spans the US range, from about 3.4 in Seattle to 5.8 in the desert Southwest.",
+      "Long-term average solar irradiance for the ~4 km area around this address from the National Solar Radiation Database, in kWh/m² per day — the same number as daily 'peak sun hours'. It describes the area's climate, not this building's shading. The score spans the US range, from about 3.5 in Seattle to 5.8 in the desert Southwest.",
     source: 'National Laboratory of the Rockies (NLR, formerly NREL)',
     sourceUrl: 'https://developer.nlr.gov/docs/solar/solar-resource-v1/',
   },

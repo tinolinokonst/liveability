@@ -23,8 +23,7 @@ import { SECTION_LABEL, type SectionId } from './report/layers'
 import { createClient } from '@/lib/supabase'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { clearPendingAction, getPendingAction } from '@/lib/guest'
-import { fetchFullMetrics, losesOsmData } from '@/lib/metrics'
-import { nearestNeighborhood } from '@/lib/neighborhoods'
+import { fetchFullMetrics, lostSources } from '@/lib/metrics'
 import {
   fetchSavedAddresses,
   isComparable,
@@ -125,10 +124,10 @@ function AsOfLine({ date }: { date: string | null }) {
 
 function columnLabel(c: Column): string {
   if (c.country === 'US') return `${usStateByAbbr(c.saved.metrics.state)?.name ?? c.saved.metrics.state}, United States`
-  // The commune from the report itself; the nearest ranked area can be far off (e.g. Zermatt → Thun)
+  // The commune from the report itself
   const census = c.metrics.censusData
   if (census?.available && census.commune) return `${census.commune}${census.canton ? ` (${census.canton})` : ''}, Switzerland`
-  return `${nearestNeighborhood(c.saved.lat, c.saved.lng)}, Switzerland`
+  return 'Switzerland'
 }
 
 // ─── signed in ───────────────────────────────────────────────────────────────
@@ -241,8 +240,9 @@ function CompareTable({ userId }: { userId: string }) {
         setRefreshNote(prev => ({ ...prev, [c.id]: 'Rate limit reached. Not saved; try again shortly.' }))
         return
       }
-      if (losesOsmData(c.metrics, metrics)) {
-        setRefreshNote(prev => ({ ...prev, [c.id]: "OpenStreetMap didn't answer. Not saved; try again shortly." }))
+      const lost = lostSources(c.metrics, metrics)
+      if (lost.length) {
+        setRefreshNote(prev => ({ ...prev, [c.id]: `Temporarily unavailable: ${lost.join(', ')}. Not saved; try again shortly.` }))
         return
       }
       await updateSavedAddressMetrics(c.id, metrics)
@@ -435,9 +435,7 @@ function SectionRows({ title, rows, columns, highlight, sameRadius }: {
       )}
       {rows.map(r => {
         const cells = columns.map(c => cellFor(r, c))
-        // A score that had to leave the amenities out can't be ranked against one that didn't
-        const comparable = r.id !== 'overall' || !columns.some(c => c.country === 'CH' && c.metrics.amenityStatus === 'error')
-        const best = highlight && comparable && (!r.radiusDependent || sameRadius) ? bestOf(cells.map(c => c ?? { kind: 'nodata' as const })) : new Set<number>()
+        const best = highlight && (!r.radiusDependent || sameRadius) ? bestOf(cells.map(c => c ?? { kind: 'nodata' as const })) : new Set<number>()
         return (
           <tr key={r.id}>
             <th scope="row" className="sticky left-0 z-10 p-3 align-top text-xs sm:text-sm font-medium text-white" style={stickyCell}>

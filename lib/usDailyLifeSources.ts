@@ -84,7 +84,7 @@ async function lookupWalkability(lat: number, lng: number): Promise<UsWalkabilit
   if (!r || typeof r.NatWalkInd !== 'number') {
     return { status: 'no_data', index: null, score: null, ranks: null, blockGroup: r?.GEOID20 ?? null }
   }
-  const rank = (v: number | null) => (typeof v === 'number' ? v : 0)
+  const rank = (v: number | null) => (typeof v === 'number' ? v : null)
   return {
     status: 'ok',
     index: Math.round(r.NatWalkInd * 10) / 10,
@@ -99,7 +99,7 @@ async function lookupWalkability(lat: number, lng: number): Promise<UsWalkabilit
   }
 }
 
-const cachedWalkability = unstable_cache(lookupWalkability, ['us-walkability-v1'], { revalidate: 30 * DAY })
+const cachedWalkability = unstable_cache(lookupWalkability, ['us-walkability-v2'], { revalidate: 30 * DAY })
 
 export async function getUsWalkability(lat: number, lng: number): Promise<UsWalkabilityResult> {
   return (await orError(() => cachedWalkability(roundCoord(lat), roundCoord(lng)), null, 'us-walkability'))
@@ -143,9 +143,11 @@ interface OsmElement { type: string; id: number; lat?: number; lon?: number; cen
 function transitKind(t: Record<string, string>): string {
   if (t.amenity === 'ferry_terminal') return 'Ferry terminal'
   if (t.railway === 'tram_stop') return 'Tram / light rail stop'
-  if (t.railway === 'station' || t.railway === 'halt' || t.public_transport === 'station') {
+  if (t.railway === 'station' || t.railway === 'halt' || (t.public_transport === 'station' && (t.train === 'yes' || t.subway === 'yes' || t.light_rail === 'yes'))) {
     return t.station === 'subway' || t.subway === 'yes' ? 'Subway station' : 'Rail station'
   }
+  // public_transport=station is used for bus and ferry stations too
+  if (t.public_transport === 'station') return t.ferry === 'yes' ? 'Ferry terminal' : t.bus === 'yes' || t.amenity === 'bus_station' ? 'Bus station' : 'Transit station'
   return 'Bus stop'
 }
 
@@ -248,13 +250,13 @@ async function lookupOsm(lat: number, lng: number): Promise<OsmNearby> {
   const transit = nearby(transitNear, toPlaces(far.filter(e => isTransit(e.tags)), lat, lng, transitKind), TRANSIT_RADIUS_KM, 40)
   return {
     transit,
-    stationCount: transitNear.filter(p => p.distanceKm <= TRANSIT_RADIUS_KM && p.kind !== 'Bus stop').length,
+    stationCount: transitNear.filter(p => p.distanceKm <= TRANSIT_RADIUS_KM && (p.kind === 'Rail station' || p.kind === 'Subway station')).length,
     grocery: nearby(groceryNear, toPlaces(far.filter(e => isGrocery(e.tags)), lat, lng, groceryKind), GROCERY_RADIUS_KM),
   }
 }
 
 // OSM changes, but not daily
-const cachedOsm = unstable_cache(lookupOsm, ['us-osm-nearby-v1'], { revalidate: 7 * DAY })
+const cachedOsm = unstable_cache(lookupOsm, ['us-osm-nearby-v2'], { revalidate: 7 * DAY })
 
 // ─── transit feeds (Mobility Database) ───────────────────────────────────────
 

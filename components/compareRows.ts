@@ -13,14 +13,18 @@ import type { UsResults } from './useUsResults'
 import type { SectionId } from './report/layers'
 import { SITE_STATUS_INFO, ZONE_INFO } from '@/lib/risks'
 import { RADON_BAND_INFO } from '@/lib/radon'
+import { stationCountLabel } from '@/lib/transitCh'
 import { formatCm, HAIL_HEADLINE_YEARS, GUST_HEADLINE_YEARS, RUNOFF_CLASSES, SEISMIC_ZONES } from '@/lib/swissHazards'
+import { hasFailedSource, missingMetrics } from '@/lib/metrics'
+import { NOT_ENOUGH_DATA, type MissingInput } from '@/lib/scoreSummary'
 import { computeUsScore } from '@/lib/usScore'
 import { EPA_KIND_INFO, FLOOD_RISK_INFO, NOISE_BAND_LABEL, NRI_RATING_COLOR, pct, sviBand, usd, walkCategory } from '@/lib/usMetrics'
+import { ordinal } from './UsMetricCards'
 import type { UsReportKey } from '@/lib/usReport'
 import type { AddressMetrics, EpaSiteKind, FloodRisk, HazardZone, NriRating } from '@/lib/types'
 
 export type Cell =
-  | { kind: 'value'; text: string; sub?: string; color?: string; rank?: number }
+  | { kind: 'value'; text: string; sub?: string; color?: string; rank?: number; /** Nothing in this row can be ranked against it */ unrankable?: true }
   /** The report has this metric but no value for this address */
   | { kind: 'nodata' }
   /** A stored report from before this metric existed */
@@ -35,7 +39,7 @@ export interface UsSource {
   data: Partial<UsResults>
   limited: UsReportKey[]
   unavailable: UsReportKey[]
-  /** Fetched live now (true) or a stored report (false): a stored 'error' is just "No data" */
+  /** Fetched live now (true) or a stored report (false): a stored 'error' is "Temporarily unavailable" */
   live: boolean
 }
 
@@ -65,6 +69,12 @@ const scored = (text: string, score: number | null | undefined, sub?: string): C
 const osm = (count: number | null | undefined, show: (count: number) => Cell): Cell =>
   count === undefined ? NOT_SAVED : count === null ? UNAVAILABLE : show(count)
 
+/** What an overall score had to leave out because a source didn't answer */
+function withoutLine(missing: MissingInput[]): string {
+  const failed = missing.filter(x => x.reason === 'temporarily unavailable').map(x => x.label)
+  return failed.length ? `Without ${failed.join(', ')} (temporarily unavailable)` : 'Without the risks (temporarily unavailable)'
+}
+
 /** Same bands and colours as the Liveability Score banner */
 function overallColor(score: number): string {
   if (score >= 80) return '#22c55e'
@@ -85,9 +95,9 @@ const EPA_WORST: EpaSiteKind[] = ['superfund_npl', 'superfund', 'brownfield', 't
 export function usCell(row: RowDef, src: UsSource): Cell {
   if (!row.us) return NO_DATA
   if (row.us.keys.some(k => src.limited.includes(k))) return { kind: 'retry' }
-  if (row.us.keys.some(k => src.unavailable.includes(k))) return NO_DATA
+  if (row.us.keys.some(k => src.unavailable.includes(k))) return UNAVAILABLE
   if (row.us.keys.some(k => src.data[k] === undefined)) return src.live ? { kind: 'loading' } : NOT_SAVED
-  return row.us.read(src.data as UsResults, src.live ? { kind: 'retry' } : NO_DATA)
+  return row.us.read(src.data as UsResults, src.live ? { kind: 'retry' } : UNAVAILABLE)
 }
 
 const nri = (r: { rating: NriRating; score: number | null } | null | undefined, where: string): Cell => {
@@ -100,17 +110,23 @@ export const ROWS: RowDef[] = [
   // ─── overall ───────────────────────────────────────────────────────────────
   {
     id: 'overall', section: 'overall', label: 'Liveability Score',
-    ch: m => m.overallScore === undefined || m.overallScore === null
-      ? NO_DATA
-      // Without the amenities it isn't the same measure, so it isn't ranked (nor is the row: SectionRows)
-      : m.amenityStatus === 'error'
-        ? value(`${m.overallScore}`, { color: overallColor(m.overallScore), sub: 'Without amenities (temporarily unavailable)' })
-        : value(`${m.overallScore}`, { color: overallColor(m.overallScore), rank: m.overallScore }),
+    ch: m => {
+      if (m.overallScore === undefined) return NO_DATA
+      if (m.overallScore === null) return value(NOT_ENOUGH_DATA, { color: MUTED })
+      const color = overallColor(m.overallScore)
+      // Without a source that didn't answer it isn't the same measure, so it isn't ranked (nor is the row)
+      return hasFailedSource(m)
+        ? { kind: 'value', text: `${m.overallScore}`, color, sub: withoutLine(missingMetrics(m)), unrankable: true }
+        : value(`${m.overallScore}`, { color, rank: m.overallScore })
+    },
     us: {
       keys: ['air', 'walk', 'food', 'transit', 'schools', 'safety', 'sunlight', 'noise', 'risks'],
       read: d => {
-        const s = computeUsScore(d).score
-        return s === null ? NO_DATA : value(`${s}`, { color: overallColor(s), rank: s })
+        const { score: s, notIncluded } = computeUsScore(d)
+        if (s === null) return value(NOT_ENOUGH_DATA, { color: MUTED })
+        return notIncluded.some(x => x.reason === 'temporarily unavailable')
+          ? { kind: 'value', text: `${s}`, color: overallColor(s), sub: withoutLine(notIncluded), unrankable: true }
+          : value(`${s}`, { color: overallColor(s), rank: s })
       },
     },
   },
@@ -118,7 +134,7 @@ export const ROWS: RowDef[] = [
   // ─── safety ────────────────────────────────────────────────────────────────
   {
     id: 'safety', section: 'safety', label: 'Safety / Crime',
-    ch: m => m.safetyScore === undefined || m.safetyScore === null ? NO_DATA : scored(`${m.safetyScore}/100`, m.safetyScore, 'Canton level'),
+    ch: m => m.safetyScore == null ? (m.safetyStatus === 'error' ? UNAVAILABLE : NO_DATA) : scored(`${m.safetyScore}/100`, m.safetyScore, 'Canton level'),
     us: {
       keys: ['safety'],
       read: (d, err) => {
@@ -136,6 +152,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const c = m.censusData
       if (!c) return NOT_SAVED
+      if (c.failed) return UNAVAILABLE
       if (!c.available || !c.commune) return NO_DATA
       return value(c.commune, { sub: c.canton ?? undefined })
     },
@@ -149,6 +166,7 @@ export const ROWS: RowDef[] = [
       if (!h) return NOT_SAVED
       if (h.status === 'unavailable_canton') return value('Not available for this canton', { color: MUTED })
       if (h.status === 'not_mapped') return value('Not mapped here', { color: MUTED })
+      if (h.status === 'error') return UNAVAILABLE
       if (h.status !== 'ok') return NO_DATA
       const zone = h.zone ?? 'none'
       return value(ZONE_INFO[zone].label, { color: ZONE_INFO[zone].color, rank: -ZONE_RANK[zone] })
@@ -159,6 +177,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const r = m.risks?.runoff
       if (!r) return NOT_SAVED
+      if (r.status === 'unavailable') return UNAVAILABLE
       if (r.status === 'none') return value('No runoff mapped', { rank: 0 })
       if (r.status !== 'ok' || !r.depth) return NO_DATA
       return value(RUNOFF_CLASSES[r.depth].legend, { sub: 'Water depth in heavy rain', rank: -RUNOFF_RANK[r.depth] })
@@ -169,6 +188,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const h = m.risks?.hail
       if (!h) return NOT_SAVED
+      if (h.status === 'unavailable') return UNAVAILABLE
       const cm = h.status === 'ok' ? h.sizes[HAIL_HEADLINE_YEARS] : null
       return cm === null ? NO_DATA : value(formatCm(cm), { sub: 'Hailstone size', rank: -cm })
     },
@@ -178,6 +198,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const q = m.risks?.earthquake
       if (!q) return NOT_SAVED
+      if (q.status === 'unavailable') return UNAVAILABLE
       if (q.status !== 'ok' || !q.zone) return NO_DATA
       return value(SEISMIC_ZONES[q.zone].legend, { sub: 'Swiss building code', rank: -SEISMIC_ORDER.indexOf(q.zone) })
     },
@@ -187,6 +208,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const w = m.risks?.windstorm
       if (!w) return NOT_SAVED
+      if (w.status === 'unavailable') return UNAVAILABLE
       const g = w.status === 'ok' ? w.gusts.find(x => x.years === GUST_HEADLINE_YEARS) : undefined
       return g ? value(`${g.kmh} km/h`, { sub: 'Gust peak', rank: -g.kmh }) : NO_DATA
     },
@@ -233,9 +255,9 @@ export const ROWS: RowDef[] = [
   {
     id: 'aqi', section: 'environment', label: 'Air Quality (AQI)',
     // Ranked on the AQI itself (lower is better): the 0–100 score bands tie close values
-    ch: m => m.aqi === undefined || m.aqi === null
-      ? NO_DATA
-      : value(`${m.aqi}`, { sub: m.aqiCategory, color: m.aqiScore === undefined ? undefined : qualityColor(m.aqiScore), rank: -m.aqi }),
+    ch: m => m.aqi == null
+      ? (m.aqiStatus === 'error' ? UNAVAILABLE : NO_DATA)
+      : value(`${m.aqi}`, { sub: m.aqiCategory ?? undefined, color: m.aqiScore == null ? undefined : qualityColor(m.aqiScore), rank: -m.aqi }),
     us: {
       keys: ['air'],
       read: (d, err) => {
@@ -251,6 +273,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const n = m.noise
       if (!n) return NOT_SAVED
+      if (n.status === 'error') return UNAVAILABLE
       if (!n.available || n.level === null) return NO_DATA
       return scored(n.level, n.score, n.db != null ? `Modeled ${n.db} dB (day)` : undefined)
     },
@@ -269,6 +292,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       const s = m.sunlight
       if (!s) return NOT_SAVED
+      if (s.status === 'error') return UNAVAILABLE
       if (!s.available || s.hoursPerYear === null) return NO_DATA
       return scored(`${s.hoursPerYear} hrs/yr`, s.score, 'Annual rooftop sunshine')
     },
@@ -284,7 +308,7 @@ export const ROWS: RowDef[] = [
   },
   {
     id: 'green', section: 'environment', label: 'Green Space', radiusDependent: true,
-    ch: m => osm(m.parkCount, c => scored(n(c, 'park'), m.greenScore, `Within ${m.radius ?? 800} m`)),
+    ch: m => osm(m.parkCount, c => scored(n(c, 'green space'), m.greenScore, `Within ${m.radius ?? 800} m`)),
   },
   {
     id: 'contamination', section: 'environment', label: 'Contaminated sites',
@@ -292,6 +316,7 @@ export const ROWS: RowDef[] = [
       const c = m.risks?.contamination
       if (!c) return NOT_SAVED
       if (c.status === 'unavailable_canton') return value('Not available for this canton', { color: MUTED })
+      if (c.status === 'error') return UNAVAILABLE
       if (c.status !== 'ok') return NO_DATA
       const onSite = c.sites.filter(s => s.onSite)
       if (onSite.length) {
@@ -309,6 +334,7 @@ export const ROWS: RowDef[] = [
     ch: m => {
       if (!m.risks?.radon) return NOT_SAVED
       const r = m.risks.radon
+      if (r.status === 'error') return UNAVAILABLE
       if (r.status !== 'ok' || !r.band) return NO_DATA
       const info = RADON_BAND_INFO[r.band]
       return value(info.label, { sub: 'Chance of exceeding 300 Bq/m³', color: info.color, rank: -RADON_ORDER.indexOf(r.band) })
@@ -363,7 +389,7 @@ export const ROWS: RowDef[] = [
       // The score (distance and departure frequency) is what's ranked, so it's the value shown
       const t = m.transitCh
       return t?.available
-        ? scored(`${m.transitScore}/100`, m.transitScore, `${n(t.stationCount, 'station')}${t.nearest ? ` · nearest ${t.nearest.name}` : ''}`)
+        ? scored(`${m.transitScore}/100`, m.transitScore, `${stationCountLabel(t)} station${t.stationCount === 1 ? '' : 's'}${t.nearest ? ` · nearest ${t.nearest.name}` : ''}`)
         : osm(m.transitCount, c => scored(`${m.transitScore}/100`, m.transitScore, `${n(c, 'stop')} within 800 m`))
     },
     us: {
@@ -442,7 +468,7 @@ export const ROWS: RowDef[] = [
         if (h.sviStatus === 'error') return err
         if (h.sviStatus !== 'ok' || !h.svi) return NO_DATA
         const band = sviBand(h.svi.overall)
-        return value(`${Math.round(h.svi.overall * 100)}th percentile`, { sub: band.label, color: band.color, rank: -h.svi.overall })
+        return value(`${ordinal(h.svi.overall * 100)} percentile`, { sub: band.label, color: band.color, rank: -h.svi.overall })
       },
     },
   },
@@ -471,6 +497,7 @@ export const COMPARE_US_KEYS: UsReportKey[] = [...new Set(ROWS.flatMap(r => r.us
  * (rank set), with at least two ranked values that aren't all equal.
  */
 export function bestOf(cells: Cell[]): Set<number> {
+  if (cells.some(c => c.kind === 'value' && c.unrankable)) return new Set()
   const ranked = cells
     .map((c, i) => ({ i, rank: c.kind === 'value' ? c.rank : undefined }))
     .filter((x): x is { i: number; rank: number } => x.rank !== undefined)

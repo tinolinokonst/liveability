@@ -68,7 +68,7 @@ import type {
 export interface MetricProviders {
   airQuality(lat: number, lng: number): Promise<AQIResult>
   /** The same air-quality reading for a reference city centre, for context */
-  referenceAirQuality(lat: number, lng: number): Promise<{ aqi: number; name: string } | null>
+  referenceAirQuality(lat: number, lng: number): Promise<{ aqi: number; name: string; source?: string } | null>
   amenities(lat: number, lng: number, radiusM: number): Promise<AmenityScores>
   safety(lat: number, lng: number): Promise<CrimeResult>
   sunlight(lat: number, lng: number): Promise<SunlightResult>
@@ -84,8 +84,8 @@ const SWITZERLAND: MetricProviders = {
   referenceAirQuality: async (lat, lng) => {
     // The nearest major Swiss city centre
     const city = nearestArea(lat, lng)
-    const result = await fetchAQI(city.lat, city.lng).catch(() => null)
-    return result ? { aqi: result.aqi, name: city.name } : null
+    const result = await fetchAQI(city.lat, city.lng)
+    return result.aqi === null ? null : { aqi: result.aqi, name: city.name, source: result.source }
   },
   amenities: fetchAmenityScores,
   safety: fetchCrimeScore,

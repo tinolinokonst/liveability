@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
-import { findCommune } from '@/lib/geoAdmin'
+import { lookupCommune } from '@/lib/geoAdmin'
 
 // Community snapshot for Swiss addresses: resolves the commune (Gemeinde)
 // containing the coordinate from swissBOUNDARIES3D.
@@ -31,7 +31,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const communeInfo = await findCommune(coords.lat, coords.lng)
+    const communeInfo = await lookupCommune(coords.lat, coords.lng)
+    if (communeInfo === 'failed') return NextResponse.json({ error: 'Commune lookup temporarily unavailable' }, { status: 502 })
     if (!communeInfo) {
       console.log('[census] no commune found for coordinate')
       return NextResponse.json(UNAVAILABLE)
@@ -49,6 +50,6 @@ export async function GET(request: NextRequest) {
     })
   } catch (err) {
     console.log('[census] commune lookup error:', err)
-    return NextResponse.json(UNAVAILABLE)
+    return NextResponse.json({ error: 'Commune lookup temporarily unavailable' }, { status: 502 })
   }
 }

@@ -39,8 +39,10 @@ async function google(address: string, country: CountryCode, key: string): Promi
   const data = await res.json()
   // Google's raw payload can carry an `error_message` naming the API key /
   // project, so it is logged, never echoed
-  if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS' && data.error_message) {
-    console.error(`[geocoding] upstream: ${data.status}: ${data.error_message}`)
+  if (!['OK', 'ZERO_RESULTS', 'INVALID_REQUEST'].includes(data.status)) {
+    console.error(`[geocoding] upstream: ${data.status}: ${data.error_message ?? ''}`)
+    // Quota, a denied key or their outage: never "address not found"
+    throw new UpstreamError()
   }
   return { status: data.status, results: Array.isArray(data.results) ? data.results : [] }
 }

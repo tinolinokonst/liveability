@@ -6,7 +6,7 @@ import { unavailableAmenities } from './overpass'
 import { providersFor } from './providers'
 import { COUNTRIES, countryOf } from './country'
 import type { MissingInput } from './scoreSummary'
-import { AddressMetrics, AmenityScores, CrimeResult, DemographicsResult, GeoLocation, NearestEssentials, NoiseResult, RisksResult, SunlightResult, TransitCHResult } from './types'
+import { AddressMetrics, AmenityScores, CrimeResult, DemographicsResult, GeoLocation, MetricStatus, NearestEssentials, NoiseResult, RisksResult, SunlightResult, TransitCHResult } from './types'
 
 // Single source of truth for an address's headline score.
 //
@@ -45,8 +45,9 @@ function amenityFields(amenity: AmenityScores, transitCh: TransitCHResult | unde
   }
 }
 
-function overallScore(m: Omit<AddressMetrics, 'overallScore'>): number {
-  const baseScore = compositeScore([
+/** Null when less than half of the weight was measured, as for the US score (lib/usScore.ts) */
+function overallScore(m: Omit<AddressMetrics, 'overallScore'>): number | null {
+  const parts: Array<[number | null | undefined, number]> = [
     [m.aqiScore, WEIGHTS.aqi],
     [m.walkabilityScore, WEIGHTS.walkability],
     [m.groceryScore, WEIGHTS.grocery],
@@ -58,35 +59,103 @@ function overallScore(m: Omit<AddressMetrics, 'overallScore'>): number {
     [m.safetyScore, WEIGHTS.safety],
     [m.sunlight?.available ? m.sunlight.score : null, WEIGHTS.sunlight],
     [m.noise?.available ? m.noise.score : null, WEIGHTS.noise],
-  ])
+  ]
+  const weight = (of: typeof parts) => of.reduce((sum, [, w]) => sum + w, 0)
+  if (weight(parts.filter(([score]) => score != null)) < weight(parts) / 2) return null
   // Risks are penalties only, applied after the weighted mean (see lib/risks.ts):
   // a hazard zone or contaminated site lowers the score, missing data never does
-  return Math.max(0, baseScore - riskPenalty(m.risks))
+  return Math.max(0, compositeScore(parts) - riskPenalty(m.risks))
+}
+
+export function airFields(aqi: AQIResult) {
+  return { aqi: aqi.aqi, aqiCategory: aqi.category, aqiScore: aqi.score, aqiSource: aqi.source, aqiStatus: aqi.status }
+}
+
+export function safetyFields(crime: CrimeResult) {
+  return {
+    crimeIncidentCount: crime.incidentCount,
+    crimeTopTypes: crime.topIncidentTypes,
+    crimeIncidents: crime.incidents,
+    safetyScore: crime.safetyScore,
+    safetyStatus: crime.status,
+    safetyNote: crime.note,
+    stateCrimeContext: crime.stateContext,
+  }
+}
+
+/** The report with some of its sources replaced, and the score worked out again */
+export function withSources(metrics: AddressMetrics, fields: Partial<AddressMetrics>): AddressMetrics {
+  const next = { ...metrics, ...fields }
+  return { ...next, overallScore: overallScore(next) }
+}
+
+/** The report with its Swiss public transport lookup replaced */
+export function withTransit(metrics: AddressMetrics, transitCh: TransitCHResult): AddressMetrics {
+  return withSources(metrics, { transitCh, ...(transitCh.available && transitCh.score !== null ? { transitScore: transitCh.score } : {}) })
 }
 
 /** The report with its amenity search replaced, and the score worked out again */
 export function withAmenities(metrics: AddressMetrics, amenity: AmenityScores): AddressMetrics {
-  const next = { ...metrics, ...amenityFields(amenity, metrics.transitCh) }
-  return { ...next, overallScore: overallScore(next) }
+  return withSources(metrics, amenityFields(amenity, metrics.transitCh))
 }
 
-/** The scored amenities the score had to leave out because the search failed */
-export function missingAmenities(m: AddressMetrics): MissingInput[] {
-  if (m.amenityStatus !== 'error') return []
-  const labels = ['walkability', 'grocery access', 'green space', 'schools', 'healthcare', 'dining']
-  // Transit has its own source, and only falls back to OpenStreetMap
-  if (m.transitScore === null) labels.push('transit access')
-  return labels.map(label => ({ label, reason: 'temporarily unavailable' }))
+/** The scored metrics the score had to leave out, and why */
+export function missingMetrics(m: AddressMetrics): MissingInput[] {
+  const out: MissingInput[] = []
+  if (m.amenityStatus === 'error') {
+    for (const label of ['walkability', 'grocery access', 'green space', 'schools', 'healthcare', 'dining']) out.push({ label, reason: 'temporarily unavailable' })
+    // Transit has its own source, and only falls back to OpenStreetMap
+    if (m.transitScore === null) out.push({ label: 'transit access', reason: 'temporarily unavailable' })
+  }
+  const add = (label: string, score: number | null | undefined, status: MetricStatus | undefined) => {
+    if (score == null) out.push({ label, reason: status === 'error' ? 'temporarily unavailable' : 'no data here' })
+  }
+  add('air quality', m.aqiScore, m.aqiStatus)
+  add('safety', m.safetyScore, m.safetyStatus)
+  add('noise', m.noise?.available ? m.noise.score : null, m.noise?.status)
+  add('sunlight', m.sunlight?.available ? m.sunlight.score : null, m.sunlight?.status)
+  return out
+}
+
+/** A scored source didn't answer: this score isn't the same measure as a complete one, so the two aren't ranked */
+export function hasFailedSource(m: AddressMetrics): boolean {
+  return missingMetrics(m).some(x => x.reason === 'temporarily unavailable')
+    || m.risks?.hazards.status === 'error' || m.risks?.contamination.status === 'error' || m.risks?.radon?.status === 'error'
 }
 
 /**
- * A stored report as it should be read today. Before 2026-12-27 a failed
- * amenity search was stored as 0 found with a neutral score of 50, which also
- * went into the overall score; a real 0 scores 0, so the pair is unmistakable.
+ * A stored report as it should be read today. Before 2026-12-27 several failed
+ * or empty lookups were stored as ordinary-looking figures, which also went
+ * into the overall score. Each has a signature no real result can have:
+ *  - a failed amenity search: 0 found with a neutral score of 50 (a real 0 scores 0)
+ *  - a failed safety lookup: a score of 60 with a "data unavailable" note
+ *  - no value on the federal noise map: "Quiet", 92, without a dB value
+ *  - a failed road search behind the noise estimate: 100 with no road at all
+ *  - no station found: a transit score of 5
+ *  - an air-quality filler value: a negative index
  * A failed nearest search was stored as nothing found in any category.
  */
 export function readStoredMetrics(stored: AddressMetrics): AddressMetrics {
   let m = stored
+  if (m.aqi != null && m.aqi < 0) {
+    m = withSources(m, { aqi: null, aqiCategory: null, aqiScore: null, aqiStatus: 'error' })
+  }
+  if (m.safetyStatus === undefined && /data unavailable/i.test(m.safetyNote ?? '')) {
+    m = withSources(m, { safetyScore: null, safetyStatus: 'error', safetyNote: undefined })
+  }
+  if (m.noise && m.noise.status === undefined) {
+    const { available, score, db, source, nearestRoad } = m.noise
+    const blank = { score: null, level: null, nearestRoad: null, available: false, source }
+    if (!available) m = { ...m, noise: { ...m.noise, status: 'error' } }
+    else if (score === 92 && db == null && source?.includes('sonBASE')) {
+      m = withSources(m, { noise: { ...blank, status: 'no_data', message: 'The federal noise map has no road noise value for this spot.' } })
+    } else if (score === 100 && db == null && !nearestRoad) {
+      m = withSources(m, { noise: { ...blank, status: 'error', message: 'Noise data temporarily unavailable' } })
+    }
+  }
+  if (m.transitCh?.available && m.transitCh.stationCount === 0 && !m.transitCh.nearest && m.transitCh.score === 5) {
+    m = withTransit(m, { ...m.transitCh, score: 0 })
+  }
   if (m.amenityStatus === undefined && m.groceryCount === 0 && m.groceryScore === 50) {
     m = withAmenities(m, unavailableAmenities(m.radius ?? 800))
   }
@@ -98,11 +167,30 @@ export function readStoredMetrics(stored: AddressMetrics): AddressMetrics {
   return m
 }
 
-/** A refresh that lost OpenStreetMap data the stored report has: not worth storing over it */
-export function losesOsmData(stored: AddressMetrics, fresh: AddressMetrics): boolean {
-  const lost = (before: string | undefined, after: string | undefined) => before !== 'error' && after === 'error'
-  return lost(stored.amenityStatus, fresh.amenityStatus)
-    || (stored.nearestEssentials !== undefined && lost(stored.nearestEssentials.status, fresh.nearestEssentials?.status))
+/**
+ * The sources a refresh failed to load although the stored report has them:
+ * such a refresh isn't worth storing over it. Empty when nothing is lost.
+ */
+export function lostSources(stored: AddressMetrics, fresh: AddressMetrics): string[] {
+  const failed = (status: string | undefined) => status === 'error' || status === 'unavailable'
+  const out: string[] = []
+  const check = (label: string, before: { status?: string } | undefined, after: { status?: string } | undefined) => {
+    if (before && !failed(before.status) && failed(after?.status)) out.push(label)
+  }
+  check('nearby places', { status: stored.amenityStatus }, { status: fresh.amenityStatus })
+  check('nearest essentials', stored.nearestEssentials, fresh.nearestEssentials)
+  check('air quality', { status: stored.aqiStatus }, { status: fresh.aqiStatus })
+  check('safety', { status: stored.safetyStatus }, { status: fresh.safetyStatus })
+  if (stored.noise?.available) check('noise', stored.noise, fresh.noise)
+  if (stored.sunlight?.available) check('sunlight', stored.sunlight, fresh.sunlight)
+  if (stored.transitCh?.available && !fresh.transitCh?.available) out.push('public transport')
+  if (stored.censusData?.available && !fresh.censusData?.available) out.push('commune')
+  const RISKS: Array<[keyof RisksResult, string]> = [
+    ['hazards', 'natural hazards'], ['contamination', 'contaminated sites'], ['radon', 'radon'],
+    ['runoff', 'surface runoff'], ['hail', 'hail'], ['earthquake', 'earthquake'], ['windstorm', 'windstorm'],
+  ]
+  for (const [key, label] of RISKS) check(label, stored.risks?.[key], fresh.risks?.[key])
+  return out
 }
 
 export function buildMetrics(
@@ -123,18 +211,10 @@ export function buildMetrics(
     id: id ?? crypto.randomUUID(),
     address,
     location,
-    aqi: aqiData.aqi,
-    aqiCategory: aqiData.category,
-    aqiScore: aqiData.score,
-    aqiSource: aqiData.source,
+    ...airFields(aqiData),
     ...amenityFields(amenityData, transitCh),
-    crimeIncidentCount: crimeData.incidentCount,
-    crimeTopTypes: crimeData.topIncidentTypes,
-    safetyScore: crimeData.safetyScore,
-    safetyNote: crimeData.note,
+    ...safetyFields(crimeData),
     fetchedAt: new Date().toISOString(),
-    crimeIncidents: crimeData.incidents,
-    stateCrimeContext: crimeData.stateContext,
     sunlight: sunlightData,
     noise: noiseData,
     censusData,

@@ -19,17 +19,15 @@ const LIMITS = { pm25: 10, pm10: 20, no2: 30, o3: 100 }
 
 // Weighted composite of pollutant-to-limit ratios, scaled so that "at the Swiss
 // limit across the board" lands at an index of 50 (the Good/Moderate boundary,
-// matching the thresholds used client-side).
+// matching the thresholds used client-side). All four or none: an index of
+// three pollutants isn't comparable with everyone else's.
 function computeIndex(r: { pm25: number | null; pm10: number | null; no2: number | null; o3: number | null }): number | null {
-  const parts: Array<[number, number]> = [] // [ratio, weight]
-  if (r.pm25 !== null) parts.push([r.pm25 / LIMITS.pm25, 0.30])
-  if (r.no2 !== null) parts.push([r.no2 / LIMITS.no2, 0.25])
-  if (r.o3 !== null) parts.push([r.o3 / LIMITS.o3, 0.25])
-  if (r.pm10 !== null) parts.push([r.pm10 / LIMITS.pm10, 0.20])
-  if (parts.length === 0) return null
-
-  const totalW = parts.reduce((s, [, w]) => s + w, 0)
-  const weighted = parts.reduce((s, [ratio, w]) => s + ratio * w, 0) / totalW
+  if (r.pm25 === null || r.pm10 === null || r.no2 === null || r.o3 === null) return null
+  const weighted =
+    (r.pm25 / LIMITS.pm25) * 0.30 +
+    (r.no2 / LIMITS.no2) * 0.25 +
+    (r.o3 / LIMITS.o3) * 0.25 +
+    (r.pm10 / LIMITS.pm10) * 0.20
   return Math.round(weighted * 50)
 }
 
@@ -37,22 +35,20 @@ function buildResponse(aqi: number, source: string, pollutants?: Record<string, 
   const category = categoryFor(aqi)
   const score = scoreForAqi(aqi)
   return {
+    status: 'ok' as const,
     aqi,
     category,
     score,
     source,
     ...(pollutants ? { pollutants } : {}),
-    available: true,
-    // Kept for backward compatibility with older clients/saved payload readers
-    current: { us_aqi: aqi },
   }
 }
 
 async function fetchOpenMeteoFallback(lat: number, lng: number) {
   const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi`
-  const res = await fetch(url, { next: { revalidate: 3600 } })
-  if (!res.ok) return null
-  const data = await res.json()
+  const data = await fetch(url, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) })
+    .then(res => (res.ok ? res.json() : null))
+    .catch(() => null)
   const aqi = data?.current?.us_aqi
   if (typeof aqi !== 'number') return null
   return buildResponse(Math.round(aqi), 'Open-Meteo Air Quality API')
@@ -94,9 +90,11 @@ export async function GET(request: NextRequest) {
   }
 
   // Fallback: Open-Meteo real-time US AQI
-  console.log('[airquality] BAFU layers returned no data, falling back to Open-Meteo')
+  const failed = [pm25, pm10, no2, o3].some(r => !r.ok)
+  console.log(`[airquality] BAFU layers ${failed ? 'failed' : 'have no complete data here'}, falling back to Open-Meteo`)
   const fallback = await fetchOpenMeteoFallback(coords.lat, coords.lng)
   if (fallback) return NextResponse.json(fallback)
+  if (!failed) return NextResponse.json({ status: 'no_data' })
 
   return NextResponse.json({ error: 'AQI fetch failed' }, { status: 502 })
 }

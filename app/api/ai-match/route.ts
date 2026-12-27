@@ -133,7 +133,9 @@ Your task:
 4. Note any trade-offs honestly
 
 FORMATTING RULES — follow these exactly:
-- Use **bold** (markdown double asterisks) around every specific number, score, distance, rent amount, and key data point in your explanatory text. Examples: **85/100**, **CHF 1,800/mo**, **4.2km**, **3 parks within 800m**, **78/100 for air quality**.
+- Use **bold** (markdown double asterisks) around every specific number, score, distance, rent amount, and key data point in your explanatory text. Examples: **85/100**, **CHF 1,800/mo**, **78/100 for air quality**.
+- Only state figures that appear in the area data above. Never state a distance, a count of places, a travel time or any other number that isn't there, and never estimate one. If the user asks for something the data doesn't cover, say so.
+- The scores and rents are Liveability's own estimates: never call them official, verified or measured.
 - Also bold the area name the first time it appears in the "Why it fits" body text.
 - Do NOT bold generic adjectives or filler words — only concrete facts and figures.
 - The field labels (**Why it fits:**, **Key scores:**, **Trade-offs:**, **Avg rent:**) are already bold; no change needed there.
@@ -142,7 +144,7 @@ Format your response as follows (use this exact structure):
 ## Top Area Matches
 
 ### 1. [Area Name exactly as it appears in the data, e.g. "Kreis 6 (Unterstrass/Oberstrass), Zürich"]
-**Why it fits:** [2-3 sentences with key scores and facts bolded, e.g. "**Bern** scores **80/100** for green space and **76/100** for air quality, with **4 parks within 800m**."]
+**Why it fits:** [2-3 sentences with key scores and facts bolded, e.g. "**Bern** scores **80/100** for green space and **76/100** for air quality."]
 **Key scores:** [list 3-4 relevant scores, each bolded, e.g. "Green space **80/100** · Air quality **76/100** · Safety **86/100**"]
 **Trade-offs:** [1 sentence; bold any specific numbers, e.g. "Dining score is only **68/100**, with fewer late-night options."]
 **Avg rent:** ~**CHF [amount]**/mo${budgetFormatLine}

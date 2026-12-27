@@ -3,6 +3,7 @@ import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
 import { roundKm } from '@/lib/format'
 import { wmsPointValue } from '@/lib/geoAdmin'
+import { askOverpass } from '@/lib/overpassServer'
 
 // Primary source: sonBASE road traffic noise (modeled dB values), published by the
 // Swiss Federal Office for the Environment (BAFU) and sampled per coordinate via
@@ -10,13 +11,6 @@ import { wmsPointValue } from '@/lib/geoAdmin'
 const SONBASE_DAY = 'ch.bafu.laerm-strassenlaerm_tag'
 const SONBASE_NIGHT = 'ch.bafu.laerm-strassenlaerm_nacht'
 const SONBASE_SOURCE = 'Swiss Federal Office for the Environment (sonBASE)'
-
-const OVERPASS_URLS = [
-  'https://overpass.osm.ch/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-]
 
 const TIMEOUT_MS = 10000
 const RADIUS_METERS = 200
@@ -39,8 +33,6 @@ const ROAD_WEIGHTS: Record<string, number> = {
   living_street: 8,
   service: 6,
 }
-
-const UNAVAILABLE = { score: null, level: null, nearestRoad: null, available: false, message: 'Noise data unavailable' }
 
 interface OverpassWay {
   tags?: Record<string, string>
@@ -69,32 +61,6 @@ function scoreForDb(db: number): number {
   return Math.round(Math.max(0, Math.min(100, ((75 - db) * 100) / 30)))
 }
 
-async function queryOverpass(url: string, query: string) {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      body: query,
-      headers: { 'Content-Type': 'text/plain' },
-      signal: controller.signal,
-    })
-
-    if (!res.ok) {
-      console.log(`Overpass noise fetch failed for ${url}: status ${res.status}`)
-      return null
-    }
-
-    return await res.json()
-  } catch (err) {
-    console.log(`Overpass noise fetch error for ${url}:`, err)
-    return null
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
 async function osmFallback(lat: number, lng: number) {
   const classes = Object.keys(ROAD_WEIGHTS).join('|')
   const query = `[out:json][timeout:25];
@@ -103,54 +69,54 @@ async function osmFallback(lat: number, lng: number) {
 );
 out geom tags;`
 
-  for (const url of OVERPASS_URLS) {
-    const data = await queryOverpass(url, query)
-    if (!data) continue
+  const data = await askOverpass<OverpassWay>(query, TIMEOUT_MS)
+  if (!data) return null
+  const ways = data.elements
 
-    const ways: OverpassWay[] = data.elements || []
+  let worstScore = 100
+  let nearestRoad: { name: string; distanceKm: number; classification: string } | null = null
+  let nearestDistance = Infinity
 
-    let worstScore = 100
-    let nearestRoad: { name: string; distanceKm: number; classification: string } | null = null
-    let nearestDistance = Infinity
+  for (const way of ways) {
+    const highway = way.tags?.highway
+    const weight = highway ? ROAD_WEIGHTS[highway] : undefined
+    if (!weight || !way.geometry?.length) continue
 
-    for (const way of ways) {
-      const highway = way.tags?.highway
-      const weight = highway ? ROAD_WEIGHTS[highway] : undefined
-      if (!weight || !way.geometry?.length) continue
-
-      let minDistanceKm = Infinity
-      for (const point of way.geometry) {
-        const d = haversineKm(lat, lng, point.lat, point.lon)
-        if (d < minDistanceKm) minDistanceKm = d
-      }
-
-      if (minDistanceKm > RADIUS_METERS / 1000) continue
-
-      const penalty = weight * (1 - minDistanceKm / (RADIUS_METERS / 1000))
-      const candidateScore = 100 - penalty
-      if (candidateScore < worstScore) worstScore = candidateScore
-
-      if (minDistanceKm < nearestDistance) {
-        nearestDistance = minDistanceKm
-        nearestRoad = {
-          name: way.tags?.name || 'Unnamed road',
-          distanceKm: roundKm(minDistanceKm),
-          classification: highway!,
-        }
-      }
+    let minDistanceKm = Infinity
+    for (const point of way.geometry) {
+      const d = haversineKm(lat, lng, point.lat, point.lon)
+      if (d < minDistanceKm) minDistanceKm = d
     }
 
-    const score = Math.round(Math.max(0, Math.min(100, worstScore)))
-    return {
-      score,
-      level: levelForScore(score),
-      nearestRoad,
-      available: true,
-      source: 'OpenStreetMap road-proximity estimate',
+    if (minDistanceKm > RADIUS_METERS / 1000) continue
+
+    const penalty = weight * (1 - minDistanceKm / (RADIUS_METERS / 1000))
+    const candidateScore = 100 - penalty
+    if (candidateScore < worstScore) worstScore = candidateScore
+
+    if (minDistanceKm < nearestDistance) {
+      nearestDistance = minDistanceKm
+      nearestRoad = {
+        name: way.tags?.name || 'Unnamed road',
+        distanceKm: roundKm(minDistanceKm),
+        classification: highway!,
+      }
     }
   }
 
-  return null
+  // Every address has a road of some kind within 200 m: finding none means the
+  // map is incomplete here, not that it is silent
+  if (!nearestRoad) return null
+
+  const score = Math.round(Math.max(0, Math.min(100, worstScore)))
+  return {
+    status: 'ok',
+    score,
+    level: levelForScore(score),
+    nearestRoad,
+    available: true,
+    source: 'OpenStreetMap road-proximity estimate',
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -176,6 +142,7 @@ export async function GET(request: NextRequest) {
     if (day.value !== null) {
       const score = scoreForDb(day.value)
       return NextResponse.json({
+        status: 'ok',
         score,
         level: levelForScore(score),
         nearestRoad: null,
@@ -186,17 +153,17 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // The layer responded but has no mapped road noise at this point — that means
-    // the location is away from significant roads, i.e. quiet.
+    // No value here. The layer goes down to a few dB beside quiet roads, so
+    // this isn't "quiet": the spot wasn't modelled (car-free resorts such as
+    // Zermatt and Wengen, lakes, Liechtenstein).
     return NextResponse.json({
-      score: 92,
-      level: 'Quiet',
+      status: 'no_data',
+      score: null,
+      level: null,
       nearestRoad: null,
-      available: true,
-      db: null,
-      dbNight: null,
+      available: false,
       source: SONBASE_SOURCE,
-      message: 'No mapped road noise at this location (below the sonBASE mapping threshold)',
+      message: 'The federal noise map has no road noise value for this spot.',
     })
   }
 
@@ -205,6 +172,5 @@ export async function GET(request: NextRequest) {
   const fallback = await osmFallback(lat, lng)
   if (fallback) return NextResponse.json(fallback)
 
-  console.log('All noise sources failed, returning unavailable response')
-  return NextResponse.json(UNAVAILABLE)
+  return NextResponse.json({ error: 'Noise data temporarily unavailable' }, { status: 502 })
 }

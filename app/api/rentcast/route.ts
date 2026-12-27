@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { guardRequestOrGuest } from '@/lib/apiGuard'
 import { parseCoords } from '@/lib/coords'
-import { areaDisplayName, nearestMatchableArea } from '@/lib/neighborhoods'
+import { AREA_COVERAGE_KM, areaDisplayName, haversineKm, nearestMatchableArea } from '@/lib/neighborhoods'
 
 // Rent estimates for Swiss addresses.
 //
@@ -37,12 +37,16 @@ export async function GET(request: NextRequest) {
   }
 
   const area = nearestMatchableArea(coords.lat, coords.lng)
+  const distanceKm = Math.round(haversineKm(coords.lat, coords.lng, area.lat, area.lng) * 10) / 10
 
   return NextResponse.json({
     rent: area.rent,
     rentRangeLow: Math.round(area.rent * 0.85),
     rentRangeHigh: Math.round(area.rent * 1.15),
     city: areaDisplayName(area),
+    distanceKm,
+    // The nearest area can be far away (Zermatt → Thun): its rent says nothing about this place
+    outsideCoverage: distanceKm > AREA_COVERAGE_KM,
     estimated: true,
     source: 'Area-level average, estimated',
   })

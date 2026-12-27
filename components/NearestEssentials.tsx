@@ -3,56 +3,41 @@
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Train, Bus, ShoppingCart, Hospital, Pill, GraduationCap, BookOpen, TreePine, Landmark, MapPin, LucideIcon } from 'lucide-react'
-import { AddressMetrics, AmenityPlaces, NearestAmenity, NearestEssentials as NearestEssentialsType } from '@/lib/types'
+import { NearestEssentials as NearestEssentialsType } from '@/lib/types'
 import { formatDistance } from '@/lib/format'
 import { MetricKey } from '@/lib/metricInfo'
 import { RetryButton } from './RetrySource'
 
 const MetricInfoModal = dynamic(() => import('./MetricInfoModal'), { ssr: false })
-
-const EMPTY_PLACES: AmenityPlaces = {
-  grocery: [], transit: [], park: [], school: [], healthcare: [],
-  dining: [], library: [], bank: [], worship: [], parking: [],
-}
+const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
 interface Category {
   key: keyof Omit<NearestEssentialsType, 'searchRadiusKm' | 'status'>
   label: string
   icon: LucideIcon
   metricKey: MetricKey
-  placesKey: keyof AmenityPlaces
 }
 
 export const ESSENTIAL_CATEGORIES: Category[] = [
-  { key: 'trainStation', label: 'Train Station', icon: Train,       metricKey: 'transit',     placesKey: 'transit' },
-  { key: 'busStop',      label: 'Bus Stop',      icon: Bus,         metricKey: 'transit',     placesKey: 'transit' },
-  { key: 'grocery',      label: 'Grocery',       icon: ShoppingCart, metricKey: 'grocery',    placesKey: 'grocery' },
-  { key: 'hospital',     label: 'Hospital',      icon: Hospital,    metricKey: 'healthcare',  placesKey: 'healthcare' },
-  { key: 'pharmacy',     label: 'Pharmacy',      icon: Pill,        metricKey: 'healthcare',  placesKey: 'healthcare' },
-  { key: 'school',       label: 'School',        icon: GraduationCap, metricKey: 'school',   placesKey: 'school' },
-  { key: 'library',      label: 'Library',       icon: BookOpen,    metricKey: 'library',     placesKey: 'library' },
-  { key: 'park',         label: 'Park',          icon: TreePine,    metricKey: 'green',       placesKey: 'park' },
-  { key: 'bank',         label: 'Bank / ATM',    icon: Landmark,    metricKey: 'bank',        placesKey: 'bank' },
+  { key: 'trainStation', label: 'Train Station', icon: Train,       metricKey: 'transit' },
+  { key: 'busStop',      label: 'Bus Stop',      icon: Bus,         metricKey: 'transit' },
+  { key: 'grocery',      label: 'Grocery',       icon: ShoppingCart, metricKey: 'grocery' },
+  { key: 'hospital',     label: 'Hospital',      icon: Hospital,    metricKey: 'healthcare' },
+  { key: 'pharmacy',     label: 'Pharmacy',      icon: Pill,        metricKey: 'healthcare' },
+  { key: 'school',       label: 'School',        icon: GraduationCap, metricKey: 'school' },
+  { key: 'library',      label: 'Library',       icon: BookOpen,    metricKey: 'library' },
+  { key: 'park',         label: 'Park or garden',          icon: TreePine,    metricKey: 'green' },
+  { key: 'bank',         label: 'Bank / ATM',    icon: Landmark,    metricKey: 'bank' },
 ]
 
 interface Props {
   data: NearestEssentialsType
-  metrics: AddressMetrics
   center: { lat: number; lng: number }
 }
 
-export default function NearestEssentials({ data, metrics, center }: Props) {
-  const [openModal, setOpenModal] = useState<MetricKey | null>(null)
-  const [openPlacesKey, setOpenPlacesKey] = useState<keyof AmenityPlaces | null>(null)
-
-  const places = metrics.places ?? EMPTY_PLACES
-
-  function openMap(metricKey: MetricKey, placesKey: keyof AmenityPlaces) {
-    setOpenModal(metricKey)
-    setOpenPlacesKey(placesKey)
-  }
-
-  const modalPlaces: NearestAmenity[] = openPlacesKey ? (places[openPlacesKey] ?? []) : []
+export default function NearestEssentials({ data, center }: Props) {
+  const [open, setOpen] = useState<Category | null>(null)
+  const openItem = open && data[open.key]
 
   return (
     <>
@@ -101,7 +86,8 @@ export default function NearestEssentials({ data, metrics, center }: Props) {
                       {formatDistance(item.distanceKm)}
                     </span>
                     <button
-                      onClick={() => openMap(cat.metricKey, cat.placesKey)}
+                      onClick={() => setOpen(cat)}
+                      aria-label={`Map: ${cat.label}`}
                       className="text-xs px-2 py-0.5 rounded-md font-medium transition-colors hover:text-white"
                       style={{ backgroundColor: '#2a2a2a', color: '#a0a0a0', border: '1px solid #3a3a3a' }}
                     >
@@ -116,14 +102,21 @@ export default function NearestEssentials({ data, metrics, center }: Props) {
         </>}
       </div>
 
-      {openModal && (
+      {open && openItem && (
         <MetricInfoModal
-          metricKey={openModal}
-          places={modalPlaces}
-          center={center}
-          searchRadius={metrics.radius ?? 800}
-          crimeIncidents={openModal === 'safety' ? metrics.crimeIncidents : undefined}
-          onClose={() => { setOpenModal(null); setOpenPlacesKey(null) }}
+          metricKey={open.metricKey}
+          title={`Nearest: ${open.label.toLowerCase()}`}
+          detail={<p><strong className="text-white">{openItem.name ?? open.label}</strong> is {formatDistance(openItem.distanceKm)} from this address in a straight line.</p>}
+          map={
+            <MetricInfoMap
+              center={center}
+              centerLabel="Your address"
+              markers={[{ name: openItem.name ?? open.label, distanceKm: openItem.distanceKm, lat: openItem.lat, lng: openItem.lng, category: open.label, markerColor: '#ef4444' }]}
+              legend={[{ color: '#f97316', label: 'Your address' }, { color: '#ef4444', label: open.label }]}
+            />
+          }
+          sources={[{ label: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }]}
+          onClose={() => setOpen(null)}
         />
       )}
     </>

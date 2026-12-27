@@ -71,7 +71,7 @@ No household budget data is attached. If the user asks about income tax, take-ho
   const budgetFormatLine = hasBudgets ? `\n**Monthly budget:** tax ~**$[federal + state income tax]**/mo · left over ~**$[leftOver]**/mo` : ''
 
   return `You are a US relocation expert helping someone find their ideal neighbourhood. ${coverageSentence()}
-Each area has scores (0-100, higher is better) for walkability (EPA National Walkability Index), airQuality (annual PM2.5 at the nearest EPA monitor), transit (public transport stops within half a mile), grocery (supermarkets and grocery stores within a mile), schools (schools within a mile), safety (FBI crime rates for the whole city or county, NOT the street), quietness (modeled transportation noise) and sunlight (solar resource, scaled to the US range), plus a liveabilityScore combining them. A null score means no data: say so rather than guessing. "facts" gives the underlying figures (crime rates per 100,000, median household income, upward mobility percentile, flood zone, FEMA natural hazard rating and more), and rentHudFairMarket gives HUD Fair Market Rents in US dollars per month — a market estimate, not a listing price.
+Each area has scores (0-100, higher is better) for walkability (EPA National Walkability Index), airQuality (annual PM2.5 at the nearest EPA monitor), transit (public transport stops within half a mile), grocery (supermarkets and grocery stores within a mile), schools (schools within a mile), safety (FBI crime rates for the whole city or county, NOT the street), quietness (modeled transportation noise) and sunlight (solar resource, scaled to the US range), plus a liveabilityScore combining them. A null score or fact means the figure isn't known: say so rather than guessing, and never read it as zero or none. "facts" gives the underlying figures (crime rates per 100,000, median household income, upward mobility percentile, flood zone, FEMA natural hazard rating and more), and rentHudFairMarket gives HUD Fair Market Rents in US dollars per month — a market estimate, not a listing price.
 ${budgetGuidance}
 
 Area data:
@@ -88,6 +88,7 @@ Your task:
 
 FORMATTING RULES — follow these exactly:
 - Use **bold** (markdown double asterisks) around every specific number, score, rent amount, and key data point in your explanatory text. Examples: **85/100**, **$2,400/mo**, **34 transit stops**, **20/20 walkability index**.
+- Only state figures that appear in the area data above. Never state a commute time, a distance or any other number that isn't there, and never estimate one. If the user asks for something the data doesn't cover, such as commute times, say so.
 - Also bold the area name the first time it appears in the "Why it fits" body text.
 - Do NOT bold generic adjectives or filler words — only concrete facts and figures.
 - The field labels (**Why it fits:**, **Key scores:**, **Trade-offs:**, **Rent (HUD FMR, 2 bedrooms):**) are already bold; no change needed there.

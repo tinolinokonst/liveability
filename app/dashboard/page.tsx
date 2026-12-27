@@ -399,8 +399,8 @@ function Dashboard() {
 const AI_MATCH_EXAMPLES = [
   'Quiet, green and close to good schools, under CHF 2,500 a month',
   'Walkable, lively, near a train station, clean air',
-  'Safe family neighbourhood in the US with short commutes',
 ]
+const AI_MATCH_US_EXAMPLE = 'Safe family neighbourhood in the US with low state income tax'
 
 /**
  * The AI Match and Saved Addresses tabs for guests: what the feature does,
@@ -424,7 +424,7 @@ function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab
       {feature === 'ai_match' ? (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#6b6b6b' }}>For example</p>
-          {AI_MATCH_EXAMPLES.map(ex => (
+          {[...AI_MATCH_EXAMPLES, ...(us ? [AI_MATCH_US_EXAMPLE] : [])].map(ex => (
             <p key={ex} className="text-sm rounded-xl px-4 py-2.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: '#e0e0e0' }}>&ldquo;{ex}&rdquo;</p>
           ))}
           <p className="text-xs" style={{ color: '#a0a0a0' }}>It matches your words against our own estimates for Swiss areas{us && ' and public data for US areas'}, and explains each pick.</p>

@@ -6,13 +6,13 @@
 // country a card is limited to.
 export const METRIC_COPY = {
   airQuality: { label: 'Air Quality', desc: 'BAFU air pollution modeling at your address', both: 'BAFU modeling in Switzerland, EPA AirNow in the US' },
-  sunlight: { label: 'Sunlight', desc: 'Daily sun hours and UV index estimates', both: 'Sun hours and UV (CH), NLR solar resource (US)' },
-  noise: { label: 'Noise', desc: 'Modeled dB values from sonBASE (BAFU)', both: 'Modeled noise from sonBASE (CH) and the BTS noise map (US)' },
+  sunlight: { label: 'Sunlight', desc: 'Yearly rooftop sun hours from Google’s Solar API', both: 'Rooftop sun hours (CH), NLR solar resource (US)' },
+  noise: { label: 'Noise', desc: 'Modeled road noise in dB from sonBASE (BAFU)', both: 'Road noise from sonBASE (CH), the BTS noise map (US)' },
   crime: { label: 'Safety & Crime', desc: 'Canton-level FSO crime statistics', both: 'Canton-level (CH) / city-level (US) crime statistics' },
   walkability: { label: 'Walkability', desc: 'Amenities within your chosen radius', both: 'Nearby amenities (CH), EPA Walkability Index (US)' },
   transit: { label: 'Transit Access', desc: 'Live Swiss departures via transport.​opendata.ch', both: 'Live departures (CH) and transit stops (US)' }, // ​: wrap point for narrow cards
   groceries: { label: 'Grocery Access', desc: 'Supermarkets and food stores nearby', both: 'Supermarkets and food stores nearby' },
-  schools: { label: 'Schools', desc: 'K–12 schools and universities nearby', both: 'Schools nearby, from OpenStreetMap (CH) and NCES (US)' },
+  schools: { label: 'Schools', desc: 'Schools, kindergartens and universities nearby', both: 'Schools nearby, from OpenStreetMap (CH) and NCES (US)' },
   healthcare: { label: 'Healthcare', desc: 'Hospitals, clinics, and pharmacies nearby', both: 'Hospitals, clinics, pharmacies (CH); CDC health estimates (US)' },
   community: { label: 'Community Snapshot', desc: 'Your commune, from swisstopo boundaries', both: 'Commune (CH) / census tract (US)' },
   risks: { label: 'Risks', desc: 'Natural hazard zones and contaminated sites', both: 'Hazard maps and polluted sites (CH), FEMA and EPA (US)' },

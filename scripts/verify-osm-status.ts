@@ -1,12 +1,12 @@
 /**
- * Checks that a failed OpenStreetMap lookup never reads as a number, that a
+ * Checks that a failed lookup (OpenStreetMap, air, safety, noise) never reads as a number, that a
  * genuine 0 stays 0, and that reports stored before the two were told apart
  * are corrected when read (readStoredMetrics in lib/metrics.ts).
  *
  *   npx tsx scripts/verify-osm-status.ts
  */
 import assert from 'node:assert/strict'
-import { fetchFullMetrics, losesOsmData, missingAmenities, readStoredMetrics, withAmenities } from '../lib/metrics'
+import { fetchFullMetrics, hasFailedSource, lostSources, missingMetrics, readStoredMetrics, withAmenities } from '../lib/metrics'
 import { fetchAmenityScores } from '../lib/overpass'
 import type { AddressMetrics } from '../lib/types'
 
@@ -14,14 +14,17 @@ const NONE = { trainStation: null, busStop: null, grocery: null, hospital: null,
 
 type Osm = 'failed' | 'http error' | 'offline' | 'none nearby'
 let osm: Osm = 'failed'
+let airDown = false
+let crimeDown = false
 globalThis.fetch = (async (input: string) => {
   const isOsm = input.startsWith('/api/overpass') || input.startsWith('/api/nearest')
   if (isOsm && osm === 'offline') throw new TypeError('fetch failed')
   if (isOsm && osm === 'http error') return new Response('', { status: 504 })
   if (input.startsWith('/api/overpass')) return Response.json(osm === 'failed' ? { elements: [], fallback: true, radius: 800 } : { elements: [], radius: 800 })
   if (input.startsWith('/api/nearest')) return Response.json({ ...NONE, status: osm === 'failed' ? 'error' : 'ok' })
-  if (input.startsWith('/api/crime')) return Response.json({ incidentCount: 0, topIncidentTypes: [], safetyScore: 63, incidents: [] })
-  if (input.startsWith('/api/airquality')) return Response.json({ aqi: 40, category: 'Good', score: 80, source: 'test' })
+  if (input.startsWith('/api/crime')) return Response.json(crimeDown ? { error: 'x' } : { status: 'ok', incidentCount: 0, topIncidentTypes: [], safetyScore: 63, incidents: [] }, { status: crimeDown ? 502 : 200 })
+  if (input.startsWith('/api/airquality')) return Response.json(airDown ? { error: 'x' } : { status: 'ok', aqi: 40, category: 'Good', score: 80, source: 'test' }, { status: airDown ? 503 : 200 })
+  if (input.startsWith('/api/noise')) return Response.json({ status: 'ok', score: 70, level: 'Moderate', nearestRoad: null, available: true, db: 54, source: 'sonBASE' })
   return new Response('', { status: 503 })
 }) as typeof fetch
 
@@ -36,7 +39,7 @@ async function main() {
   assert.equal(none.groceryCount, 0)
   assert.equal(none.groceryScore, 0)
   assert.equal(none.nearestEssentials?.status, 'ok')
-  assert.deepEqual(missingAmenities(none), [])
+  assert.deepEqual(missingMetrics(none).map(x => x.label), ['sunlight'])
   // A genuine nothing-nearby survives being stored and read back
   assert.deepEqual(readStoredMetrics(none), none)
 
@@ -47,13 +50,37 @@ async function main() {
     for (const [key, value] of Object.entries(m)) {
       if (/^(grocery|transit|park|school|healthcare|dining|gym|library|bank|worship|parking|green|walkability)(Count|Score)$/.test(key)) assert.equal(value, null, `${how}: ${key}`)
     }
-    assert.equal(missingAmenities(m).length, 7, how)
-    assert.ok(m.overallScore > none.overallScore, 'left out of the score, not counted as 0')
-    assert.ok(losesOsmData(none, m) && !losesOsmData(m, none))
+    assert.equal(missingMetrics(m).length, 8, how)
+    // Amenities are over half of the score's weight: without them there is none
+    assert.equal(m.overallScore, null, how)
+    assert.deepEqual(lostSources(none, m), ['nearby places', 'nearest essentials'])
+    assert.deepEqual(lostSources(m, none), [])
     // "Try again" brings back exactly the report a working search gives
     osm = 'none nearby'
     assert.equal(withAmenities(m, await fetchAmenityScores(47, 8, 800)).overallScore, none.overallScore)
   }
+
+  // Air and safety down: no figure, left out of the score, and not ranked against a complete one
+  airDown = crimeDown = true
+  const partial = await load('none nearby')
+  airDown = crimeDown = false
+  assert.equal(partial.aqi, null)
+  assert.equal(partial.aqiStatus, 'error')
+  assert.equal(partial.safetyScore, null)
+  assert.equal(partial.safetyStatus, 'error')
+  assert.deepEqual(lostSources(none, partial), ['air quality', 'safety'])
+  assert.ok(hasFailedSource(partial))
+
+  // The other look-alikes stored before 2026-12-27 (readStoredMetrics lists them)
+  const old2 = (fields: object) => readStoredMetrics({ ...none, ...fields } as AddressMetrics)
+  assert.equal(old2({ safetyStatus: undefined, safetyScore: 60, safetyNote: 'Safety data unavailable' }).safetyScore, null)
+  assert.equal(old2({ safetyStatus: undefined, safetyScore: 60, safetyNote: 'Canton-level (BE)' }).safetyScore, 60)
+  assert.equal(old2({ aqi: -9999, aqiStatus: undefined }).aqi, null)
+  const noise = (n: object) => old2({ noise: { available: true, nearestRoad: null, level: 'Quiet', ...n } }).noise
+  assert.equal(noise({ score: 92, db: null, source: 'x (sonBASE)' })?.status, 'no_data')
+  assert.equal(noise({ score: 92, db: 47.4, source: 'x (sonBASE)' })?.score, 92)
+  assert.equal(noise({ score: 100, source: 'OpenStreetMap' })?.status, 'error')
+  assert.equal(old2({ transitScore: 5, transitCh: { available: true, score: 5, stationCount: 0, nearest: null, stations: [] } }).transitScore, 0)
 
   // As stored before 2026-12-27: 0 found with a neutral 50, and no status
   const failed = await load('failed')
@@ -70,7 +97,7 @@ async function main() {
   assert.equal(read.overallScore, failed.overallScore)
 
   // An old report with a genuine 0 (scored 0) is left as it was
-  const oldZero = { ...none, amenityStatus: undefined, nearestEssentials: undefined }
+  const oldZero = { ...none, amenityStatus: undefined, nearestEssentials: undefined } as AddressMetrics
   assert.deepEqual(readStoredMetrics(oldZero), oldZero)
 
   console.log('OK: a failed lookup shows no number, a genuine 0 stays 0, old reports are corrected')

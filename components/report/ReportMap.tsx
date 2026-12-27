@@ -11,6 +11,7 @@ import {
   clusterCountIcon,
   clusterIncidents,
   dotIcon,
+  EndZoomOnUnmount,
   OSM_ATTRIBUTION,
   POLYGON_STYLE,
   SWISSTOPO_ATTRIBUTION,
@@ -239,6 +240,7 @@ export default function ReportMap({ center, basemap, layer, focusKey, draggable 
       maxZoom={19}
     >
       <SizeWatcher />
+      <EndZoomOnUnmount />
       <DragControl enabled={draggable} />
       <FitController center={center} layer={layer} focusKey={focusKey} strip={!draggable} />
 

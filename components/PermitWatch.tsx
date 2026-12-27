@@ -106,7 +106,9 @@ export function PermitsNearby({ saved }: { saved: SavedAddress }) {
         <div className="h-10 rounded-lg animate-pulse" style={{ backgroundColor: '#2a2a2a' }} aria-label="Loading permits" />
       ) : permits.length === 0 ? (
         <p className="text-sm" style={{ color: MUTED }}>
-          No building permits published within {WATCH_RADIUS_M} m in the last 90 days.
+          {canton
+            ? <>None found within {WATCH_RADIUS_M} m in the last 90 days. Notices without an exact address can&apos;t be placed, so check the gazette too.</>
+            : <>None found, but this saved report doesn&apos;t say which canton it is in. Permits are covered in {SUPPORTED_LIST} only. Refresh the report to check.</>}
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-[#2a2a2a]">

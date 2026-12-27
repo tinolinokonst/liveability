@@ -6,6 +6,9 @@ export async function geocodeAddress(address: string): Promise<GeoLocation | nul
   const res = await fetch(`/api/geocoding?address=${encodeURIComponent(address)}`)
   // A guest over the limit: say so (with sign-up), never "address not found"
   if (isGuestLimitResponse(res)) throw new GuestLimitError()
+  // Not "address not found": the lookup itself didn't work
+  if (res.status === 429) throw new Error('Too many searches. Please wait a little and try again.')
+  if (res.status >= 500) throw new Error('Address search is temporarily unavailable. Please try again shortly.')
   const data = await res.json()
 
   if (data.status !== 'OK' || !data.results?.length) return null

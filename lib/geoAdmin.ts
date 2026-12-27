@@ -63,9 +63,11 @@ export async function wmsPointValue(layer: string, lat: number, lng: number): Pr
   const features = (data as { features?: Array<{ properties?: Record<string, unknown> }> }).features
   if (!Array.isArray(features) || features.length === 0) return { ok: true, value: null }
 
+  // Outside the modelled area the layers answer with no value or with a filler
+  // such as -9999. None of the sampled layers has real negative values.
   const raw = features[0]?.properties?.value_0
-  const num = Number(raw)
-  return { ok: true, value: Number.isFinite(num) ? num : null }
+  const num = raw === null || raw === undefined || raw === '' ? NaN : Number(raw)
+  return { ok: true, value: Number.isFinite(num) && num >= 0 ? num : null }
 }
 
 /**
@@ -78,6 +80,17 @@ export async function identifyFeature(
   lng: number,
   timeInstant?: number
 ): Promise<Record<string, unknown> | null> {
+  const found = await identify(layer, lat, lng, timeInstant)
+  return found === 'failed' ? null : found
+}
+
+/** Like identifyFeature, but tells a failed request ('failed') from nothing there (null) */
+async function identify(
+  layer: string,
+  lat: number,
+  lng: number,
+  timeInstant?: number
+): Promise<Record<string, unknown> | null | 'failed'> {
   const params = new URLSearchParams({
     geometryType: 'esriGeometryPoint',
     geometry: `${lng},${lat}`,
@@ -91,10 +104,8 @@ export async function identifyFeature(
   if (timeInstant) params.set('timeInstant', String(timeInstant))
 
   const data = await fetchJsonWithTimeout(`${IDENTIFY_BASE}?${params.toString()}`)
-  if (!data || typeof data !== 'object') return null
-
-  const results = (data as { results?: Array<{ attributes?: Record<string, unknown> }> }).results
-  if (!Array.isArray(results) || results.length === 0) return null
+  const results = (data as { results?: Array<{ attributes?: Record<string, unknown> }> } | null)?.results
+  if (!Array.isArray(results)) return 'failed'
   return results[0]?.attributes ?? null
 }
 
@@ -102,18 +113,24 @@ export async function identifyFeature(
  * Resolve the Swiss commune (Gemeinde) containing a coordinate.
  * Data: swissBOUNDARIES3D — Source: Federal Office of Topography swisstopo.
  */
-export async function findCommune(lat: number, lng: number): Promise<{
+export async function findCommune(lat: number, lng: number): Promise<Commune | null> {
+  const found = await lookupCommune(lat, lng)
+  return found === 'failed' ? null : found
+}
+
+export interface Commune {
   commune: string
   bfsNumber: number
   canton: string
-} | null> {
-  const attrs = await identifyFeature(
-    'ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',
-    lat,
-    lng,
-    new Date().getFullYear()
-  )
-  if (!attrs) return null
+}
+
+/** Like findCommune, but tells a failed request ('failed') from a point outside Switzerland (null) */
+export async function lookupCommune(lat: number, lng: number): Promise<Commune | null | 'failed'> {
+  const layer = 'ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill'
+  const year = new Date().getFullYear()
+  // Last year's boundaries cover the days before a new year's edition is out
+  const attrs = (await identify(layer, lat, lng, year)) ?? (await identify(layer, lat, lng, year - 1))
+  if (attrs === 'failed' || !attrs) return attrs
 
   const commune = typeof attrs.gemname === 'string' ? attrs.gemname : null
   const bfsNumber = Number(attrs.gde_nr)

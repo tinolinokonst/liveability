@@ -50,7 +50,11 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
     if (report.country !== 'CH') return
     let cancelled = false
     fetchAddressReport(report.address, location, RADIUS, { radon: flags.radon })
-      .then(r => { if (!cancelled) setMetrics(r?.metrics ?? null) })
+      .then(r => {
+        if (cancelled) return
+        if (r) setMetrics(r.metrics)
+        else setError('This report could not be loaded.')
+      })
       .catch(err => {
         if (cancelled) return
         setError(err instanceof GuestLimitError ? err.message : 'Some of this report could not be loaded. Please refresh to try again.')
@@ -62,6 +66,11 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
 
   async function save(): Promise<boolean> {
     if (!userId) return false
+    // Without its report a Swiss address has nothing to save yet
+    if (report.country === 'CH' && !metrics) {
+      notify('The report is still loading. Please try again in a moment.')
+      return false
+    }
     setBusy(true)
     try {
       const existing = await findSavedNear(report.lat, report.lng).catch(() => null)

@@ -557,9 +557,13 @@ function nearestOf(areas: Neighborhood[], lat: number, lng: number): Neighborhoo
   return best
 }
 
-/** Nearest area at the finest granularity (district where available). */
-export function nearestNeighborhood(lat: number, lng: number): string {
-  return nearestOf(MATCHABLE_AREAS, lat, lng).name
+/** Beyond this distance from the nearest area's centre, a place is clearly outside every area we cover */
+export const AREA_COVERAGE_KM = 5
+
+/** The covered area (city or district) nearest to a place, or null when none is close */
+export function nearestNeighborhood(lat: number, lng: number): string | null {
+  const area = nearestOf(MATCHABLE_AREAS, lat, lng)
+  return haversineKm(lat, lng, area.lat, area.lng) <= AREA_COVERAGE_KM ? area.name : null
 }
 
 /** Nearest of the 12 top-level cities (used e.g. as the AQI reference point). */

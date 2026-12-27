@@ -219,12 +219,12 @@ async function lookupMicrozonation(e: number, n: number): Promise<EarthquakeResu
 }
 
 async function lookupEarthquake(e: number, n: number): Promise<EarthquakeResult> {
-  // The zone is the card; subsoil and microzonation only add to it, so their
-  // failures don't take the zone down with them
+  // All three or none: a missing subsoil class is shown as "not mapped here", so
+  // a failed one must not be cached as that for a month
   const [zone, sub, micro] = await Promise.all([
     lookupZone(e, n),
-    lookupSubsoil(e, n).catch(() => ({ subsoil: null, standard: null })),
-    lookupMicrozonation(e, n).catch(() => null),
+    lookupSubsoil(e, n),
+    lookupMicrozonation(e, n),
   ])
   if (!zone) {
     return { status: 'none', zone: null, subsoil: null, subsoilStandard: null, microzonation: null, label: NO_DATA, source: EARTHQUAKE_SOURCE }
@@ -272,7 +272,7 @@ const round = (v: number, step: number) => Math.round(v / step) * step
 
 const cachedRunoff = unstable_cache(lookupRunoff, ['ch-runoff-v1'], { revalidate: CACHE_SECONDS })
 const cachedHail = unstable_cache(lookupHail, ['ch-hail-v1'], { revalidate: CACHE_SECONDS })
-const cachedEarthquake = unstable_cache(lookupEarthquake, ['ch-earthquake-v1'], { revalidate: CACHE_SECONDS })
+const cachedEarthquake = unstable_cache(lookupEarthquake, ['ch-earthquake-v2'], { revalidate: CACHE_SECONDS })
 const cachedWindstorm = unstable_cache(lookupWindstorm, ['ch-windstorm-v1'], { revalidate: CACHE_SECONDS })
 
 async function safely<T>(name: string, fallback: T, run: () => Promise<T>): Promise<T> {
