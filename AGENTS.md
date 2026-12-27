@@ -60,6 +60,7 @@ Stack: Next.js App Router (`proxy.ts`, not `middleware.ts`), TypeScript, Tailwin
 
 - Dark theme: page `#0f0f0f`, cards `#1a1a1a`, borders `#2a2a2a`, muted text `#a0a0a0`, accent `#f97316`. Ratings: Good `#22c55e`, Fair `#f59e0b`, Poor `#ef4444`.
 - New text needs 4.5:1 contrast. White on the accent is only 2.8:1; `#0f0f0f` on it is 6.8:1.
+- `#ef4444` is for fills only (bars, dots, map markers, borders). Red text, "Poor" and errors included, is `#f87171`. Use the names in `lib/colors.ts`, and `textColor()` when a rating colour is used as text.
 - Reuse `components/motion` for transitions, and respect `prefers-reduced-motion`.
 - Check every UI change at 375, 768 and 1440px wide, with a Swiss address (Bahnhofstrasse 1, Zürich) and a US one (350 5th Ave, New York).
 - Copy is plain and short, in sentence case, with no invented statistics.
