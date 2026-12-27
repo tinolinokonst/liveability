@@ -105,7 +105,8 @@ function FitController({ center, layer, focusKey, strip }: { center: Center; lay
   }, [map])
   const lastFocus = useRef(focusKey)
   useEffect(() => {
-    if (lastFocus.current !== focusKey) { lastFocus.current = focusKey; dragged.current = false }
+    const focusChanged = lastFocus.current !== focusKey
+    if (focusChanged) { lastFocus.current = focusKey; dragged.current = false }
     if (dragged.current) return
     const current = layerRef.current
     const bounds = current ? layerBounds(center, current) : null
@@ -117,7 +118,9 @@ function FitController({ center, layer, focusKey, strip }: { center: Center; lay
           ? { paddingTopLeft: [48, strip ? 48 : 28] as L.PointTuple, paddingBottomRight: [96, strip ? 46 : 28] as L.PointTuple }
           : { padding: [32, 32] as L.PointTuple }),
         maxZoom: 17,
-        animate: true,
+        // Leaflet drops a fit made while a zoom is still animating, and sources
+        // can answer that close together: fits for new data are instant
+        animate: focusChanged,
       })
     }
     else map.setView([center.lat, center.lng], ADDRESS_ZOOM, { animate: true })
