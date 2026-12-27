@@ -20,6 +20,9 @@ import ReportLayout, { type ReportSection } from './report/ReportLayout'
 import { MapCard } from './report/ReportContext'
 import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { contaminationPenalty, hazardPenalty, missingRisks, refetchRisk, withRisks, type RiskSource } from '@/lib/risks'
+import { missingAmenities, withAmenities } from '@/lib/metrics'
+import { loadAmenityScores } from '@/lib/overpass'
+import { loadNearestEssentials } from '@/lib/nearest'
 import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { radonPenalty, RADON_BAND_INFO } from '@/lib/radon'
 
@@ -36,6 +39,7 @@ interface AddressResultsProps {
 }
 
 const NA = 'Data not available - refresh to update'
+const AMENITIES_DOWN = 'Temporarily unavailable: OpenStreetMap didn\'t answer, so we can\'t say what is nearby.'
 
 /** Searched over the same distance whatever the amenity radius is (app/api/overpass) */
 const FIXED_RADIUS = { parking: 400, bank: 800, library: 1600, worship: 1600 } as const
@@ -55,12 +59,12 @@ const EMPTY_PLACES: AmenityPlaces = {
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-function fmtCount(count: number | undefined, suffix: string): string {
-  return count === undefined ? NA : `${count} ${suffix}`
+function fmtCount(count: number | null | undefined, suffix: string): string {
+  return count == null ? NA : `${count} ${suffix}`
 }
 
-function fmtScore(score: number | undefined): string {
-  return score === undefined ? NA : `${score}/100`
+function fmtScore(score: number | null | undefined): string {
+  return score == null ? NA : `${score}/100`
 }
 
 export function nearestLabel(nearest: NearestAmenity | null | undefined): string | undefined {
@@ -123,7 +127,7 @@ function combinedWalkabilityPlaces(places: AmenityPlaces | undefined): NearestAm
 
 function amenityDetail(
   nearest: NearestAmenity | null | undefined,
-  count: number | undefined,
+  count: number | null | undefined,
   nearestNoun: string,
   countSingular: string,
   countPlural: string,
@@ -132,6 +136,7 @@ function amenityDetail(
   placesLabel: string
 ): React.ReactNode {
   if (count === undefined) return <p>{NA}</p>
+  if (count === null) return <p>{AMENITIES_DOWN}</p>
 
   const radiusStr = radiusLabel(radiusMeters)
   const countNoun = count === 1 ? countSingular : countPlural
@@ -183,7 +188,7 @@ function colAqiCat(aqi: number): string {
   return 'Good'
 }
 
-function avgComparison(label: string, score: number | undefined, avg: number): React.ReactNode {
+function avgComparison(label: string, score: number | null | undefined, avg: number): React.ReactNode {
   if (score == null) return null
   const dir = compareDir(score, avg)
   const diff = Math.abs(score - avg)
@@ -243,6 +248,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
     }
     case 'walkability': {
       if (metrics.walkabilityScore === undefined || metrics.groceryCount === undefined || metrics.transitCount === undefined || metrics.parkCount === undefined) return <p>{NA}</p>
+      if (metrics.walkabilityScore === null || metrics.groceryCount === null || metrics.transitCount === null || metrics.parkCount === null) return <p>{AMENITIES_DOWN}</p>
       const count = metrics.groceryCount + metrics.transitCount + metrics.parkCount
       const types: string[] = []
       if (metrics.groceryCount > 0) types.push('grocery stores')
@@ -306,6 +312,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
       const count = metrics.transitCount
       const list = places?.transit ?? []
       if (count === undefined) return <p>{NA}</p>
+      if (count === null) return <p>{AMENITIES_DOWN}</p>
       const radiusStr = radiusLabel(800)
       const nearest = list[0]
       const summary = !nearest ? (
@@ -577,7 +584,7 @@ function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; r
   const color = scoreColor(score)
   const label = scoreLabel(score)
   const subtitle = compositeSubtitle(metrics)
-  const notIncluded = notIncludedLine(missingRisks(metrics.risks, radonOn))
+  const notIncluded = notIncludedLine([...missingAmenities(metrics), ...missingRisks(metrics.risks, radonOn)])
 
   return (
     <div
@@ -615,10 +622,10 @@ function amenityLayer(
   searchRadius: number,
   metrics: AddressMetrics,
   /** The card's count, when the place list holds only the nearest few */
-  total?: number,
+  total?: number | null,
 ): ReportMapLayer {
   const items = list ?? []
-  const count = total !== undefined && total > items.length ? `nearest ${items.length} of ${total}` : `${items.length}`
+  const count = total != null && total > items.length ? `nearest ${items.length} of ${total}` : `${items.length}`
   const outside = items.length === 0 && metrics.nearestEssentials ? nearestFromEssentials(metricKey, metrics.nearestEssentials) : null
   return {
     label: items.length ? `${label} · ${count}` : `${label} · none within ${radiusLabel(searchRadius)}`,
@@ -631,9 +638,9 @@ function amenityLayer(
 function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number }, radonOn: boolean): ReportLayers {
   const places = metrics.places ?? EMPTY_PLACES
   const radius = metrics.radius ?? 800
-  const layers: ReportLayers = {
+  // A failed search has nothing to draw, and "none within" would be a claim
+  const layers: ReportLayers = metrics.amenityStatus === 'error' ? {} : {
     parks: amenityLayer('Parks', 'green', places.park, radius, metrics, metrics.parkCount),
-    transit: amenityLayer(metrics.transitCh?.available ? 'Stations' : 'Transit stops', 'transit', transitStationMarkers(metrics.transitCh) ?? places.transit, 800, metrics, metrics.transitCh?.available ? metrics.transitCh.stationCount : metrics.transitCount),
     walkability: amenityLayer('Walkable amenities', 'walkability', combinedWalkabilityPlaces(places).slice(0, 8), radius, metrics),
     parking: amenityLayer('Parking', 'parking', places.parking, FIXED_RADIUS.parking, metrics, metrics.parkingCount),
     grocery: amenityLayer('Grocery stores', 'grocery', places.grocery, radius, metrics, metrics.groceryCount),
@@ -643,6 +650,13 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
     libraries: amenityLayer('Libraries', 'library', places.library, FIXED_RADIUS.library, metrics, metrics.libraryCount),
     banks: amenityLayer('Banks / ATMs', 'bank', places.bank, FIXED_RADIUS.bank, metrics, metrics.bankCount),
     worship: amenityLayer('Places of worship', 'worship', places.worship, FIXED_RADIUS.worship, metrics, metrics.worshipCount),
+  }
+
+  // Stations have their own source; OpenStreetMap stops are the fallback
+  if (metrics.transitCh?.available) {
+    layers.transit = amenityLayer('Stations', 'transit', transitStationMarkers(metrics.transitCh) ?? places.transit, 800, metrics, metrics.transitCh.stationCount)
+  } else if (metrics.amenityStatus !== 'error') {
+    layers.transit = amenityLayer('Transit stops', 'transit', places.transit, 800, metrics, metrics.transitCount)
   }
 
   if (metrics.aqi !== undefined) {
@@ -733,30 +747,16 @@ function swissRatings(metrics: AddressMetrics): RatedCard[] {
 }
 
 /**
- * Cards the report must not fold away: rated Poor, without data (every other
- * card with a badge), and polluted ground or radon that isn't clear.
+ * Cards the report must not fold away: rated Poor, without data or temporarily
+ * unavailable (every other card with a badge, and the nearest essentials), and
+ * polluted ground or radon that isn't clear.
  */
 function swissPinned(metrics: AddressMetrics, rated: RatedCard[]): string[] {
   const ok = new Set(rated.filter(r => !r.poor).map(r => r.cardId))
   const out = SWISS_RATED_CARDS.filter(id => !ok.has(id))
   const { contamination, radon } = metrics.risks ?? {}
   if (contamination && (contamination.status !== 'ok' || contamination.sites.length > 0)) out.push('contamination')
-  // A failed amenity search arrives as 0 found with a neutral score of 50 (lib/overpass.ts); a real 0 scores 0
-  const amenities: [string, number | undefined, number | undefined][] = [
-    ['green', metrics.parkCount, metrics.greenScore],
-    ['grocery', metrics.groceryCount, metrics.groceryScore],
-    ['dining', metrics.diningCount, metrics.diningScore],
-    ['school', metrics.schoolCount, metrics.schoolScore],
-    ['healthcare', metrics.healthcareCount, metrics.healthcareScore],
-    ['parking', metrics.parkingCount, metrics.parkingScore],
-    ['library', metrics.libraryCount, metrics.libraryScore],
-    ['bank', metrics.bankCount, metrics.bankScore],
-    ['worship', metrics.worshipCount, metrics.worshipScore],
-  ]
-  for (const [id, count, score] of amenities) if (count === 0 && score === 50) out.push(id)
-  // Likewise the nearest essentials: a failed lookup finds none of them
-  const essentials = metrics.nearestEssentials
-  if (essentials && ESSENTIAL_CATEGORIES.every(c => !essentials[c.key])) out.push('essentials')
+  if (metrics.nearestEssentials?.status === 'error') out.push('essentials')
   if (radon && (radon.status !== 'ok' || radon.band !== 'very_low')) out.push('radon')
   return out
 }
@@ -772,6 +772,8 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
   // Flag checked here too: radon saved while the feature was on stays hidden when it's off
   const { radon: radonOn } = useFeatureFlags()
   const risks = metrics.risks
+  // Every OpenStreetMap amenity card shares one search, and one "Try again"
+  const amenitiesDown = metrics.amenityStatus === 'error' && 'amenities'
 
   const layers = useMemo(() => swissLayers(metrics, center, radonOn), [metrics, center, radonOn])
   const rated = useMemo(() => swissRatings(metrics), [metrics])
@@ -886,6 +888,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="green"
+                unavailable={amenitiesDown}
                 icon={Leaf}
                 places={places?.park}
                 center={center}
@@ -926,6 +929,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                   ? 'transport.opendata.ch / Swiss public transport'
                   : 'OpenStreetMap (Overpass)'}
                 metricKey="transit"
+                unavailable={!metrics.transitCh?.available && amenitiesDown}
                 places={transitStationMarkers(metrics.transitCh) ?? places?.transit}
                 center={center}
                 searchRadius={800}
@@ -942,6 +946,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 description="Based on nearby amenities"
                 source="OpenStreetMap (Overpass)"
                 metricKey="walkability"
+                unavailable={amenitiesDown}
                 center={center}
                 places={combinedWalkabilityPlaces(places).slice(0, 8)}
                 searchRadius={radius}
@@ -961,6 +966,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="grocery"
+                unavailable={amenitiesDown}
                 places={places?.grocery}
                 center={center}
                 searchRadius={radius}
@@ -980,6 +986,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="school"
+                unavailable={amenitiesDown}
                 places={places?.school}
                 center={center}
                 searchRadius={radius}
@@ -999,6 +1006,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="dining"
+                unavailable={amenitiesDown}
                 places={places?.dining}
                 center={center}
                 searchRadius={radius}
@@ -1018,6 +1026,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="healthcare"
+                unavailable={amenitiesDown}
                 places={places?.healthcare}
                 center={center}
                 searchRadius={radius}
@@ -1037,6 +1046,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="parking"
+                unavailable={amenitiesDown}
                 places={places?.parking}
                 center={center}
                 searchRadius={FIXED_RADIUS.parking}
@@ -1055,6 +1065,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="library"
+                unavailable={amenitiesDown}
                 places={places?.library}
                 center={center}
                 searchRadius={FIXED_RADIUS.library}
@@ -1073,6 +1084,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="bank"
+                unavailable={amenitiesDown}
                 places={places?.bank}
                 center={center}
                 searchRadius={FIXED_RADIUS.bank}
@@ -1091,6 +1103,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="worship"
+                unavailable={amenitiesDown}
                 places={places?.worship}
                 center={center}
                 searchRadius={FIXED_RADIUS.worship}
@@ -1112,13 +1125,29 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
   ]
 
   const reload = useCallback(async (source: string): Promise<RetryOutcome> => {
+    // Another address may have been opened while this one was loading
+    const sameAddress = (m: AddressMetrics) => m.location?.lat === lat && m.location?.lng === lng
+    if (source === 'amenities') {
+      const amenity = await loadAmenityScores(lat, lng, radius)
+      if (amenity === 'limited') return 'limited'
+      if (!amenity) return 'failed'
+      // Nor should an answer for the previous radius replace the current one
+      onUpdate?.(current => (sameAddress(current) && (current.radius ?? 800) === radius ? withAmenities(current, amenity) : current))
+      return 'ok'
+    }
+    if (source === 'nearest') {
+      const nearest = await loadNearestEssentials(lat, lng)
+      if (nearest === 'limited') return 'limited'
+      if (!nearest) return 'failed'
+      onUpdate?.(current => (sameAddress(current) ? { ...current, nearestEssentials: nearest } : current))
+      return 'ok'
+    }
     const patch = await refetchRisk(source as RiskSource, lat, lng)
     if (patch === 'limited') return 'limited'
     if (!patch) return 'failed'
-    // Another address may have been opened while this one was loading
-    onUpdate?.(current => (current.location?.lat === lat && current.location?.lng === lng ? withRisks(current, patch) : current))
+    onUpdate?.(current => (sameAddress(current) ? withRisks(current, patch) : current))
     return 'ok'
-  }, [lat, lng, onUpdate])
+  }, [lat, lng, radius, onUpdate])
 
   const report = (
     // Cards fade in one after another (components/motion/Stagger)

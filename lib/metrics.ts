@@ -1,8 +1,11 @@
 import { AQIResult } from './airquality'
 import { compositeScore } from './composite'
 import { riskPenalty } from './risks'
+import { NEAREST_UNAVAILABLE } from './nearest'
+import { unavailableAmenities } from './overpass'
 import { providersFor } from './providers'
 import { COUNTRIES, countryOf } from './country'
+import type { MissingInput } from './scoreSummary'
 import { AddressMetrics, AmenityScores, CrimeResult, DemographicsResult, GeoLocation, NearestEssentials, NoiseResult, RisksResult, SunlightResult, TransitCHResult } from './types'
 
 // Single source of truth for an address's headline score.
@@ -30,6 +33,78 @@ const WEIGHTS = {
 // Shared with the US score (lib/usScore.ts)
 export { compositeScore }
 
+/** The part of a report that comes from the OpenStreetMap amenity search */
+function amenityFields(amenity: AmenityScores, transitCh: TransitCHResult | undefined) {
+  const { status, ...fields } = amenity
+  return {
+    ...fields,
+    amenityStatus: status,
+    // Prefer the live Swiss public transport score (distance + departure frequency)
+    // over the OSM stop-count score when available
+    transitScore: transitCh?.available && transitCh.score !== null ? transitCh.score : amenity.transitScore,
+  }
+}
+
+function overallScore(m: Omit<AddressMetrics, 'overallScore'>): number {
+  const baseScore = compositeScore([
+    [m.aqiScore, WEIGHTS.aqi],
+    [m.walkabilityScore, WEIGHTS.walkability],
+    [m.groceryScore, WEIGHTS.grocery],
+    [m.transitScore, WEIGHTS.transit],
+    [m.greenScore, WEIGHTS.green],
+    [m.schoolScore, WEIGHTS.school],
+    [m.healthcareScore, WEIGHTS.healthcare],
+    [m.diningScore, WEIGHTS.dining],
+    [m.safetyScore, WEIGHTS.safety],
+    [m.sunlight?.available ? m.sunlight.score : null, WEIGHTS.sunlight],
+    [m.noise?.available ? m.noise.score : null, WEIGHTS.noise],
+  ])
+  // Risks are penalties only, applied after the weighted mean (see lib/risks.ts):
+  // a hazard zone or contaminated site lowers the score, missing data never does
+  return Math.max(0, baseScore - riskPenalty(m.risks))
+}
+
+/** The report with its amenity search replaced, and the score worked out again */
+export function withAmenities(metrics: AddressMetrics, amenity: AmenityScores): AddressMetrics {
+  const next = { ...metrics, ...amenityFields(amenity, metrics.transitCh) }
+  return { ...next, overallScore: overallScore(next) }
+}
+
+/** The scored amenities the score had to leave out because the search failed */
+export function missingAmenities(m: AddressMetrics): MissingInput[] {
+  if (m.amenityStatus !== 'error') return []
+  const labels = ['walkability', 'grocery access', 'green space', 'schools', 'healthcare', 'dining']
+  // Transit has its own source, and only falls back to OpenStreetMap
+  if (m.transitScore === null) labels.push('transit access')
+  return labels.map(label => ({ label, reason: 'temporarily unavailable' }))
+}
+
+/**
+ * A stored report as it should be read today. Before 2026-12-27 a failed
+ * amenity search was stored as 0 found with a neutral score of 50, which also
+ * went into the overall score; a real 0 scores 0, so the pair is unmistakable.
+ * A failed nearest search was stored as nothing found in any category.
+ */
+export function readStoredMetrics(stored: AddressMetrics): AddressMetrics {
+  let m = stored
+  if (m.amenityStatus === undefined && m.groceryCount === 0 && m.groceryScore === 50) {
+    m = withAmenities(m, unavailableAmenities(m.radius ?? 800))
+  }
+  const ess = m.nearestEssentials
+  if (ess && ess.status === undefined) {
+    const found = Object.values(ess).some(v => v !== null && typeof v === 'object')
+    m = { ...m, nearestEssentials: found ? { ...ess, status: 'ok' } : NEAREST_UNAVAILABLE }
+  }
+  return m
+}
+
+/** A refresh that lost OpenStreetMap data the stored report has: not worth storing over it */
+export function losesOsmData(stored: AddressMetrics, fresh: AddressMetrics): boolean {
+  const lost = (before: string | undefined, after: string | undefined) => before !== 'error' && after === 'error'
+  return lost(stored.amenityStatus, fresh.amenityStatus)
+    || (stored.nearestEssentials !== undefined && lost(stored.nearestEssentials.status, fresh.nearestEssentials?.status))
+}
+
 export function buildMetrics(
   address: string,
   location: GeoLocation,
@@ -39,35 +114,12 @@ export function buildMetrics(
   sunlightData: SunlightResult,
   noiseData: NoiseResult,
   censusData: DemographicsResult,
-  nearestEssentials: NearestEssentials,
+  nearestEssentials: NearestEssentials | undefined,
   transitCh?: TransitCHResult,
   id?: string,
   risks?: RisksResult
 ): AddressMetrics {
-  // Prefer the live Swiss public transport score (distance + departure frequency)
-  // over the OSM stop-count score when available
-  const transitScore = transitCh?.available && transitCh.score !== null
-    ? transitCh.score
-    : amenityData.transitScore
-
-  const baseScore = compositeScore([
-    [aqiData.score, WEIGHTS.aqi],
-    [amenityData.walkabilityScore, WEIGHTS.walkability],
-    [amenityData.groceryScore, WEIGHTS.grocery],
-    [transitScore, WEIGHTS.transit],
-    [amenityData.greenScore, WEIGHTS.green],
-    [amenityData.schoolScore, WEIGHTS.school],
-    [amenityData.healthcareScore, WEIGHTS.healthcare],
-    [amenityData.diningScore, WEIGHTS.dining],
-    [crimeData.safetyScore, WEIGHTS.safety],
-    [sunlightData.available ? sunlightData.score : null, WEIGHTS.sunlight],
-    [noiseData.available ? noiseData.score : null, WEIGHTS.noise],
-  ])
-  // Risks are penalties only, applied after the weighted mean (see lib/risks.ts):
-  // a hazard zone or contaminated site lowers the score, missing data never does
-  const overallScore = Math.max(0, baseScore - riskPenalty(risks))
-
-  return {
+  const metrics: Omit<AddressMetrics, 'overallScore'> = {
     id: id ?? crypto.randomUUID(),
     address,
     location,
@@ -75,45 +127,11 @@ export function buildMetrics(
     aqiCategory: aqiData.category,
     aqiScore: aqiData.score,
     aqiSource: aqiData.source,
-    walkabilityScore: amenityData.walkabilityScore,
-    groceryScore: amenityData.groceryScore,
-    transitScore,
-    greenScore: amenityData.greenScore,
-    groceryCount: amenityData.groceryCount,
-    transitCount: amenityData.transitCount,
-    parkCount: amenityData.parkCount,
-    schoolCount: amenityData.schoolCount,
-    schoolScore: amenityData.schoolScore,
-    healthcareCount: amenityData.healthcareCount,
-    healthcareScore: amenityData.healthcareScore,
-    diningCount: amenityData.diningCount,
-    diningScore: amenityData.diningScore,
-    gymCount: amenityData.gymCount,
-    gymScore: amenityData.gymScore,
-    libraryCount: amenityData.libraryCount,
-    libraryScore: amenityData.libraryScore,
-    bankCount: amenityData.bankCount,
-    bankScore: amenityData.bankScore,
-    worshipCount: amenityData.worshipCount,
-    worshipScore: amenityData.worshipScore,
-    parkingCount: amenityData.parkingCount,
-    parkingScore: amenityData.parkingScore,
+    ...amenityFields(amenityData, transitCh),
     crimeIncidentCount: crimeData.incidentCount,
     crimeTopTypes: crimeData.topIncidentTypes,
     safetyScore: crimeData.safetyScore,
     safetyNote: crimeData.note,
-    overallScore,
-    radius: amenityData.radius,
-    nearestGrocery: amenityData.nearestGrocery,
-    nearestPark: amenityData.nearestPark,
-    nearestSchool: amenityData.nearestSchool,
-    nearestHealthcare: amenityData.nearestHealthcare,
-    nearestDining: amenityData.nearestDining,
-    nearestLibrary: amenityData.nearestLibrary,
-    nearestBank: amenityData.nearestBank,
-    nearestWorship: amenityData.nearestWorship,
-    nearestParking: amenityData.nearestParking,
-    places: amenityData.places,
     fetchedAt: new Date().toISOString(),
     crimeIncidents: crimeData.incidents,
     stateCrimeContext: crimeData.stateContext,
@@ -124,6 +142,7 @@ export function buildMetrics(
     transitCh,
     risks,
   }
+  return { ...metrics, overallScore: overallScore(metrics) }
 }
 
 export async function fetchFullMetrics(

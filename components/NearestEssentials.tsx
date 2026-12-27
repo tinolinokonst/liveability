@@ -6,6 +6,7 @@ import { Train, Bus, ShoppingCart, Hospital, Pill, GraduationCap, BookOpen, Tree
 import { AddressMetrics, AmenityPlaces, NearestAmenity, NearestEssentials as NearestEssentialsType } from '@/lib/types'
 import { formatDistance } from '@/lib/format'
 import { MetricKey } from '@/lib/metricInfo'
+import { RetryButton } from './RetrySource'
 
 const MetricInfoModal = dynamic(() => import('./MetricInfoModal'), { ssr: false })
 
@@ -15,7 +16,7 @@ const EMPTY_PLACES: AmenityPlaces = {
 }
 
 interface Category {
-  key: keyof Omit<NearestEssentialsType, 'searchRadiusKm'>
+  key: keyof Omit<NearestEssentialsType, 'searchRadiusKm' | 'status'>
   label: string
   icon: LucideIcon
   metricKey: MetricKey
@@ -63,6 +64,13 @@ export default function NearestEssentials({ data, metrics, center }: Props) {
           <MapPin size={14} style={{ color: '#f97316' }} />
           <h3 className="text-white font-bold text-sm">Nearest Essentials</h3>
         </div>
+        {data.status === 'error' ? (
+          <div className="flex flex-col items-start gap-2 mt-2">
+            <p className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>Temporarily unavailable</p>
+            <p className="text-xs" style={{ color: '#a0a0a0' }}>OpenStreetMap didn&apos;t answer, so we can&apos;t say what is nearest.</p>
+            <RetryButton source="nearest" label="Nearest Essentials" />
+          </div>
+        ) : <>
         <p className="text-xs mb-4" style={{ color: '#a0a0a0' }}>
           Closest to this address regardless of search radius (up to {data.searchRadiusKm}km)
         </p>
@@ -105,6 +113,7 @@ export default function NearestEssentials({ data, metrics, center }: Props) {
             )
           })}
         </div>
+        </>}
       </div>
 
       {openModal && (

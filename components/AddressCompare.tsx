@@ -43,6 +43,22 @@ interface OpenModal {
   addr: AddressMetrics
 }
 
+/** null: the source didn't answer for this address */
+function scoreFor(m: (typeof METRICS)[number], a: AddressMetrics): number | null {
+  return a[m.key] ?? null
+}
+
+/**
+ * The best score, or null when the addresses can't be ranked: one has no score
+ * here, or an overall score that had to leave the amenities out.
+ */
+function bestScore(m: (typeof METRICS)[number], addresses: AddressMetrics[]): number | null {
+  if (m.key === 'overallScore' && addresses.some(a => a.amenityStatus === 'error')) return null
+  const values = addresses.map(a => scoreFor(m, a)).filter(v => v !== null)
+  if (values.length < addresses.length) return null
+  return m.higherIsBetter ? Math.max(...values) : Math.min(...values)
+}
+
 function qualityColor(score: number) {
   if (score >= 70) return '#22c55e'
   if (score >= 40) return '#f59e0b'
@@ -136,8 +152,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
       {/* Comparison table */}
       <div className="rounded-xl overflow-hidden" style={{ border: '1px solid #2a2a2a' }}>
         {METRICS.map((metric, mi) => {
-          const values = addresses.map(a => a[metric.key] as number)
-          const best = metric.higherIsBetter ? Math.max(...values) : Math.min(...values)
+          const best = bestScore(metric, addresses)
           const clickable = !!metric.metricKey
 
           return (
@@ -161,7 +176,16 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
               {/* Per-address cells */}
               <div className="flex flex-1 min-w-0" style={{ borderLeft: '1px solid #2a2a2a' }}>
                 {addresses.map((addr, i) => {
-                  const val = addr[metric.key] as number
+                  const val = scoreFor(metric, addr)
+                  if (val === null) return (
+                    <div
+                      key={addr.id}
+                      className="flex-1 min-w-0 py-3 px-2 sm:px-4 text-xs"
+                      style={{ color: '#a0a0a0', borderRight: i < addresses.length - 1 ? '1px solid #2a2a2a' : undefined }}
+                    >
+                      Temporarily unavailable
+                    </div>
+                  )
                   const isWinner = val === best
                   const color = qualityColor(val)
 
@@ -197,9 +221,8 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${addresses.length}, minmax(0, 1fr))` }}>
         {addresses.map((addr, i) => {
           const wins = METRICS.filter(m => {
-            const values = addresses.map(a => a[m.key] as number)
-            const best = m.higherIsBetter ? Math.max(...values) : Math.min(...values)
-            return (addr[m.key] as number) === best
+            const best = bestScore(m, addresses)
+            return best !== null && scoreFor(m, addr) === best
           }).length
 
           return (
@@ -213,6 +236,9 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
               </p>
               <p className="text-3xl font-bold text-white mb-1">{addr.overallScore}</p>
               <p style={{ color: '#a0a0a0' }} className="text-xs">overall score</p>
+              {addr.amenityStatus === 'error' && (
+                <p style={{ color: '#a0a0a0' }} className="text-xs">without amenities (temporarily unavailable)</p>
+              )}
               <p className="text-xs mt-2 font-medium" style={{ color: '#f97316' }}>
                 {wins} metric{wins !== 1 ? 's' : ''} won
               </p>
@@ -234,7 +260,8 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
           searchRadius={openModal.addr.radius ?? 800}
           detail={buildDetail(openModal.metricKey, openModal.addr)}
           comparison={buildComparison(openModal.metricKey, openModal.addr)}
-          nearestEssentials={openModal.addr.nearestEssentials}
+          // Without the amenity search, "none within the radius, the nearest is" would be a guess
+          nearestEssentials={openModal.addr.amenityStatus === 'error' ? undefined : openModal.addr.nearestEssentials}
           onClose={() => setOpenModal(null)}
         />
       )}

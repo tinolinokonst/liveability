@@ -62,7 +62,13 @@ async function queryOverpass(url: string, query: string) {
       console.log(`Nearest Overpass fetch failed for ${url}: ${res.status}`)
       return null
     }
-    return await res.json()
+    const data = await res.json()
+    // A query that ran out of time still answers 200, with a remark and only part of the places
+    if (!Array.isArray(data?.elements) || data.remark?.includes('error')) {
+      console.log(`Nearest Overpass incomplete answer from ${url}: ${data?.remark ?? 'no elements'}`)
+      return null
+    }
+    return data
   } catch (err) {
     console.log(`Nearest Overpass error for ${url}:`, err)
     return null
@@ -71,7 +77,9 @@ async function queryOverpass(url: string, query: string) {
   }
 }
 
-const EMPTY_RESULT: Omit<NearestEssentials, 'searchRadiusKm'> = {
+/** Nothing is known: the client must not read these as "none nearby" */
+const FAILED_RESULT: Omit<NearestEssentials, 'searchRadiusKm'> = {
+  status: 'error',
   trainStation: null, busStop: null, grocery: null, hospital: null,
   pharmacy: null, school: null, library: null, park: null, bank: null,
   dining: null, worship: null, parking: null,
@@ -123,11 +131,12 @@ out tags center;`
 
   for (const url of OVERPASS_URLS) {
     const data = await queryOverpass(url, query)
-    if (!data || !Array.isArray(data.elements)) continue
+    if (!data) continue
 
     const els: Element[] = data.elements
 
     return NextResponse.json({
+      status: 'ok',
       trainStation: findNearest(els.filter(e => e.tags?.railway === 'station'), latN, lngN),
       busStop:      findNearest(els.filter(e => e.tags?.highway === 'bus_stop'), latN, lngN),
       grocery:      findNearest(els.filter(e => ['supermarket', 'grocery', 'convenience', 'food', 'deli', 'greengrocer', 'organic', 'health_food'].includes(e.tags?.shop ?? '')), latN, lngN),
@@ -145,5 +154,5 @@ out tags center;`
   }
 
   console.log('All Overpass endpoints failed for nearest essentials')
-  return NextResponse.json({ ...EMPTY_RESULT, searchRadiusKm: SEARCH_RADIUS / 1000 })
+  return NextResponse.json({ ...FAILED_RESULT, searchRadiusKm: SEARCH_RADIUS / 1000 })
 }

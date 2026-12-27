@@ -14,41 +14,45 @@ const EMPTY_PLACES: AmenityPlaces = {
   parking: [],
 }
 
-const FALLBACK_SCORES: Omit<AmenityScores, 'radius'> = {
-  groceryCount: 0,
-  transitCount: 0,
-  parkCount: 0,
-  schoolCount: 0,
-  healthcareCount: 0,
-  diningCount: 0,
-  gymCount: 0,
-  libraryCount: 0,
-  bankCount: 0,
-  worshipCount: 0,
-  parkingCount: 0,
-  groceryScore: 50,
-  transitScore: 50,
-  greenScore: 50,
-  schoolScore: 50,
-  healthcareScore: 50,
-  diningScore: 50,
-  gymScore: 50,
-  libraryScore: 50,
-  bankScore: 50,
-  worshipScore: 50,
-  parkingScore: 50,
-  walkabilityScore: 50,
-  nearestGrocery: null,
-  nearestPark: null,
-  nearestSchool: null,
-  nearestHealthcare: null,
-  nearestDining: null,
-  nearestLibrary: null,
-  nearestBank: null,
-  nearestWorship: null,
-  nearestParking: null,
-  places: EMPTY_PLACES,
-  note: 'Amenity data unavailable — please try again',
+/** The lookup failed: no counts and no scores, never zeros */
+export function unavailableAmenities(radius: number): AmenityScores {
+  return {
+    status: 'error',
+    groceryCount: null,
+    transitCount: null,
+    parkCount: null,
+    schoolCount: null,
+    healthcareCount: null,
+    diningCount: null,
+    gymCount: null,
+    libraryCount: null,
+    bankCount: null,
+    worshipCount: null,
+    parkingCount: null,
+    groceryScore: null,
+    transitScore: null,
+    greenScore: null,
+    schoolScore: null,
+    healthcareScore: null,
+    diningScore: null,
+    gymScore: null,
+    libraryScore: null,
+    bankScore: null,
+    worshipScore: null,
+    parkingScore: null,
+    walkabilityScore: null,
+    radius,
+    nearestGrocery: null,
+    nearestPark: null,
+    nearestSchool: null,
+    nearestHealthcare: null,
+    nearestDining: null,
+    nearestLibrary: null,
+    nearestBank: null,
+    nearestWorship: null,
+    nearestParking: null,
+    places: EMPTY_PLACES,
+  }
 }
 
 interface OverpassElement {
@@ -227,18 +231,27 @@ function nearestList(
   return places.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit)
 }
 
+/** Never throws: a failed lookup comes back with status 'error' */
 export async function fetchAmenityScores(lat: number, lng: number, radius: number = 800): Promise<AmenityScores> {
-  const res = await fetch(`/api/overpass?lat=${lat}&lng=${lng}&radius=${radius}`)
+  const result = await loadAmenityScores(lat, lng, radius)
+  return result === null || result === 'limited' ? unavailableAmenities(radius) : result
+}
 
-  if (!res.ok) throw new Error('Overpass API fetch failed')
-
-  const data = await res.json()
-
-  if (data.fallback) {
-    return { ...FALLBACK_SCORES, radius: data.radius ?? radius }
+/** For a card's "Try again", which says why it failed. null: no answer. */
+export async function loadAmenityScores(lat: number, lng: number, radius: number): Promise<AmenityScores | 'limited' | null> {
+  try {
+    const res = await fetch(`/api/overpass?lat=${lat}&lng=${lng}&radius=${radius}`)
+    if (res.status === 429) return 'limited'
+    if (!res.ok) return null
+    const data = await res.json()
+    return data.fallback || !Array.isArray(data.elements) ? null : scoreAmenities(data, lat, lng, radius)
+  } catch {
+    return null
   }
+}
 
-  const elements: OverpassElement[] = data.elements || []
+function scoreAmenities(data: { elements: OverpassElement[]; radius?: number }, lat: number, lng: number, radius: number): AmenityScores {
+  const elements = data.elements
   const usedRadius: number = data.radius ?? radius
 
   // Build a map of node id → [lat, lon] so we can reconstruct way polygon geometry
@@ -312,6 +325,7 @@ export async function fetchAmenityScores(lat: number, lng: number, radius: numbe
   const walkabilityScore = Math.round((groceryScore + transitScore + greenScore) / 3)
 
   return {
+    status: 'ok',
     groceryCount,
     transitCount,
     parkCount,

@@ -33,7 +33,13 @@ async function queryOverpass(url: string, query: string) {
       return null
     }
 
-    return await res.json()
+    const data = await res.json()
+    // A query that ran out of time still answers 200, with a remark and only part of the places
+    if (!Array.isArray(data?.elements) || data.remark?.includes('error')) {
+      console.log(`Overpass incomplete answer from ${url}: ${data?.remark ?? 'no elements'}`)
+      return null
+    }
+    return data
   } catch (err) {
     console.log(`Overpass fetch error for ${url}:`, err)
     return null

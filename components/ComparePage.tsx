@@ -23,7 +23,7 @@ import { SECTION_LABEL, type SectionId } from './report/layers'
 import { createClient } from '@/lib/supabase'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { clearPendingAction, getPendingAction } from '@/lib/guest'
-import { fetchFullMetrics } from '@/lib/metrics'
+import { fetchFullMetrics, losesOsmData } from '@/lib/metrics'
 import { nearestNeighborhood } from '@/lib/neighborhoods'
 import {
   fetchSavedAddresses,
@@ -85,6 +85,8 @@ function CellView({ cell, best }: { cell: Cell | null; best: boolean }) {
       return <span className="text-sm" style={{ color: '#6b6b6b' }}>No data</span>
     case 'notSaved':
       return <span className="text-xs" style={{ color: '#6b6b6b' }} title="This metric was added after the address was saved. Refresh to load it.">Not in saved report</span>
+    case 'unavailable':
+      return <span className="text-xs" style={{ color: '#a0a0a0' }} title="The source didn't answer when this report was made. Refresh to load it.">Temporarily unavailable</span>
     case 'retry':
       return <span className="text-xs font-semibold" style={{ color: '#f59e0b' }}>Try again shortly</span>
   }
@@ -237,6 +239,10 @@ function CompareTable({ userId }: { userId: string }) {
       }
       if (limited) {
         setRefreshNote(prev => ({ ...prev, [c.id]: 'Rate limit reached. Not saved; try again shortly.' }))
+        return
+      }
+      if (losesOsmData(c.metrics, metrics)) {
+        setRefreshNote(prev => ({ ...prev, [c.id]: "OpenStreetMap didn't answer. Not saved; try again shortly." }))
         return
       }
       await updateSavedAddressMetrics(c.id, metrics)
@@ -429,7 +435,9 @@ function SectionRows({ title, rows, columns, highlight, sameRadius }: {
       )}
       {rows.map(r => {
         const cells = columns.map(c => cellFor(r, c))
-        const best = highlight && (!r.radiusDependent || sameRadius) ? bestOf(cells.map(c => c ?? { kind: 'nodata' as const })) : new Set<number>()
+        // A score that had to leave the amenities out can't be ranked against one that didn't
+        const comparable = r.id !== 'overall' || !columns.some(c => c.country === 'CH' && c.metrics.amenityStatus === 'error')
+        const best = highlight && comparable && (!r.radiusDependent || sameRadius) ? bestOf(cells.map(c => c ?? { kind: 'nodata' as const })) : new Set<number>()
         return (
           <tr key={r.id}>
             <th scope="row" className="sticky left-0 z-10 p-3 align-top text-xs sm:text-sm font-medium text-white" style={stickyCell}>

@@ -86,30 +86,39 @@ export interface AmenityPlaces {
   parking: NearestAmenity[]
 }
 
+/**
+ * Whether OpenStreetMap answered. 'error': every count and score is null, so a
+ * failed lookup can never read as "0 found". Absent on reports saved before
+ * 2026-12-27, which stored a failure as 0 found with a score of 50 (see
+ * readStoredMetrics in lib/metrics.ts).
+ */
+export type OsmStatus = 'ok' | 'error'
+
 export interface AmenityScores {
-  groceryCount: number
-  transitCount: number
-  parkCount: number
-  schoolCount: number
-  healthcareCount: number
-  diningCount: number
-  gymCount: number
-  libraryCount: number
-  bankCount: number
-  worshipCount: number
-  parkingCount: number
-  groceryScore: number
-  transitScore: number
-  greenScore: number
-  schoolScore: number
-  healthcareScore: number
-  diningScore: number
-  gymScore: number
-  libraryScore: number
-  bankScore: number
-  worshipScore: number
-  parkingScore: number
-  walkabilityScore: number
+  status: OsmStatus
+  groceryCount: number | null
+  transitCount: number | null
+  parkCount: number | null
+  schoolCount: number | null
+  healthcareCount: number | null
+  diningCount: number | null
+  gymCount: number | null
+  libraryCount: number | null
+  bankCount: number | null
+  worshipCount: number | null
+  parkingCount: number | null
+  groceryScore: number | null
+  transitScore: number | null
+  greenScore: number | null
+  schoolScore: number | null
+  healthcareScore: number | null
+  diningScore: number | null
+  gymScore: number | null
+  libraryScore: number | null
+  bankScore: number | null
+  worshipScore: number | null
+  parkingScore: number | null
+  walkabilityScore: number | null
   radius: number
   nearestGrocery: NearestAmenity | null
   nearestPark: NearestAmenity | null
@@ -121,7 +130,6 @@ export interface AmenityScores {
   nearestWorship: NearestAmenity | null
   nearestParking: NearestAmenity | null
   places: AmenityPlaces
-  note?: string
 }
 
 export interface NewsItem {
@@ -197,6 +205,8 @@ export interface NearestEssentialItem {
 }
 
 export interface NearestEssentials {
+  /** 'error': the lookup failed, so a null below doesn't mean "none nearby". Absent on older saved reports. */
+  status?: OsmStatus
   trainStation: NearestEssentialItem | null
   busStop: NearestEssentialItem | null
   grocery: NearestEssentialItem | null
@@ -684,29 +694,31 @@ export interface AddressMetrics {
   aqi: number
   aqiCategory: string
   aqiScore: number
-  walkabilityScore: number
-  groceryScore: number
-  transitScore: number
-  greenScore: number
-  groceryCount: number
-  transitCount: number
-  parkCount: number
-  schoolCount: number
-  schoolScore: number
-  healthcareCount: number
-  healthcareScore: number
-  diningCount: number
-  diningScore: number
-  gymCount: number
-  gymScore: number
-  libraryCount: number
-  libraryScore: number
-  bankCount: number
-  bankScore: number
-  worshipCount: number
-  worshipScore: number
-  parkingCount: number
-  parkingScore: number
+  /** Applies to every amenity count and score below; null when 'error' */
+  amenityStatus?: OsmStatus
+  walkabilityScore: number | null
+  groceryScore: number | null
+  transitScore: number | null
+  greenScore: number | null
+  groceryCount: number | null
+  transitCount: number | null
+  parkCount: number | null
+  schoolCount: number | null
+  schoolScore: number | null
+  healthcareCount: number | null
+  healthcareScore: number | null
+  diningCount: number | null
+  diningScore: number | null
+  gymCount: number | null
+  gymScore: number | null
+  libraryCount: number | null
+  libraryScore: number | null
+  bankCount: number | null
+  bankScore: number | null
+  worshipCount: number | null
+  worshipScore: number | null
+  parkingCount: number | null
+  parkingScore: number | null
   crimeIncidentCount: number
   crimeTopTypes: string[]
   safetyScore: number

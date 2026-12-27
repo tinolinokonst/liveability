@@ -5,6 +5,7 @@ import { Info, LucideIcon } from 'lucide-react'
 import { MetricKey } from '@/lib/metricInfo'
 import { CrimeIncidentLocation, NearestAmenity, NearestEssentials } from '@/lib/types'
 import MetricInfoModal from './MetricInfoModal'
+import { RetryButton } from './RetrySource'
 
 interface MetricCardProps {
   label: string
@@ -27,6 +28,11 @@ interface MetricCardProps {
   map?: React.ReactNode
   /** Replaces the metric's default sources in the modal */
   sources?: Array<{ label: string; url?: string }>
+  /**
+   * Set when the source failed: the source "Try again" loads. The card then
+   * shows no value, rating or details, whatever the other props say.
+   */
+  unavailable?: string | false
 }
 
 export function qualityColor(score: number): string {
@@ -41,11 +47,11 @@ export function qualityLabel(score: number): string {
   return 'Poor'
 }
 
-export default function MetricCard({ label, value, score, description, source, extra, metricKey, places, center, category, crimeIncidents, searchRadius, detail, comparison, nearestEssentials, icon: Icon, map, sources }: MetricCardProps) {
+export default function MetricCard({ label, value, score, description, source, extra, metricKey, places, center, category, crimeIncidents, searchRadius, detail, comparison, nearestEssentials, icon: Icon, map, sources, unavailable }: MetricCardProps) {
   const [showInfo, setShowInfo] = useState(false)
   const color = qualityColor(score)
   const quality = qualityLabel(score)
-  const clickable = !!metricKey
+  const clickable = !!metricKey && !unavailable
 
   return (
     <>
@@ -64,15 +70,19 @@ export default function MetricCard({ label, value, score, description, source, e
             {Icon && <Icon size={14} className="shrink-0" />}
             {label}
           </span>
-          <span
-            className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
-            style={{ color, backgroundColor: `${color}1a` }}
-          >
-            {quality}
-          </span>
+          {!unavailable && (
+            <span
+              className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
+              style={{ color, backgroundColor: `${color}1a` }}
+            >
+              {quality}
+            </span>
+          )}
         </div>
 
-        <div className="text-2xl font-bold text-white">{value}</div>
+        {unavailable
+          ? <div className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>Temporarily unavailable</div>
+          : <div className="text-2xl font-bold text-white">{value}</div>}
 
         {description && (
           <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
@@ -80,14 +90,16 @@ export default function MetricCard({ label, value, score, description, source, e
           </p>
         )}
 
-        {extra}
+        {unavailable ? <RetryButton source={unavailable} label={label} /> : <>
+          {extra}
 
-        <div style={{ backgroundColor: '#2a2a2a' }} className="rounded-full h-1.5 w-full overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${score}%`, backgroundColor: color }}
-          />
-        </div>
+          <div style={{ backgroundColor: '#2a2a2a' }} className="rounded-full h-1.5 w-full overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${score}%`, backgroundColor: color }}
+            />
+          </div>
+        </>}
 
         {/* Cards sit in a two-column grid at 375px, so this line has ~130px:
             the text must be allowed to shrink and wrap beside the icon. */}
@@ -99,7 +111,7 @@ export default function MetricCard({ label, value, score, description, source, e
         )}
       </div>
 
-      {showInfo && metricKey && (
+      {showInfo && clickable && metricKey && (
         <MetricInfoModal
           metricKey={metricKey}
           value={value}

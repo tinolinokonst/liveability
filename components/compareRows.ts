@@ -25,6 +25,8 @@ export type Cell =
   | { kind: 'nodata' }
   /** A stored report from before this metric existed */
   | { kind: 'notSaved' }
+  /** A stored report whose source didn't answer at the time */
+  | { kind: 'unavailable' }
   /** Rate limited, or a temporary source error: retried next time */
   | { kind: 'retry' }
   | { kind: 'loading' }
@@ -49,6 +51,7 @@ export interface RowDef {
 
 const NO_DATA: Cell = { kind: 'nodata' }
 const NOT_SAVED: Cell = { kind: 'notSaved' }
+const UNAVAILABLE: Cell = { kind: 'unavailable' }
 const MUTED = '#a0a0a0'
 
 /** "1 station", "3 stations" */
@@ -57,6 +60,10 @@ const n = (count: number, one: string, many = `${one}s`) => `${count} ${count ==
 const value = (text: string, opts: { sub?: string; color?: string; rank?: number } = {}): Cell => ({ kind: 'value', text, ...opts })
 const scored = (text: string, score: number | null | undefined, sub?: string): Cell =>
   score === null || score === undefined ? value(text, { sub }) : value(text, { sub, color: qualityColor(score), rank: score })
+
+/** A Swiss count from OpenStreetMap: undefined on reports from before the metric, null when the search failed */
+const osm = (count: number | null | undefined, show: (count: number) => Cell): Cell =>
+  count === undefined ? NOT_SAVED : count === null ? UNAVAILABLE : show(count)
 
 /** Same bands and colours as the Liveability Score banner */
 function overallColor(score: number): string {
@@ -95,7 +102,10 @@ export const ROWS: RowDef[] = [
     id: 'overall', section: 'overall', label: 'Liveability Score',
     ch: m => m.overallScore === undefined || m.overallScore === null
       ? NO_DATA
-      : value(`${m.overallScore}`, { color: overallColor(m.overallScore), rank: m.overallScore }),
+      // Without the amenities it isn't the same measure, so it isn't ranked (nor is the row: SectionRows)
+      : m.amenityStatus === 'error'
+        ? value(`${m.overallScore}`, { color: overallColor(m.overallScore), sub: 'Without amenities (temporarily unavailable)' })
+        : value(`${m.overallScore}`, { color: overallColor(m.overallScore), rank: m.overallScore }),
     us: {
       keys: ['air', 'walk', 'food', 'transit', 'schools', 'safety', 'sunlight', 'noise', 'risks'],
       read: d => {
@@ -274,7 +284,7 @@ export const ROWS: RowDef[] = [
   },
   {
     id: 'green', section: 'environment', label: 'Green Space', radiusDependent: true,
-    ch: m => m.parkCount === undefined ? NOT_SAVED : scored(n(m.parkCount, 'park'), m.greenScore, `Within ${m.radius ?? 800} m`),
+    ch: m => osm(m.parkCount, c => scored(n(c, 'park'), m.greenScore, `Within ${m.radius ?? 800} m`)),
   },
   {
     id: 'contamination', section: 'environment', label: 'Contaminated sites',
@@ -333,7 +343,7 @@ export const ROWS: RowDef[] = [
   // ─── daily life ────────────────────────────────────────────────────────────
   {
     id: 'walkability', section: 'daily', label: 'Walkability', radiusDependent: true,
-    ch: m => m.walkabilityScore === undefined || m.walkabilityScore === null ? NO_DATA : scored(`${m.walkabilityScore}/100`, m.walkabilityScore, 'Based on nearby amenities'),
+    ch: m => m.walkabilityScore === undefined ? NO_DATA : m.walkabilityScore === null ? UNAVAILABLE : scored(`${m.walkabilityScore}/100`, m.walkabilityScore, 'Based on nearby amenities'),
     us: {
       keys: ['walk'],
       read: (d, err) => {
@@ -348,12 +358,13 @@ export const ROWS: RowDef[] = [
   {
     id: 'transit', section: 'daily', label: 'Transit Access',
     ch: m => {
-      if (m.transitScore === undefined || m.transitScore === null) return NO_DATA
+      if (m.transitScore === undefined) return NO_DATA
+      if (m.transitScore === null) return UNAVAILABLE
       // The score (distance and departure frequency) is what's ranked, so it's the value shown
       const t = m.transitCh
       return t?.available
         ? scored(`${m.transitScore}/100`, m.transitScore, `${n(t.stationCount, 'station')}${t.nearest ? ` · nearest ${t.nearest.name}` : ''}`)
-        : scored(`${m.transitScore}/100`, m.transitScore, `${n(m.transitCount, 'stop')} within 800 m`)
+        : osm(m.transitCount, c => scored(`${m.transitScore}/100`, m.transitScore, `${n(c, 'stop')} within 800 m`))
     },
     us: {
       keys: ['transit'],
@@ -369,7 +380,7 @@ export const ROWS: RowDef[] = [
   },
   {
     id: 'grocery', section: 'daily', label: 'Grocery Access', radiusDependent: true,
-    ch: m => m.groceryCount === undefined ? NOT_SAVED : scored(n(m.groceryCount, 'store'), m.groceryScore, `Within ${m.radius ?? 800} m`),
+    ch: m => osm(m.groceryCount, c => scored(n(c, 'store'), m.groceryScore, `Within ${m.radius ?? 800} m`)),
     us: {
       keys: ['food'],
       read: (d, err) => {
@@ -382,7 +393,7 @@ export const ROWS: RowDef[] = [
   },
   {
     id: 'school', section: 'daily', label: 'Schools Nearby', radiusDependent: true,
-    ch: m => m.schoolCount === undefined ? NOT_SAVED : scored(n(m.schoolCount, 'school'), m.schoolScore, `Within ${m.radius ?? 800} m`),
+    ch: m => osm(m.schoolCount, c => scored(n(c, 'school'), m.schoolScore, `Within ${m.radius ?? 800} m`)),
     us: {
       keys: ['schools'],
       read: (d, err) => {
@@ -395,20 +406,20 @@ export const ROWS: RowDef[] = [
   },
   {
     id: 'healthcare', section: 'daily', label: 'Healthcare Access', radiusDependent: true,
-    ch: m => m.healthcareCount === undefined ? NOT_SAVED : scored(`${m.healthcareCount} found`, m.healthcareScore, `Within ${m.radius ?? 800} m`),
+    ch: m => osm(m.healthcareCount, c => scored(`${c} found`, m.healthcareScore, `Within ${m.radius ?? 800} m`)),
   },
   {
     id: 'dining', section: 'daily', label: 'Dining & Cafes', radiusDependent: true,
     // More cafés isn't better for everyone: shown, not ranked
-    ch: m => m.diningCount === undefined ? NOT_SAVED : value(`${m.diningCount} found`, { sub: `Within ${m.radius ?? 800} m` }),
+    ch: m => osm(m.diningCount, c => value(`${c} found`, { sub: `Within ${m.radius ?? 800} m` })),
   },
   {
     id: 'parking', section: 'daily', label: 'Parking',
-    ch: m => m.parkingCount === undefined ? NOT_SAVED : value(`${m.parkingCount} found`, { sub: 'Within 400 m' }),
+    ch: m => osm(m.parkingCount, c => value(`${c} found`, { sub: 'Within 400 m' })),
   },
   {
     id: 'worship', section: 'daily', label: 'Places of Worship',
-    ch: m => m.worshipCount === undefined ? NOT_SAVED : value(`${m.worshipCount} found`, { sub: 'Within 1.6 km' }),
+    ch: m => osm(m.worshipCount, c => value(`${c} found`, { sub: 'Within 1.6 km' })),
   },
   {
     id: 'broadband', section: 'daily', label: 'Broadband (100 Mbps wired)',

@@ -1,5 +1,6 @@
 import { createClient } from './supabase'
 import { AddressMetrics, GeoLocation, SavedAddress, SavedUsArea } from './types'
+import { readStoredMetrics } from './metrics'
 import { boundingBox, distanceM, Permit, WATCH_RADIUS_M } from './permits'
 import { recentUsReport, type UsReportSnapshot } from './usReport'
 import { ALL_AREAS } from './neighborhoods'
@@ -16,7 +17,12 @@ export async function fetchSavedAddresses(): Promise<SavedAddress[]> {
     .order('created_at', { ascending: false })
 
   if (error) throw error
-  return data as SavedAddress[]
+  return (data as SavedAddress[]).map(readStored)
+}
+
+/** Reports stored before a failed lookup had its own state are corrected as they are read */
+function readStored(a: SavedAddress): SavedAddress {
+  return isSwissSaved(a) && a.metrics ? { ...a, metrics: readStoredMetrics(a.metrics) } : a
 }
 
 export type SwissSavedAddress = SavedAddress & { metrics: AddressMetrics }
@@ -153,7 +159,7 @@ export async function fetchSavedByIds(ids: string[]): Promise<SavedAddress[]> {
   const supabase = createClient()
   const { data, error } = await supabase.from('saved_addresses').select('*').in('id', ids)
   if (error) throw error
-  return data as SavedAddress[]
+  return (data as SavedAddress[]).map(readStored)
 }
 
 /** Replaces a saved US address's stored report */

@@ -15,7 +15,7 @@ import {
 } from '@/lib/savedAddresses'
 import { usStateByAbbr } from '@/lib/usStates'
 import UsResults from './UsResults'
-import { fetchFullMetrics } from '@/lib/metrics'
+import { fetchFullMetrics, losesOsmData } from '@/lib/metrics'
 import { AddressMetrics, SavedAddress } from '@/lib/types'
 import { ALL_AREAS, nearestNeighborhood } from '@/lib/neighborhoods'
 import AddressResults from './AddressResults'
@@ -124,6 +124,10 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
       // Saved areas share this list; only entries saved from an address search
       // carry risks, and a refresh keeps it that way
       const metrics = await fetchFullMetrics(saved.address, location, radius, saved.metrics.id, saved.metrics.risks !== undefined, flags.radon)
+      if (losesOsmData(saved.metrics, metrics)) {
+        setError("OpenStreetMap didn't answer, so the saved report was kept. Try again shortly.")
+        return
+      }
       await updateSavedAddressMetrics(saved.id, metrics)
       setAddresses(prev => prev.map(a => (a.id === saved.id ? { ...a, metrics } : a)))
     } catch (err) {
@@ -426,6 +430,12 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
               <p style={{ color: '#a0a0a0' }} className="text-xs">
                 Saved {new Date(saved.created_at).toLocaleDateString()}
               </p>
+
+              {saved.metrics.amenityStatus === 'error' && (
+                <p style={{ color: '#a0a0a0' }} className="text-xs">
+                  Walkability and amenities temporarily unavailable, and left out of the score. Refresh to load them.
+                </p>
+              )}
 
               {isMetricsIncomplete(saved.metrics) && (
                 <p
