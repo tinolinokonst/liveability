@@ -40,7 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-.claude
+# Claude Code: local settings and worktrees stay out, shared skills go in
+.claude/*
+!.claude/skills/
 
 # Local screenshots (e.g. for data-provider review), never committed
 /screenshots/
