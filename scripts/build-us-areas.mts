@@ -10,6 +10,10 @@
 // value already found (a source that fails again never erases one). Use it
 // when OpenStreetMap's Overpass was overloaded during the full build.
 //
+// FEMA's flood map can't be reached from every network. If flood zones come
+// back empty, run with FLOOD_FROM=https://liveability.live to use the live
+// site's own lookup (20 an hour per visitor, so --fill the rest later).
+//
 // Why these areas: AI Match needs a fixed pool to compare, like the Swiss
 // cities and districts. These are well-known, varied neighbourhoods in the
 // largest US metros people relocate to — dense transit cities, car-oriented
@@ -34,7 +38,7 @@ import { compositeScore } from '../lib/composite'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const AREAS: Array<{ name: string; city: string; anchor: string; address: string }> = [
-  { name: 'Park Slope', city: 'Brooklyn, New York', anchor: 'Brooklyn Public Library, Central', address: '10 Grand Army Plaza, Brooklyn, NY 11238' },
+  { name: 'Park Slope', city: 'Brooklyn, New York', anchor: 'Brooklyn Public Library, Park Slope', address: '431 6th Ave, Brooklyn, NY 11215' },
   { name: 'Upper West Side', city: 'Manhattan, New York', anchor: 'American Museum of Natural History', address: '200 Central Park West, New York, NY 10024' },
   { name: 'Astoria', city: 'Queens, New York', anchor: 'Museum of the Moving Image', address: '36-01 35th Ave, Astoria, NY 11106' },
   { name: 'Lincoln Park', city: 'Chicago', anchor: 'Lincoln Park Zoo', address: '2001 N Clark St, Chicago, IL 60614' },
@@ -51,7 +55,7 @@ const AREAS: Array<{ name: string; city: string; anchor: string; address: string
   { name: 'Back Bay', city: 'Boston', anchor: 'Boston Public Library, Central', address: '700 Boylston St, Boston, MA 02116' },
   { name: 'Central Square', city: 'Cambridge', anchor: 'Cambridge City Hall', address: '795 Massachusetts Ave, Cambridge, MA 02139' },
   { name: 'Jamaica Plain', city: 'Boston', anchor: 'Jamaica Plain Branch Library', address: '30 South St, Jamaica Plain, MA 02130' },
-  { name: 'Capitol Hill', city: 'Washington, DC', anchor: 'Library of Congress', address: '101 Independence Ave SE, Washington, DC 20540' },
+  { name: 'Capitol Hill', city: 'Washington, DC', anchor: 'Southeast Neighborhood Library', address: '403 7th St SE, Washington, DC 20003' },
   { name: 'Mount Pleasant', city: 'Washington, DC', anchor: 'Mount Pleasant Neighborhood Library', address: '3160 16th St NW, Washington, DC 20010' },
   { name: 'Clarendon / Ballston', city: 'Arlington, VA', anchor: 'Arlington Central Library', address: '1015 N Quincy St, Arlington, VA 22201' },
   { name: 'Downtown', city: 'Austin', anchor: 'Austin Central Library', address: '710 W Cesar Chavez St, Austin, TX 78701' },
@@ -76,6 +80,11 @@ if (!key || process.env.US_ENABLED !== 'true') {
 const countScore = (n: number, full: number) => Math.min(100, Math.round((n / full) * 100))
 const failures: string[] = []
 
+async function floodFrom(origin: string, lat: number, lng: number) {
+  const res = await fetch(`${origin}/api/us/risks?lat=${lat}&lng=${lng}`)
+  return res.ok ? (await res.json()).flood : null
+}
+
 async function build(area: (typeof AREAS)[number]) {
   const geo = await resolveAddress(area.address, key!)
   const hit = geo.results[0]
@@ -89,6 +98,9 @@ async function build(area: (typeof AREAS)[number]) {
     getUsBroadband(lat, lng), getUsAirQuality(lat, lng), getUsNoise(lat, lng), getUsSunlight(lat, lng), getUsRisks(lat, lng),
     getUsCommunity(lat, lng), getUsSafety(lat, lng), getUsRent(lat, lng),
   ])
+  if (risks.flood.status === 'error' && process.env.FLOOD_FROM) {
+    risks.flood = (await floodFrom(process.env.FLOOD_FROM, lat, lng)) ?? risks.flood
+  }
   const pm25 = air.annual.pollutants.find((p: { pollutant: string }) => p.pollutant === 'pm25')
   const score = computeUsScore({ air, walk, transit, food, schools, safety, sunlight, noise, risks })
   const penalty = score.penalties.reduce((s, p) => s + p.points, 0)
@@ -97,6 +109,7 @@ async function build(area: (typeof AREAS)[number]) {
     .filter(([, r]) => (r as { status: string }).status !== 'ok').map(([k]) => k)
   if (food.groceryStatus !== 'ok') missing.push('grocery')
   if (!pm25) missing.push('annual air')
+  if (risks.flood.status === 'error') missing.push('flood zone')
   if (missing.length) failures.push(`${label}: no ${missing.join(', ')}`)
 
   return {
@@ -155,7 +168,7 @@ if (FILL) {
   for (const a of (JSON.parse(readFileSync(OUT, 'utf8')) as { areas: Built[] }).areas) existing.set(`${a.name}|${a.city}`, a)
 }
 const hasGaps = (a: Built | undefined) =>
-  !a || a.rent === null || Object.values(a.scores).some(v => v === null) || a.facts.transitStopsHalfMile === null
+  !a || a.rent === null || a.facts.upwardMobilityPercentile === null || a.facts.medianHouseholdIncome === null || Object.values(a.scores).some(v => v === null) || a.facts.transitStopsHalfMile === null
 
 // The US score's weights by pool field (lib/usScore.ts), to re-score merged areas
 const WEIGHT: Record<string, number> = { airQuality: 0.18, walkability: 0.18, grocery: 0.08, transit: 0.08, schools: 0.05, safety: 0.10, sunlight: 0.05, quietness: 0.04 }
@@ -166,17 +179,22 @@ function merge(old: Built | undefined, fresh: Built): Built {
   const pick = <T extends Record<string, unknown>>(o: T, n: T) =>
     Object.fromEntries(Object.keys({ ...o, ...n }).map(k => [k, n[k] ?? o[k] ?? null])) as T
   const scores = pick(old.scores, fresh.scores)
+  // A flood lookup that failed this time mustn't drop the flood penalty found before
+  const penalty = fresh.facts.floodZone === null && old.facts.floodZone !== null ? old.penalty : fresh.penalty
   const parts = Object.entries(WEIGHT).map(([k, w]) => [scores[k as keyof typeof scores] as number | null, w] as [number | null, number])
   const enough = parts.filter(([v]) => v !== null).reduce((s, [, w]) => s + w, 0) >= 0.38
   return {
     ...fresh,
+    penalty,
     scores,
     facts: pick(old.facts, fresh.facts),
     rent: fresh.rent ?? old.rent,
-    liveabilityScore: enough ? Math.max(0, compositeScore(parts) - fresh.penalty) : fresh.liveabilityScore ?? old.liveabilityScore,
+    liveabilityScore: enough ? Math.max(0, compositeScore(parts) - penalty) : fresh.liveabilityScore ?? old.liveabilityScore,
   }
 }
 
+// An area whose anchor moved starts over: its old values describe another place
+for (const a of AREAS) if (existing.get(`${a.name}|${a.city}`)?.anchor !== a.anchor) existing.delete(`${a.name}|${a.city}`)
 const todo = FILL ? AREAS.filter(a => hasGaps(existing.get(`${a.name}|${a.city}`))) : AREAS
 if (FILL) console.log(`--fill: ${todo.length} of ${AREAS.length} areas have gaps`)
 const results = new Map<string, Built>()
