@@ -62,7 +62,7 @@ export function RetryButton({ source, label }: { source: string; label: string }
       >
         {busy ? 'Trying...' : 'Try again'}
       </button>
-      <span className="text-xs" style={{ color: '#a0a0a0' }} role="status">{!busy && note}</span>
+      <span className="text-note" style={{ color: '#a0a0a0' }} role="status">{!busy && note}</span>
     </span>
   )
 }

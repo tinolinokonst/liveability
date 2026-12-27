@@ -81,7 +81,7 @@ export default function Footer() {
                 <li key={href}>
                   <Link
                     href={href}
-                    className="text-[#a0a0a0] transition-colors hover:text-[#f97316]"
+                    className="text-[#a0a0a0] transition-colors hover:text-accent"
                   >
                     {label}
                   </Link>
@@ -102,7 +102,7 @@ export default function Footer() {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#a0a0a0] transition-colors hover:text-[#f97316]"
+                    className="text-[#a0a0a0] transition-colors hover:text-accent"
                   >
                     {label}
                   </a>
@@ -127,7 +127,7 @@ export default function Footer() {
                 href={USGS_NATIONAL_MAP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="transition-colors hover:text-[#f97316]"
+                className="transition-colors hover:text-accent"
               >
                 USGS The National Map
               </a>
@@ -136,7 +136,7 @@ export default function Footer() {
           {us && (
             <DataCenterAtlasCredit
               className="text-xs"
-              linkClassName="transition-colors hover:text-[#f97316]"
+              linkClassName="transition-colors hover:text-accent"
             />
           )}
         </div>

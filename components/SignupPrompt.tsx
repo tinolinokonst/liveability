@@ -23,6 +23,7 @@ import {
   type PendingAction,
   type SignupFeature,
 } from '@/lib/guest'
+import { ACCENT, MUTED } from '@/lib/colors'
 
 interface PromptCopy { title: string; body: string; icon: typeof Lock }
 
@@ -65,8 +66,8 @@ export function SignupButtons({ feature, next, pending, onNavigate }: { feature:
       <Link
         href={authHref('signup', target, feature)}
         onClick={() => go('signup')}
-        className="flex-1 flex items-center justify-center text-center px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-        style={{ backgroundColor: '#f97316' }}
+        className="flex-1 flex items-center justify-center text-center px-4 py-2.5 rounded-xl text-sm font-bold text-on-accent"
+        style={{ backgroundColor: ACCENT }}
       >
         Create free account
       </Link>
@@ -130,7 +131,7 @@ export function SignupPromptProvider({ guest, children }: { guest: boolean; chil
           {close => (
             <>
               <div className="flex items-start justify-between gap-3">
-                <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#f973161a', color: '#f97316' }}>
+                <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#f973161a', color: ACCENT }}>
                   <copy.icon size={17} />
                 </span>
                 <button onClick={close} aria-label="Close" className="p-1 rounded-lg transition-colors hover:bg-[#2a2a2a]" style={{ color: '#a0a0a0' }}>
@@ -143,7 +144,7 @@ export function SignupPromptProvider({ guest, children }: { guest: boolean; chil
               </div>
               <SignupButtons feature={prompt.feature} next={prompt.next} pending={prompt.pending} />
               {prompt.feature !== 'rate_limit' && (
-                <p className="text-xs text-center" style={{ color: '#6b6b6b' }}>Searching stays free without an account.</p>
+                <p className="text-xs text-center" style={{ color: MUTED }}>Searching stays free without an account.</p>
               )}
             </>
           )}

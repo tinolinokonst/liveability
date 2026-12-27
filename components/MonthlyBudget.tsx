@@ -7,6 +7,7 @@ import { AddressMetrics } from '@/lib/types'
 import { useHousehold, Household } from './HouseholdContext'
 import MetricInfoModal from './MetricInfoModal'
 import { SENSITIVE_BLOCK, SENSITIVE_TEXT } from '@/lib/analytics'
+import { ACCENT, MUTED, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
 
 export const INCOME_NOTE = 'Your income is used only to calculate this estimate and is never stored.'
 const EXCLUDED_NOTE = 'Estimate — pension contributions, deductions and your actual insurer not included.'
@@ -158,7 +159,7 @@ function Stepper({ label, value, min, max, onChange }: {
 }) {
   return (
     <div className="flex flex-col gap-1.5 min-w-0">
-      <span className="text-xs" style={{ color: '#a0a0a0' }}>{label}</span>
+      <span className="text-note" style={{ color: '#a0a0a0' }}>{label}</span>
       <div className="flex items-center rounded-xl overflow-hidden" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
         <button
           type="button"
@@ -216,10 +217,10 @@ export function HouseholdForm({ onEdit, currency = 'CHF' }: { onEdit?: () => voi
   return (
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs" style={{ color: '#a0a0a0' }}>Gross annual household income</span>
+        <span className="text-note" style={{ color: '#a0a0a0' }}>Gross annual household income</span>
         {/* Blocked from session replay outright (not just masked), so not even
             the number of digits typed is recorded */}
-        <div className={`flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-[#f97316] ${SENSITIVE_BLOCK}`} style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
+        <div className={`flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-accent ${SENSITIVE_BLOCK}`} style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
           <span className="text-sm shrink-0" style={{ color: '#a0a0a0' }}>{currency === 'USD' ? '$' : 'CHF'}</span>
           <input
             type="text"
@@ -231,13 +232,13 @@ export function HouseholdForm({ onEdit, currency = 'CHF' }: { onEdit?: () => voi
             aria-label={`Gross annual household income in ${currency}`}
             className="flex-1 min-w-0 bg-transparent px-2 h-11 text-base text-white outline-none"
           />
-          <span className="text-xs shrink-0" style={{ color: '#6b6b6b' }}>/ year</span>
+          <span className="text-note shrink-0" style={{ color: MUTED }}>/ year</span>
         </div>
       </label>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="col-span-2 sm:col-span-1 flex flex-col gap-1.5">
-          <span className="text-xs" style={{ color: '#a0a0a0' }}>{currency === 'USD' ? 'Filing status' : 'Status'}</span>
+          <span className="text-note" style={{ color: '#a0a0a0' }}>{currency === 'USD' ? 'Filing status' : 'Status'}</span>
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }} role="radiogroup" aria-label={currency === 'USD' ? 'Filing status' : 'Marital status'}>
             {(['single', 'married'] as const).map(s => (
               <button
@@ -247,7 +248,7 @@ export function HouseholdForm({ onEdit, currency = 'CHF' }: { onEdit?: () => voi
                 aria-checked={household.status === s}
                 onClick={() => onStatus(s)}
                 className="h-9 rounded-lg text-sm font-semibold capitalize transition-colors"
-                style={household.status === s ? { backgroundColor: '#f97316', color: 'white' } : { color: '#a0a0a0' }}
+                style={household.status === s ? { backgroundColor: ACCENT, color: ON_ACCENT } : { color: '#a0a0a0' }}
               >
                 {s}
               </button>
@@ -258,7 +259,7 @@ export function HouseholdForm({ onEdit, currency = 'CHF' }: { onEdit?: () => voi
         <Stepper label="Children" value={household.children} min={0} max={10} onChange={children => setHousehold({ children })} />
       </div>
 
-      <p className="text-xs" style={{ color: '#6b6b6b' }}>{INCOME_NOTE}</p>
+      <p className="text-note" style={{ color: MUTED }}>{INCOME_NOTE}</p>
     </div>
   )
 }
@@ -276,7 +277,7 @@ function Line({ label, value, sub, subWarn, strong }: { label: string; value: st
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <div className="min-w-0">
         <p className={`text-sm ${strong ? 'text-white font-semibold' : ''}`} style={strong ? undefined : { color: '#a0a0a0' }}>{label}</p>
-        {sub && <p className="text-xs" style={{ color: subWarn ? '#f59e0b' : '#6b6b6b' }}>{sub}</p>}
+        {sub && <p className="text-note" style={{ color: subWarn ? '#f59e0b' : MUTED }}>{sub}</p>}
       </div>
       <p className={`text-sm tabular-nums shrink-0 ${strong ? 'text-white font-semibold' : 'text-white'}`}>{value}</p>
     </div>
@@ -326,7 +327,7 @@ function BudgetDetail({ b, household }: { b: MonthlyBudget; household: Household
       <ul style={{ paddingLeft: '1rem', listStyleType: 'disc' }} className="flex flex-col gap-1">
         {b.assumptions.map(a => <li key={a}>{a}</li>)}
       </ul>
-      <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}>
+      <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}>
         {EXCLUDED_NOTE}
       </div>
     </>
@@ -369,7 +370,7 @@ export function MonthlyBudgetCard({ metrics }: { metrics: AddressMetrics }) {
           {(state.status === 'loading' || state.status === 'idle') && <BudgetSkeleton />}
 
           {state.status === 'error' && (
-            <p className="text-sm" style={{ color: '#ef4444' }}>{state.message}</p>
+            <p className="text-sm" style={{ color: POOR_TEXT }}>{state.message}</p>
           )}
 
           {state.status === 'ok' && (
@@ -381,7 +382,7 @@ export function MonthlyBudgetCard({ metrics }: { metrics: AddressMetrics }) {
                   type="button"
                   onClick={() => setShowDetail(true)}
                   className="text-2xl sm:text-3xl font-black tabular-nums rounded-lg px-2 -mr-2 transition-colors hover:bg-[#f973161a]"
-                  style={{ color: state.budget.leftMonthly < 0 ? '#ef4444' : '#f97316' }}
+                  style={{ color: state.budget.leftMonthly < 0 ? POOR_TEXT : ACCENT }}
                   title="See the full breakdown"
                 >
                   {formatChf(state.budget.leftMonthly)}
@@ -394,12 +395,12 @@ export function MonthlyBudgetCard({ metrics }: { metrics: AddressMetrics }) {
 
       {hasIncome && (
         <div className="flex items-center justify-between gap-2 pt-1">
-          <p className="text-xs truncate" style={{ color: '#6b6b6b' }}>{householdSummary(household)}</p>
+          <p className="text-note truncate" style={{ color: MUTED }}>{householdSummary(household)}</p>
           <button
             type="button"
             onClick={() => setEditing(e => !e)}
             className="text-xs font-semibold flex items-center gap-1 shrink-0 px-2 py-1.5 rounded-lg"
-            style={{ color: '#f97316' }}
+            style={{ color: ACCENT }}
             aria-expanded={editing}
           >
             <Pencil size={12} /> {editing ? 'Done' : 'Edit household'}
@@ -410,7 +411,7 @@ export function MonthlyBudgetCard({ metrics }: { metrics: AddressMetrics }) {
       {/* Stays open while in use: the first digit typed must not collapse it */}
       {editing || !hasIncome
         ? <HouseholdForm onEdit={() => setEditing(true)} />
-        : <p className="text-xs" style={{ color: '#6b6b6b' }}>{INCOME_NOTE}</p>}
+        : <p className="text-note" style={{ color: MUTED }}>{INCOME_NOTE}</p>}
 
       {showDetail && state.status === 'ok' && (
         <MetricInfoModal
@@ -480,7 +481,7 @@ export function BudgetComparison({ addresses, accents }: { addresses: AddressMet
           <Wallet size={14} /> Monthly Budget
         </span>
         {!!household.grossIncome && (
-          <button type="button" onClick={() => setEditing(e => !e)} className="text-xs font-semibold flex items-center gap-1 px-2 py-1.5 rounded-lg" style={{ color: '#f97316' }} aria-expanded={editing}>
+          <button type="button" onClick={() => setEditing(e => !e)} className="text-xs font-semibold flex items-center gap-1 px-2 py-1.5 rounded-lg" style={{ color: ACCENT }} aria-expanded={editing}>
             <Pencil size={12} /> {editing ? 'Done' : 'Edit household'}
           </button>
         )}
@@ -495,14 +496,14 @@ export function BudgetComparison({ addresses, accents }: { addresses: AddressMet
       {!!household.grossIncome && (
         <>
           {headline && (
-            <p className="text-base sm:text-lg font-bold leading-snug" style={{ color: headline.tie ? 'white' : '#f97316' }}>
+            <p className="text-base sm:text-lg font-bold leading-snug" style={{ color: headline.tie ? 'white' : ACCENT }}>
               {headline.tie
                 ? `About the same left over everywhere (within ${formatChf(COMPARE_TIE_CHF)}/month)`
                 : `${formatChf(headline.diff)}/month more left over in ${headline.best} than in ${headline.worst}`}
             </p>
           )}
           {beforeRent && (
-            <p className="text-xs leading-relaxed -mt-1" style={{ color: '#f59e0b' }}>
+            <p className="text-sm leading-relaxed -mt-1" style={{ color: '#f59e0b' }}>
               No rent data for {placeholderRent.join(' or ')}; its rent is a placeholder from the nearest covered
               area. Before rent, {beforeRent.tie
                 ? 'the addresses are about the same'
@@ -513,14 +514,14 @@ export function BudgetComparison({ addresses, accents }: { addresses: AddressMet
             {addresses.map((addr, i) => {
               const s = states[i]
               const isBest = s.status === 'ok' && bestLeft !== null && s.budget.leftMonthly === bestLeft && !headline?.tie
-              const edge = isBest ? '#f97316' : '#2a2a2a'
+              const edge = isBest ? ACCENT : '#2a2a2a'
               return (
                 <button
                   key={addr.id}
                   type="button"
                   disabled={s.status !== 'ok'}
                   onClick={() => setOpen(i)}
-                  className="rounded-xl p-3 text-left flex flex-col gap-1 min-w-0 transition-colors enabled:hover:border-[#f97316]"
+                  className="rounded-xl p-3 text-left flex flex-col gap-1 min-w-0 transition-colors enabled:hover:border-accent"
                   // Longhands only: mixing `border` with `borderLeft` mis-renders when isBest changes
                   style={{
                     backgroundColor: '#0f0f0f',
@@ -532,18 +533,18 @@ export function BudgetComparison({ addresses, accents }: { addresses: AddressMet
                     borderLeftColor: accents[i],
                   }}
                 >
-                  <span className="text-xs font-semibold truncate" style={{ color: accents[i] }}>{labels[i]}</span>
+                  <span className="text-note font-semibold truncate" style={{ color: accents[i] }}>{labels[i]}</span>
                   {s.status === 'ok' ? (
                     <>
-                      <span className="text-lg sm:text-xl font-black tabular-nums" style={{ color: s.budget.leftMonthly < 0 ? '#ef4444' : 'white' }}>
+                      <span className="text-lg sm:text-xl font-black tabular-nums" style={{ color: s.budget.leftMonthly < 0 ? POOR_TEXT : 'white' }}>
                         {formatChf(s.budget.leftMonthly)}
                       </span>
-                      <span className="text-[11px] leading-snug" style={{ color: '#6b6b6b' }}>
+                      <span className="text-note leading-snug" style={{ color: MUTED }}>
                         left / month · tax {formatChf(s.budget.tax.monthly)} · health {formatChf(s.budget.health.monthly)} · rent {formatChf(s.budget.rent.monthly)}
                       </span>
                     </>
                   ) : s.status === 'error' ? (
-                    <span className="text-xs" style={{ color: '#ef4444' }}>{s.message}</span>
+                    <span className="text-note" style={{ color: POOR_TEXT }}>{s.message}</span>
                   ) : (
                     <span className="h-6 w-24 rounded animate-pulse" style={{ backgroundColor: '#2a2a2a' }} />
                   )}
@@ -558,7 +559,7 @@ export function BudgetComparison({ addresses, accents }: { addresses: AddressMet
           collapses it nor remounts the input (which would drop focus) */}
       {editing || !household.grossIncome
         ? <HouseholdForm onEdit={() => setEditing(true)} />
-        : <p className="text-xs" style={{ color: '#6b6b6b' }}>{householdSummary(household)} · {INCOME_NOTE}</p>}
+        : <p className="text-note" style={{ color: MUTED }}>{householdSummary(household)} · {INCOME_NOTE}</p>}
 
       {open !== null && states[open]?.status === 'ok' && (
         <MetricInfoModal

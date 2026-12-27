@@ -5,12 +5,12 @@ import Link from 'next/link'
 import { Link2 } from 'lucide-react'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
 import type { OwnSharedLink } from '@/lib/sharedReports'
+import { MUTED, POOR_TEXT } from '@/lib/colors'
 
 // The signed-in user's own share links (/r/<id>), on the Saved tab, each with a
 // Delete button. Listing and deleting go through /api/share, which checks the
 // session server side: a user only ever sees and deletes links they made.
 
-const MUTED = '#a0a0a0'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -57,7 +57,7 @@ export default function SharedLinks() {
       </p>
 
       {error && (
-        <div className="rounded-xl px-4 py-3 mb-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+        <div className="rounded-xl px-4 py-3 mb-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}
         </div>
       )}
@@ -97,7 +97,7 @@ export default function SharedLinks() {
                 onClick={() => handleDelete(link.id)}
                 disabled={deletingId === link.id}
                 className="px-3 py-1.5 text-xs rounded-lg font-semibold transition-all disabled:opacity-50"
-                style={{ backgroundColor: '#2a2a2a', color: '#ef4444', border: '1px solid #3a3a3a' }}
+                style={{ backgroundColor: '#2a2a2a', color: POOR_TEXT, border: '1px solid #3a3a3a' }}
               >
                 {deletingId === link.id ? 'Deleting...' : 'Delete'}
               </button>

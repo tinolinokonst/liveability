@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import { usEnabled } from "@/lib/flags";
 import { coverageName, pageMetadata } from "@/lib/seo";
+import { MUTED } from '@/lib/colors'
 
 // A function rather than a constant so the coverage follows US_ENABLED
 export async function generateMetadata(): Promise<Metadata> {
@@ -73,7 +74,7 @@ export default function AboutPage() {
           incomplete, we say so rather than guess.
         </p>
 
-        <p className="text-sm" style={{ color: '#6b6b6b' }}>
+        <p className="text-sm" style={{ color: MUTED }}>
           Liveability is a tool to inform your decision, not make it for you.
           Always confirm the facts that matter most to you before signing a
           lease or buying a home.

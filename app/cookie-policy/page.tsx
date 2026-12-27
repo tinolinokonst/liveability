@@ -20,7 +20,7 @@ export default function CookiePolicyPage() {
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold tracking-tight text-white">Cookie Policy</h1>
-        <p className="mt-2 text-sm text-[#6b6b6b]">Last updated: November 26, 2026</p>
+        <p className="mt-2 text-sm text-muted">Last updated: November 26, 2026</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -73,7 +73,7 @@ export default function CookiePolicyPage() {
                     experience cannot work without it
                   </dd>
                 </dl>
-                <p className="text-xs pt-1" style={{ color: "#6b6b6b" }}>
+                <p className="text-xs pt-1" style={{ color: "#a0a0a0" }}>
                   If the value is large your browser may show it split across numbered
                   parts (<code>…auth-token.0</code>, <code>…auth-token.1</code>). That is
                   one cookie, chunked.

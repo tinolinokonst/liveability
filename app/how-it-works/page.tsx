@@ -21,6 +21,7 @@ import SiteHeader from '@/components/SiteHeader'
 import { useFeatureFlags } from '@/components/FeatureFlags'
 import BackgroundDecor from '@/components/BackgroundDecor'
 import Reveal from '@/components/Reveal'
+import { ACCENT } from '@/lib/colors'
 
 const METHODOLOGY = [
   {
@@ -179,7 +180,7 @@ export default function HowItWorks() {
             className="text-6xl sm:text-7xl lg:text-8xl font-black text-white leading-[0.95] mb-8 tracking-tight"
           >
             Real data,<br />
-            not <span style={{ color: '#f97316' }}>guesswork</span>.
+            not <span style={{ color: ACCENT }}>guesswork</span>.
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 24 }}
@@ -251,7 +252,7 @@ export default function HowItWorks() {
                 />
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#f973161a' }}>
-                    <Database size={22} style={{ color: '#f97316' }} />
+                    <Database size={22} style={{ color: ACCENT }} />
                   </div>
                   <h3 className="text-white font-bold text-lg">Liveability</h3>
                 </div>
@@ -311,13 +312,13 @@ export default function HowItWorks() {
                   >
                     <div
                       className="shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-black relative z-10"
-                      style={{ backgroundColor: '#f973161a', color: '#f97316', border: '1px solid #f9731633' }}
+                      style={{ backgroundColor: '#f973161a', color: ACCENT, border: '1px solid #f9731633' }}
                     >
                       {i + 1}
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1.5">
-                        <m.icon size={18} style={{ color: '#f97316' }} />
+                        <m.icon size={18} style={{ color: ACCENT }} />
                         <h3 className="text-white font-bold text-base">{m.title}</h3>
                       </div>
                       <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed">{m.desc}</p>
@@ -339,7 +340,7 @@ export default function HowItWorks() {
               {METHODOLOGY_US.map((m, i) => (
                 <Reveal key={m.title} delay={i * 0.08}>
                   <motion.div className="rounded-2xl p-6 flex gap-4 items-start" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }} {...cardHover}>
-                    <m.icon size={18} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                    <m.icon size={18} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                     <div className="flex-1">
                       <h3 className="text-white font-bold text-base mb-1.5">{m.title}</h3>
                       <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed">{m.desc}</p>
@@ -362,7 +363,7 @@ export default function HowItWorks() {
                 <h3 className="text-white font-bold text-base">Swiss addresses</h3>
               )}
               <div className="flex items-start gap-4">
-                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Amenity scores</span> (grocery, transit, parks,
                   schools, healthcare, dining, libraries, banks, worship, parking) are based on how many
@@ -372,7 +373,7 @@ export default function HowItWorks() {
                 </p>
               </div>
               <div className="flex items-start gap-4">
-                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Air quality</span> compares modeled pollutant
                   concentrations (PM2.5, PM10, NO₂, ozone) against Swiss legal limit values — an index of 50
@@ -380,7 +381,7 @@ export default function HowItWorks() {
                 </p>
               </div>
               <div className="flex items-start gap-4">
-                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Safety score</span> is inverse to the canton&apos;s
                   offence rate per 1,000 residents in the FSO Police Crime Statistics — fewer offences means a
@@ -388,7 +389,7 @@ export default function HowItWorks() {
                 </p>
               </div>
               <div className="flex items-start gap-4">
-                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   <span className="text-white font-semibold">Liveability Score</span> is a weighted average of
                   eleven metrics: air quality, walkability, grocery, transit, green space, schools, healthcare,
@@ -400,7 +401,7 @@ export default function HowItWorks() {
                 <>
                   <h3 className="text-white font-bold text-base pt-2">US addresses</h3>
                   <div className="flex items-start gap-4">
-                    <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                    <Calculator size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                     <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                       <span className="text-white font-semibold">Liveability Score</span> uses the same method and
                       the Swiss weights for the eight metrics both countries share: air quality (EPA AQI),
@@ -414,7 +415,7 @@ export default function HowItWorks() {
                 </>
               )}
               <div className="flex items-start gap-4">
-                <Link2 size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                <Link2 size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                 <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                   Scores are a quick summary, but the underlying raw numbers — counts, distances,
                   AQI readings, incident totals — are always visible and clickable for full detail.
@@ -437,7 +438,7 @@ export default function HowItWorks() {
                   style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
                   {...cardHover}
                 >
-                  <RefreshCw size={20} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                  <RefreshCw size={20} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                   <div>
                     <h3 className="text-white font-bold text-sm mb-1.5">{f.title}</h3>
                     <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed">{f.desc}</p>
@@ -453,7 +454,7 @@ export default function HowItWorks() {
           <Reveal>
             <h2 className="text-4xl sm:text-5xl font-black text-white mb-10 tracking-tight">Privacy</h2>
             <motion.div className="rounded-2xl p-6 sm:p-8 flex gap-4" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }} {...cardHover}>
-              <Lock size={22} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+              <Lock size={22} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
               <p style={{ color: '#a0a0a0' }} className="text-sm sm:text-base leading-relaxed">
                 Addresses you save are tied to your account only — they&apos;re never shared or sold.
                 You can delete any saved address at any time.
@@ -466,7 +467,7 @@ export default function HowItWorks() {
         <section className="pb-16">
           <Reveal>
             <div className="flex items-center gap-3 mb-10">
-              <Clock size={28} style={{ color: '#f97316' }} />
+              <Clock size={28} style={{ color: ACCENT }} />
               <h2 className="text-4xl sm:text-5xl font-black text-white tracking-tight">FAQ</h2>
             </div>
           </Reveal>

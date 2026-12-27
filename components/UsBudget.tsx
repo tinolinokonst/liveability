@@ -8,6 +8,7 @@ import { BUDGET_DEBOUNCE_MS, BudgetSkeleton, HouseholdForm, INCOME_NOTE, useRese
 import MetricInfoModal from './MetricInfoModal'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
 import { usd } from '@/lib/usMetrics'
+import { ACCENT, MUTED, POOR_TEXT } from '@/lib/colors'
 
 // The US counterpart of MonthlyBudgetCard (components/MonthlyBudget.tsx), with
 // the same privacy rules: the household lives in HouseholdContext (this tab
@@ -32,7 +33,7 @@ function Line({ label, value, sub, strong }: { label: string; value: string; sub
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <div className="min-w-0">
         <p className={`text-sm ${strong ? 'text-white font-semibold' : ''}`} style={strong ? undefined : { color: '#a0a0a0' }}>{label}</p>
-        {sub && <p className="text-xs" style={{ color: '#6b6b6b' }}>{sub}</p>}
+        {sub && <p className="text-note" style={{ color: MUTED }}>{sub}</p>}
       </div>
       <p className={`text-sm tabular-nums shrink-0 ${strong ? 'text-white font-semibold' : 'text-white'}`}>{value}</p>
     </div>
@@ -82,12 +83,12 @@ function Detail({ b, household }: { b: UsMonthlyBudget; household: Household }) 
       {b.stateCaveats.length > 0 && (
         <>
           <p className="font-semibold text-white">{b.state} rules this estimate leaves out</p>
-          <ul style={{ paddingLeft: '1rem', listStyleType: 'disc' }} className="flex flex-col gap-1 text-xs">
+          <ul style={{ paddingLeft: '1rem', listStyleType: 'disc' }} className="flex flex-col gap-1 text-note">
             {b.stateCaveats.map(c => <li key={c}>{c}</li>)}
           </ul>
         </>
       )}
-      <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}>
+      <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}>
         {US_BUDGET_DISCLAIMER} Pre-tax savings, other deductions and credits, and local taxes can change it considerably.
       </div>
     </>
@@ -153,7 +154,7 @@ export function UsMonthlyBudgetCard({ lat, lng }: { lat: number; lng: number }) 
       {hasIncome && (
         <div ref={reserved.ref} className="flex flex-col gap-3" style={{ minHeight: reserved.minHeight }} aria-busy={state.status !== 'ok' && state.status !== 'error'}>
           {(state.status === 'loading' || state.status === 'idle') && <BudgetSkeleton />}
-          {state.status === 'error' && <p className="text-sm" style={{ color: '#ef4444' }}>{state.message}</p>}
+          {state.status === 'error' && <p className="text-sm" style={{ color: POOR_TEXT }}>{state.message}</p>}
           {state.status === 'ok' && (
             <>
               <Lines b={state.budget} />
@@ -163,7 +164,7 @@ export function UsMonthlyBudgetCard({ lat, lng }: { lat: number; lng: number }) 
                   type="button"
                   onClick={() => setShowDetail(true)}
                   className="text-2xl sm:text-3xl font-black tabular-nums rounded-lg px-2 -mr-2 transition-colors hover:bg-[#f973161a]"
-                  style={{ color: state.budget.leftMonthly < 0 ? '#ef4444' : '#f97316' }}
+                  style={{ color: state.budget.leftMonthly < 0 ? POOR_TEXT : ACCENT }}
                   title="See the full breakdown"
                 >
                   {usd(state.budget.leftMonthly)}
@@ -176,15 +177,15 @@ export function UsMonthlyBudgetCard({ lat, lng }: { lat: number; lng: number }) 
 
       {hasIncome && (
         <div className="flex items-center justify-between gap-2 pt-1">
-          <p className="text-xs truncate" style={{ color: '#6b6b6b' }}>{summary(household)}</p>
-          <button type="button" onClick={() => setEditing(e => !e)} className="text-xs font-semibold flex items-center gap-1 shrink-0 px-2 py-1.5 rounded-lg" style={{ color: '#f97316' }} aria-expanded={editing}>
+          <p className="text-note truncate" style={{ color: MUTED }}>{summary(household)}</p>
+          <button type="button" onClick={() => setEditing(e => !e)} className="text-xs font-semibold flex items-center gap-1 shrink-0 px-2 py-1.5 rounded-lg" style={{ color: ACCENT }} aria-expanded={editing}>
             <Pencil size={12} /> {editing ? 'Done' : 'Edit household'}
           </button>
         </div>
       )}
       {editing || !hasIncome
         ? <HouseholdForm currency="USD" onEdit={() => setEditing(true)} />
-        : <p className="text-xs" style={{ color: '#6b6b6b' }}>{INCOME_NOTE} {US_BUDGET_DISCLAIMER}</p>}
+        : <p className="text-note" style={{ color: MUTED }}>{INCOME_NOTE} {US_BUDGET_DISCLAIMER}</p>}
 
       {showDetail && state.status === 'ok' && (
         <MetricInfoModal

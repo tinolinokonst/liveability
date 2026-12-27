@@ -8,12 +8,13 @@ import { CrimeIncidentLocation, NearestAmenity, NearestEssentialItem, NearestEss
 import { formatDistance } from '@/lib/format'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import Modal from './motion/Modal'
+import { ACCENT } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
 const POLYGON_METRIC_COLOR: Partial<Record<MetricKey, string>> = {
   green:      '#22c55e',
-  grocery:    '#f97316',
+  grocery:    ACCENT,
   healthcare: '#ef4444',
   school:     '#3b82f6',
   library:    '#8b5cf6',
@@ -79,7 +80,7 @@ export function nearestFromEssentials(
 const AQI_LEGEND = [
   { color: '#22c55e', category: 'Good', label: 'Good' },
   { color: '#eab308', category: 'Moderate', label: 'Moderate' },
-  { color: '#f97316', category: 'Unhealthy for Sensitive Groups', label: 'Unhealthy (sensitive)' },
+  { color: ACCENT, category: 'Unhealthy for Sensitive Groups', label: 'Unhealthy (sensitive)' },
   { color: '#ef4444', category: 'Unhealthy', label: 'Unhealthy' },
   { color: '#a855f7', category: 'Very Unhealthy', label: 'Very unhealthy' },
   { color: '#7f1d1d', category: 'Hazardous', label: 'Hazardous' },
@@ -139,10 +140,10 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
           <div>
             <h3 id={titleId} className="text-white font-bold text-lg">{title ?? info.label}</h3>
             {value !== undefined && (
-              <p className="text-2xl font-bold mt-1" style={{ color: '#f97316' }}>{value}</p>
+              <p className="text-2xl font-bold mt-1" style={{ color: ACCENT }}>{value}</p>
             )}
             {score !== undefined && (
-              <p style={{ color: '#a0a0a0' }} className="text-xs mt-0.5">Score: {score}/100</p>
+              <p style={{ color: '#a0a0a0' }} className="text-note mt-0.5">Score: {score}/100</p>
             )}
           </div>
           <button
@@ -187,7 +188,7 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
             centerLabel="Your address"
             incidents={crimeIncidents}
             legend={[
-              { color: '#f97316', label: 'Your address' },
+              { color: ACCENT, label: 'Your address' },
               { color: '#ef4444', label: 'Reported incident' },
             ]}
           />
@@ -207,7 +208,7 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
                 distanceKm: nearestEssential!.distanceKm,
               } : undefined}
               legend={[
-                { color: '#f97316', label: 'Your address' },
+                { color: ACCENT, label: 'Your address' },
                 ...(!placesEmpty ? (() => {
                   const polygonColor = POLYGON_METRIC_COLOR[metricKey]
                   const label = metricKey === 'walkability' ? 'Nearby amenities' : `Nearby ${amenityNoun}`
@@ -223,7 +224,7 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
             />
             {showNearestOutside && (
               <div
-                className="rounded-xl px-3 py-2.5 text-xs leading-relaxed"
+                className="rounded-xl px-3 py-2.5 text-sm leading-relaxed"
                 style={{ backgroundColor: '#2a2a2a' }}
               >
                 <span style={{ color: '#a0a0a0' }}>
@@ -243,12 +244,12 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
         <div className="pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid #2a2a2a' }}>
           {sources ? (
             <>
-              <p style={{ color: '#a0a0a0' }} className="text-xs">Sources:</p>
-              <ul className="flex flex-col gap-1 text-xs" style={{ color: '#a0a0a0' }}>
+              <p style={{ color: '#a0a0a0' }} className="text-note">Sources:</p>
+              <ul className="flex flex-col gap-1 text-note" style={{ color: '#a0a0a0' }}>
                 {sources.map(s => (
                   <li key={s.label}>
                     {s.url ? (
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>
+                      <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>
                         {s.label}
                       </a>
                     ) : s.label}
@@ -257,14 +258,14 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
               </ul>
             </>
           ) : (
-            <p style={{ color: '#a0a0a0' }} className="text-xs">
+            <p style={{ color: '#a0a0a0' }} className="text-note">
               Source:{' '}
               <a
                 href={info.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline"
-                style={{ color: '#f97316' }}
+                style={{ color: ACCENT }}
               >
                 {info.source}
               </a>

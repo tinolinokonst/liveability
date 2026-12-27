@@ -10,8 +10,9 @@ import { BudgetComparison } from './MonthlyBudget'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { hasFailedSource, missingMetrics } from '@/lib/metrics'
 import { createClient } from '@/lib/supabase'
+import { ACCENT } from '@/lib/colors'
 
-const ACCENT_COLORS = ['#f97316', '#3b82f6', '#a855f7']
+const ACCENT_COLORS = [ACCENT, '#3b82f6', '#a855f7']
 
 const METRICS: Array<{
   key: keyof Pick<AddressMetrics,
@@ -206,7 +207,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
                       role={clickable ? 'button' : undefined}
                       title={clickable ? `View ${metric.label} details for Address ${String.fromCharCode(65 + i)}` : undefined}
                     >
-                      <span className="text-sm font-bold" style={{ color: isWinner ? '#f97316' : 'white' }}>
+                      <span className="text-sm font-bold" style={{ color: isWinner ? ACCENT : 'white' }}>
                         {val}
                       </span>
                       <div className="flex-1 min-w-0 h-1 rounded-full" style={{ backgroundColor: '#2a2a2a' }}>
@@ -215,7 +216,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
                           style={{ width: `${val}%`, backgroundColor: color }}
                         />
                       </div>
-                      {isWinner && <Star size={12} fill="#f97316" className="shrink-0" style={{ color: '#f97316' }} />}
+                      {isWinner && <Star size={12} fill="#f97316" className="shrink-0" style={{ color: ACCENT }} />}
                     </div>
                   )
                 })}
@@ -247,7 +248,7 @@ export default function AddressCompare({ addresses, onRemove }: AddressComparePr
               {missingMetrics(addr).length > 0 && (
                 <p style={{ color: '#a0a0a0' }} className="text-xs">without {missingMetrics(addr).map(x => x.label).join(', ')}</p>
               )}
-              <p className="text-xs mt-2 font-medium" style={{ color: '#f97316' }}>
+              <p className="text-xs mt-2 font-medium" style={{ color: ACCENT }}>
                 {wins} metric{wins !== 1 ? 's' : ''} won
               </p>
             </div>

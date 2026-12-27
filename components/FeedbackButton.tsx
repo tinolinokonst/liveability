@@ -5,6 +5,7 @@ import { MessageSquare, Send, X, Check } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { submitFeedback, MAX_FEEDBACK_LENGTH } from '@/lib/feedback'
 import { panelMotion } from './motion'
+import { ACCENT } from '@/lib/colors'
 
 type Status = 'idle' | 'sending' | 'sent' | 'error'
 
@@ -84,7 +85,7 @@ export default function FeedbackButton({ userId, page }: Props) {
 
           {status === 'sent' ? (
             <div className="flex items-center gap-2 py-6 justify-center text-sm" style={{ color: '#a0a0a0' }}>
-              <Check size={14} style={{ color: '#f97316' }} />
+              <Check size={14} style={{ color: ACCENT }} />
               Thanks — your feedback was sent.
             </div>
           ) : (
@@ -99,7 +100,7 @@ export default function FeedbackButton({ userId, page }: Props) {
                 placeholder="Something broken, missing, or confusing? Tell us."
                 rows={4}
                 disabled={status === 'sending'}
-                className="w-full px-3 py-2.5 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-[#f97316] resize-none disabled:opacity-50"
+                className="w-full px-3 py-2.5 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent resize-none disabled:opacity-50"
                 style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
               />
               {status === 'error' && (
@@ -114,8 +115,8 @@ export default function FeedbackButton({ userId, page }: Props) {
                 <button
                   type="submit"
                   disabled={!message.trim() || tooLong || status === 'sending'}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ backgroundColor: '#f97316' }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-on-accent transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ backgroundColor: ACCENT }}
                 >
                   {status === 'sending' ? (
                     <>

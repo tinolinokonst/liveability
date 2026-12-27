@@ -6,6 +6,7 @@ import { capture } from '@/lib/analytics'
 import { motion } from 'framer-motion'
 import { useStartHref } from '@/components/FeatureFlags'
 import { createClient } from '@/lib/supabase'
+import { ACCENT } from '@/lib/colors'
 
 export default function SiteHeader() {
   const startHref = useStartHref()
@@ -68,8 +69,8 @@ export default function SiteHeader() {
           {loading ? null : userEmail ? (
             <Link
               href="/dashboard"
-              className="text-sm px-3 sm:px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90"
-              style={{ backgroundColor: '#f97316' }}
+              className="text-sm px-3 sm:px-4 py-2 rounded-lg font-semibold text-on-accent transition-all hover:opacity-90"
+              style={{ backgroundColor: ACCENT }}
             >
               Dashboard
             </Link>
@@ -85,8 +86,8 @@ export default function SiteHeader() {
               <Link
                 href={startHref}
                 onClick={() => capture('landing_cta_clicked', { cta: 'header' })}
-                className="text-sm px-3 sm:px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90"
-                style={{ backgroundColor: '#f97316' }}
+                className="text-sm px-3 sm:px-4 py-2 rounded-lg font-semibold text-on-accent transition-all hover:opacity-90"
+                style={{ backgroundColor: ACCENT }}
               >
                 Get started
               </Link>

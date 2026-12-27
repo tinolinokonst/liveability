@@ -24,6 +24,7 @@ import type {
   UsWeatherResult,
 } from './types'
 import { DATA_CENTER_RADIUS_MILES, EMPTY_COUNTS, type UsDataCentersResult } from './dataCenters'
+import { MUTED } from './colors'
 
 async function getJson<T>(path: string, lat: number, lng: number, fallback: T): Promise<T> {
   try {
@@ -97,7 +98,7 @@ export const SAFETY_LEVEL_LABEL = 'City/agency level, not address level'
 // ─── wording ─────────────────────────────────────────────────────────────────
 
 export const UNAVAILABLE = 'Temporarily unavailable'
-export const MUTED = '#a0a0a0'
+export { MUTED }
 
 export const POLLUTANT_LABEL: Record<'pm25' | 'ozone' | 'no2', { name: string; stat: string }> = {
   pm25: { name: 'PM2.5', stat: 'annual mean' },

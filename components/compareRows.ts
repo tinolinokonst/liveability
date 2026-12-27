@@ -22,6 +22,7 @@ import { EPA_KIND_INFO, FLOOD_RISK_INFO, NOISE_BAND_LABEL, NRI_RATING_COLOR, pct
 import { ordinal } from './UsMetricCards'
 import type { UsReportKey } from '@/lib/usReport'
 import type { AddressMetrics, EpaSiteKind, FloodRisk, HazardZone, NriRating } from '@/lib/types'
+import { ACCENT, MUTED } from '@/lib/colors'
 
 export type Cell =
   | { kind: 'value'; text: string; sub?: string; color?: string; rank?: number; /** Nothing in this row can be ranked against it */ unrankable?: true }
@@ -56,7 +57,6 @@ export interface RowDef {
 const NO_DATA: Cell = { kind: 'nodata' }
 const NOT_SAVED: Cell = { kind: 'notSaved' }
 const UNAVAILABLE: Cell = { kind: 'unavailable' }
-const MUTED = '#a0a0a0'
 
 /** "1 station", "3 stations" */
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
@@ -79,7 +79,7 @@ function withoutLine(missing: MissingInput[]): string {
 function overallColor(score: number): string {
   if (score >= 80) return '#22c55e'
   if (score >= 65) return '#f59e0b'
-  if (score >= 50) return '#f97316'
+  if (score >= 50) return ACCENT
   return '#ef4444'
 }
 

@@ -19,6 +19,7 @@ import { PRIORITY_CARDS, setPriorities, usePriorities, type Priority } from '@/l
 import { StaggerGrid, StaggerItem } from '../motion'
 import { MapCard, REPORT_MAP_ATTR, ReportMapProvider, useReportMap } from './ReportContext'
 import { defaultLayer, layerForCard, SECTION_LABEL, type RatedCard, type ReportLayers, type SectionId } from './layers'
+import { ACCENT, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
 
 const ReportMap = dynamic(() => import('./ReportMap'), {
   ssr: false,
@@ -248,7 +249,7 @@ function ReportFrame({ top, rated, pinned, sections: ownSections, footer, center
               style={{ scrollMarginTop: 'calc(var(--report-top) + var(--report-nav) + 12px)' }}
             >
               <h2 id={`section-${s.id}-title`} className="flex items-center gap-2 pt-1">
-                <Icon size={14} style={{ color: '#f97316' }} />
+                <Icon size={14} style={{ color: ACCENT }} />
                 <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#a0a0a0' }}>
                   {NAV_LABEL[s.id]}
                 </span>
@@ -265,7 +266,7 @@ function ReportFrame({ top, rated, pinned, sections: ownSections, footer, center
                   onClick={() => toggleFold(s.id, !s.isOpen)}
                   aria-expanded={s.isOpen}
                   aria-controls={`section-${s.id}`}
-                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors hover:border-[#f97316] hover:text-white"
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors hover:border-accent hover:text-white"
                   style={{ border: '1px solid #2a2a2a', color: '#a0a0a0' }}
                 >
                   {s.isOpen
@@ -389,7 +390,7 @@ function PoorSummary({ rated, onJump }: { rated: RatedCard[] | null; onJump: (ca
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" style={{ color: '#a0a0a0' }}>
       <span>
-        <strong style={{ color: poor.length ? '#ef4444' : '#22c55e' }}>{poor.length}</strong> of {rated.length} metrics flagged Poor
+        <strong style={{ color: poor.length ? POOR_TEXT : '#22c55e' }}>{poor.length}</strong> of {rated.length} metrics flagged Poor
       </span>
       {poor.map(p => (
         <button
@@ -397,7 +398,7 @@ function PoorSummary({ rated, onJump }: { rated: RatedCard[] | null; onJump: (ca
           type="button"
           onClick={() => onJump(p.cardId)}
           className="rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors hover:border-[#ef4444]"
-          style={{ color: '#ef4444', backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}
+          style={{ color: POOR_TEXT, backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}
         >
           {p.label}
         </button>
@@ -496,9 +497,9 @@ function SectionNav({ navRef, sections, headerH, navH, onJump }: {
                 aria-current={on ? 'true' : undefined}
                 className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
                 style={{
-                  backgroundColor: on ? '#f97316' : '#1a1a1a',
-                  color: on ? '#ffffff' : '#a0a0a0',
-                  border: `1px solid ${on ? '#f97316' : '#2a2a2a'}`,
+                  backgroundColor: on ? ACCENT : '#1a1a1a',
+                  color: on ? ON_ACCENT : '#a0a0a0',
+                  border: `1px solid ${on ? ACCENT : '#2a2a2a'}`,
                 }}
               >
                 {NAV_LABEL[s.id]}

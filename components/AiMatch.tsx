@@ -12,6 +12,7 @@ import { useVisitorCountry } from './VisitorCountry'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { findUsArea } from '@/lib/usAreaIndex'
 import { usd } from '@/lib/usMetrics'
+import { ACCENT, MUTED, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
 
 type Region = 'CH' | 'US'
 
@@ -253,7 +254,7 @@ export default function AiMatch({
       {/* Header */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles size={16} style={{ color: '#f97316' }} />
+          <Sparkles size={16} style={{ color: ACCENT }} />
           <h2 className="text-white font-bold">Describe your ideal area</h2>
         </div>
         <p className="text-sm leading-relaxed" style={{ color: '#a0a0a0' }}>
@@ -272,7 +273,7 @@ export default function AiMatch({
                 onClick={() => chooseRegion(r)}
                 disabled={loading}
                 className="h-9 px-4 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"
-                style={region === r ? { backgroundColor: '#f97316', color: 'white' } : { color: '#a0a0a0' }}
+                style={region === r ? { backgroundColor: ACCENT, color: ON_ACCENT } : { color: '#a0a0a0' }}
               >
                 {label}
               </button>
@@ -285,7 +286,7 @@ export default function AiMatch({
       {!response && !loading && (
         <>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: '#3a3a3a' }}>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: MUTED }}>
               Try an example
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -305,7 +306,7 @@ export default function AiMatch({
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px" style={{ backgroundColor: '#2a2a2a' }} />
-            <span className="text-xs" style={{ color: '#3a3a3a' }}>or write your own</span>
+            <span className="text-xs" style={{ color: MUTED }}>or write your own</span>
             <div className="flex-1 h-px" style={{ backgroundColor: '#2a2a2a' }} />
           </div>
         </>
@@ -314,7 +315,7 @@ export default function AiMatch({
       {/* Loading indicator — shown before first streaming chunk arrives */}
       {loading && !response && (
         <div className="flex flex-col items-center justify-center gap-4 py-12">
-          <Loader2 size={28} className="animate-spin" style={{ color: '#f97316' }} />
+          <Loader2 size={28} className="animate-spin" style={{ color: ACCENT }} />
           <p className="text-sm font-medium transition-opacity" style={{ color: '#a0a0a0' }}>
             {STATUS_MESSAGES[region][statusIdx]}
           </p>
@@ -329,8 +330,8 @@ export default function AiMatch({
           style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
         >
           <div className="flex items-center gap-2 mb-4">
-            <Sparkles size={13} style={{ color: '#f97316' }} />
-            <span className="text-xs font-semibold" style={{ color: '#f97316' }}>
+            <Sparkles size={13} style={{ color: ACCENT }} />
+            <span className="text-xs font-semibold" style={{ color: ACCENT }}>
               AI Match Results
             </span>
           </div>
@@ -362,7 +363,7 @@ export default function AiMatch({
                           else onViewNeighborhood(name)
                         }}
                         className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all"
-                        style={{ backgroundColor: '#1a1a1a', color: '#f97316', border: '1px solid #f9731633' }}
+                        style={{ backgroundColor: '#1a1a1a', color: ACCENT, border: '1px solid #f9731633' }}
                         onMouseEnter={e => {
                           e.currentTarget.style.backgroundColor = '#f973161a'
                           e.currentTarget.style.borderColor = '#f9731666'
@@ -382,8 +383,8 @@ export default function AiMatch({
               {/* Data attribution */}
               <div className="mt-5 pt-4" style={{ borderTop: '1px solid #2a2a2a' }}>
                 <div className="flex items-start gap-2">
-                  <Database size={12} className="mt-0.5 shrink-0" style={{ color: '#3a3a3a' }} />
-                  <p className="text-xs leading-relaxed" style={{ color: '#3a3a3a' }}>
+                  <Database size={12} className="mt-0.5 shrink-0" style={{ color: MUTED }} />
+                  <p className="text-xs leading-relaxed" style={{ color: MUTED }}>
                     {region === 'US'
                       ? 'The AI picks from US areas using figures from public sources. Open an area to see the latest ones.'
                       : 'The AI picks from Swiss areas using our own estimates of their scores and rents. Search an address for figures from official sources.'}
@@ -408,7 +409,7 @@ export default function AiMatch({
       {!loading && listingsState && listingsState.status !== 'error' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <Home size={14} style={{ color: '#f97316' }} />
+            <Home size={14} style={{ color: ACCENT }} />
             <span className="text-sm font-semibold text-white">
               Active listings near {listingsState.neighborhood}
             </span>
@@ -436,7 +437,7 @@ export default function AiMatch({
                     style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
                   >
                     <p className="text-xs leading-snug text-white font-medium">{listing.formattedAddress}</p>
-                    <p className="text-xl font-bold" style={{ color: '#f97316' }}>
+                    <p className="text-xl font-bold" style={{ color: ACCENT }}>
                       CHF {listing.price.toLocaleString()}
                       <span className="text-sm font-normal" style={{ color: '#a0a0a0' }}>/mo</span>
                     </p>
@@ -453,7 +454,7 @@ export default function AiMatch({
                       <button
                         onClick={() => onViewAddress(listing.formattedAddress)}
                         className="flex items-center gap-1 text-xs font-semibold transition-colors"
-                        style={{ color: '#f97316' }}
+                        style={{ color: ACCENT }}
                       >
                         Search this address <ArrowRight size={10} />
                       </button>
@@ -476,7 +477,7 @@ export default function AiMatch({
           )}
 
           {listingsState.status === 'empty' && (
-            <p className="text-xs" style={{ color: '#3a3a3a' }}>
+            <p className="text-xs" style={{ color: MUTED }}>
               Live rental listings aren&apos;t available for Switzerland yet — use the estimated rent
               shown for each area under Areas as a guide.
             </p>
@@ -487,7 +488,7 @@ export default function AiMatch({
       {error && (
         <div
           className="rounded-xl px-4 py-3 text-sm"
-          style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444444', color: '#ef4444' }}
+          style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444444', color: POOR_TEXT }}
         >
           {error}
         </div>
@@ -502,9 +503,9 @@ export default function AiMatch({
             className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Wallet size={14} style={{ color: '#f97316' }} className="shrink-0" />
+              <Wallet size={14} style={{ color: ACCENT }} className="shrink-0" />
               <span className="text-sm font-semibold text-white shrink-0">Household budget</span>
-              <span className={`text-xs truncate ${SENSITIVE_TEXT}`} style={{ color: '#6b6b6b' }}>
+              <span className={`text-xs truncate ${SENSITIVE_TEXT}`} style={{ color: MUTED }}>
                 {household.grossIncome
                   ? `${money(household.grossIncome)}/yr · ${household.status} · ${household.adults + household.children} ${household.adults + household.children === 1 ? 'person' : 'people'}`
                   : 'optional — ask about tax or what’s left over'}
@@ -516,7 +517,7 @@ export default function AiMatch({
           {showHousehold && (
             <div className="px-4 pb-4">
               <HouseholdForm currency={region === 'US' ? 'USD' : 'CHF'} />
-              {region === 'US' && <p className="text-xs mt-2" style={{ color: '#6b6b6b' }}>US figures are estimates, not tax or financial advice.</p>}
+              {region === 'US' && <p className="text-xs mt-2" style={{ color: MUTED }}>US figures are estimates, not tax or financial advice.</p>}
             </div>
           )}
           </Expand>
@@ -527,18 +528,18 @@ export default function AiMatch({
           placeholder="e.g. I want excellent green space, good air quality, and to be near a hospital"
           rows={4}
           disabled={loading}
-          className="w-full px-4 py-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-[#f97316] resize-none disabled:opacity-50"
+          className="w-full px-4 py-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent resize-none disabled:opacity-50"
           style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs" style={{ color: '#3a3a3a' }}>
+          <span className="text-xs" style={{ color: MUTED }}>
             {description.length}/1000
           </span>
           <button
             type="submit"
             disabled={!description.trim() || loading || description.length > 1000}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ backgroundColor: '#f97316' }}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-on-accent transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ backgroundColor: ACCENT }}
           >
             {loading ? (
               <>

@@ -6,8 +6,8 @@ import { fetchPermitsNear, NearbyPermit, setWatch } from '@/lib/savedAddresses'
 import { PERMIT_CANTONS, PERMIT_DISCLAIMER, PERMIT_SOURCES, WATCH_RADIUS_M } from '@/lib/permits'
 import type { SavedAddress } from '@/lib/types'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { ACCENT, MUTED } from '@/lib/colors'
 
-const MUTED = '#a0a0a0'
 const SUPPORTED_LIST = PERMIT_SOURCES.map(s => s.canton).join(', ')
 
 function cantonOf(saved: SavedAddress): string | undefined {
@@ -47,12 +47,12 @@ export function WatchToggle({ saved, onChange }: { saved: SavedAddress; onChange
         aria-checked={enabled}
         disabled={busy || unsupported}
         onClick={toggle}
-        className="flex items-center gap-2.5 text-xs text-left disabled:cursor-not-allowed w-fit"
-        style={{ color: unsupported ? '#6b6b6b' : MUTED }}
+        className="flex items-center gap-2.5 text-sm text-left disabled:cursor-not-allowed w-fit"
+        style={{ color: unsupported ? MUTED : MUTED }}
       >
         <span
           className="relative inline-block w-8 h-[18px] rounded-full transition-colors shrink-0"
-          style={{ backgroundColor: enabled ? '#f97316' : '#3a3a3a', opacity: unsupported ? 0.5 : 1 }}
+          style={{ backgroundColor: enabled ? ACCENT : '#3a3a3a', opacity: unsupported ? 0.5 : 1 }}
         >
           <span
             className="absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all"
@@ -61,11 +61,11 @@ export function WatchToggle({ saved, onChange }: { saved: SavedAddress; onChange
         </span>
         <span>
           Watch for construction nearby
-          {unsupported && <span className="block text-[11px]">Not yet available in {canton} (currently {SUPPORTED_LIST})</span>}
-          {!unsupported && enabled && <span className="block text-[11px]" style={{ color: '#6b6b6b' }}>Email when a building permit is published within {WATCH_RADIUS_M} m</span>}
+          {unsupported && <span className="block text-note">Not yet available in {canton} (currently {SUPPORTED_LIST})</span>}
+          {!unsupported && enabled && <span className="block text-note" style={{ color: MUTED }}>Email when a building permit is published within {WATCH_RADIUS_M} m</span>}
         </span>
       </button>
-      {error && <p className="text-[11px]" style={{ color: '#f87171' }}>Couldn&apos;t change the watch. Please try again.</p>}
+      {error && <p className="text-note" style={{ color: '#f87171' }}>Couldn&apos;t change the watch. Please try again.</p>}
     </div>
   )
 }
@@ -117,7 +117,7 @@ export function PermitsNearby({ saved }: { saved: SavedAddress }) {
               <div className="min-w-0">
                 <p className="text-sm text-white font-semibold">{p.project_type}</p>
                 {/* The works' address sits within 300 m of a saved address: masked in replays */}
-                <p className={`text-xs ${SENSITIVE_TEXT}`} style={{ color: MUTED }}>
+                <p className={`text-note ${SENSITIVE_TEXT}`} style={{ color: MUTED }}>
                   {p.address} · {p.distanceM} m away · {formatDate(p.published_at)}
                 </p>
               </div>
@@ -126,7 +126,7 @@ export function PermitsNearby({ saved }: { saved: SavedAddress }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-semibold shrink-0 flex items-center gap-1 pt-0.5"
-                style={{ color: '#f97316' }}
+                style={{ color: ACCENT }}
               >
                 Notice <ExternalLink size={11} />
               </a>
@@ -135,7 +135,7 @@ export function PermitsNearby({ saved }: { saved: SavedAddress }) {
         </ul>
       )}
 
-      <p className="text-[11px] leading-relaxed" style={{ color: '#6b6b6b' }}>
+      <p className="text-note leading-relaxed" style={{ color: MUTED }}>
         Source: cantonal official gazettes via amtsblattportal.ch. {PERMIT_DISCLAIMER} Applicants&apos; names are never stored or shown.
       </p>
     </section>

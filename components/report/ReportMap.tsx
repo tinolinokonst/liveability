@@ -23,6 +23,7 @@ import { MOTION_SETTLED_EVENT } from '../motion/tokens'
 import { formatDistanceFor } from '@/lib/country'
 import type { NearestAmenity } from '@/lib/types'
 import type { ReportMapLayer } from './layers'
+import { ACCENT } from '@/lib/colors'
 
 // Highlighted markers: amber from the palette, a size up from the modal maps
 const HIGHLIGHT = '#f59e0b'
@@ -292,7 +293,7 @@ export default function ReportMap({ center, basemap, layer, focusKey, draggable 
         <Circle
           center={[center.lat, center.lng]}
           radius={layer.radiusMeters}
-          pathOptions={{ color: layer.radiusColor ?? '#f97316', fillColor: layer.radiusColor ?? '#f97316', fillOpacity: 0.06, opacity: 0.4, weight: 1.5 }}
+          pathOptions={{ color: layer.radiusColor ?? ACCENT, fillColor: layer.radiusColor ?? ACCENT, fillOpacity: 0.06, opacity: 0.4, weight: 1.5 }}
         />
       )}
 
@@ -348,7 +349,7 @@ export default function ReportMap({ center, basemap, layer, focusKey, draggable 
       ))}
 
       {/* The address on top of everything */}
-      <Marker position={[center.lat, center.lng]} icon={dotIcon('#f97316', 22)} zIndexOffset={1000}>
+      <Marker position={[center.lat, center.lng]} icon={dotIcon(ACCENT, 22)} zIndexOffset={1000}>
         <Popup>This address</Popup>
       </Marker>
     </MapContainer>

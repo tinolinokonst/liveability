@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import SiteHeader from '@/components/SiteHeader'
+import { ACCENT } from '@/lib/colors'
 
 type Status = 'idle' | 'sending' | 'done' | 'error'
 
@@ -44,8 +45,8 @@ function Unsubscribe() {
           <button
             onClick={stop}
             disabled={!token || status === 'sending'}
-            className="px-5 py-3 rounded-xl font-semibold text-white disabled:opacity-50"
-            style={{ backgroundColor: '#f97316' }}
+            className="px-5 py-3 rounded-xl font-semibold text-on-accent disabled:opacity-50"
+            style={{ backgroundColor: ACCENT }}
           >
             {status === 'sending' ? 'Stopping…' : 'Stop watching this address'}
           </button>
@@ -56,7 +57,7 @@ function Unsubscribe() {
           )}
         </>
       )}
-      <Link href="/dashboard" className="text-sm underline" style={{ color: '#f97316' }}>Go to Liveability</Link>
+      <Link href="/dashboard" className="text-sm underline" style={{ color: ACCENT }}>Go to Liveability</Link>
     </div>
   )
 }

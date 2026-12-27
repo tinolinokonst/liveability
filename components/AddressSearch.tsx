@@ -25,6 +25,7 @@ import MoreMenu, { type MoreAction } from './MoreMenu'
 import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import SaveHeart, { useSavedState } from './SaveHeart'
 import ShareButton from './ShareButton'
+import { ACCENT, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
 
 interface AddressSearchProps {
   onAdd?: (metrics: AddressMetrics) => void
@@ -308,7 +309,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   const compareBadge = (
     <div
       className={`px-4 rounded-xl text-sm font-semibold flex items-center whitespace-nowrap ${compact ? 'py-2' : 'py-3'}`}
-      style={{ backgroundColor: '#2a2a2a', color: '#f97316', border: '1px solid #3a3a3a' }}
+      style={{ backgroundColor: '#2a2a2a', color: ACCENT, border: '1px solid #3a3a3a' }}
     >
       Compare ({compareCount})
     </div>
@@ -333,8 +334,8 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
               aria-pressed={radius === opt.meters}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
               style={{
-                backgroundColor: radius === opt.meters ? '#f97316' : '#2a2a2a',
-                color: radius === opt.meters ? '#0f0f0f' : '#a0a0a0',
+                backgroundColor: radius === opt.meters ? ACCENT : '#2a2a2a',
+                color: radius === opt.meters ? ON_ACCENT : '#a0a0a0',
               }}
             >
               {opt.label}
@@ -343,7 +344,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         </div>
         {radiusLoading && <span style={{ color: '#a0a0a0' }} className="text-xs" role="status">Updating...</span>}
       </div>
-      <p className="text-xs leading-relaxed" style={{ color: '#a0a0a0' }}>
+      <p className="text-sm leading-relaxed" style={{ color: '#a0a0a0' }}>
         Also changes Green Space. Cards that say &ldquo;always&rdquo; keep their own radius.
       </p>
     </div>
@@ -355,7 +356,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         <button
           onClick={onBack}
           className="text-xs flex items-center gap-1 self-start transition-colors"
-          style={{ color: '#f97316' }}
+          style={{ color: ACCENT }}
         >
           <ArrowLeft size={14} /> Back to AI Match results
         </button>
@@ -377,7 +378,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
               }}
               aria-expanded={editing}
               className="whitespace-nowrap px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-all inline-flex items-center gap-1.5"
-              style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731666' }}
+              style={{ color: ACCENT, backgroundColor: '#f973161a', border: '1px solid #f9731666' }}
             >
               {editing ? <><X size={14} /> Cancel</> : <><Search size={14} /> New search</>}
             </button>
@@ -438,13 +439,13 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
-              className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316] transition-all"
+              className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent transition-all"
               style={{ backgroundColor: '#1a1a1a', border: `1px solid ${validationError ? '#ef4444' : '#2a2a2a'}` }}
             />
             <SuggestionList id={listId} show={showList} suggestions={suggestions} active={active} onPick={pickSuggestion} onHover={setActive} />
           </div>
           {validationError && (
-            <p className="text-xs px-1" style={{ color: '#ef4444' }}>
+            <p className="text-xs px-1" style={{ color: POOR_TEXT }}>
               Please enter a full street address (e.g. Bahnhofstrasse 1, 8001 Zürich{flags.us ? ' or 350 5th Ave, New York, NY' : ''})
             </p>
           )}
@@ -458,10 +459,10 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
               failValidation()
             }
           }}
-          className="flex-1 sm:flex-none px-5 py-3 rounded-xl font-semibold text-sm text-white transition-all disabled:cursor-not-allowed"
+          className="flex-1 sm:flex-none px-5 py-3 rounded-xl font-semibold text-sm text-on-accent transition-all disabled:cursor-not-allowed"
           style={{
-            backgroundColor: '#f97316',
-            opacity: loading ? 0.5 : (!isValidAddress(query, flags.us) && !autocompleteSelectedRef.current ? 0.65 : 1),
+            backgroundColor: ACCENT,
+            opacity: loading ? 0.5 : (!isValidAddress(query, flags.us) && !autocompleteSelectedRef.current ? 0.8 : 1),
           }}
         >
           {loading ? 'Searching...' : 'Search'}
@@ -471,11 +472,11 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
 
       {error && guestLimited ? (
         <div className="rounded-xl px-4 py-4 flex flex-col gap-3" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633' }}>
-          <p className="text-sm font-semibold" style={{ color: '#f97316' }}>{GUEST_LIMIT_MESSAGE}</p>
+          <p className="text-sm font-semibold" style={{ color: ACCENT }}>{GUEST_LIMIT_MESSAGE}</p>
           <div className="max-w-sm"><SignupButtons feature="rate_limit" next={resumePath()} /></div>
         </div>
       ) : error && (
-        <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+        <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}
         </div>
       )}

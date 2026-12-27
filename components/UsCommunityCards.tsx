@@ -8,6 +8,7 @@ import { CardShell } from './RiskCards'
 import { NEUTRAL, ordinal, Row, UnavailableCard } from './UsMetricCards'
 import { HUD_RENT_LABEL, SAFETY_LEVEL_LABEL, UNAVAILABLE, usd } from '@/lib/usMetrics'
 import type { AcsFigures, UsCommunityResult, UsRentResult, UsSafetyResult } from '@/lib/types'
+import { ACCENT } from '@/lib/colors'
 
 const num = (n: number | null | undefined, f: (n: number) => string = n => n.toLocaleString('en-US')) => (n == null ? '—' : f(n))
 
@@ -44,7 +45,7 @@ export function CommunityCard({ c }: { c: UsCommunityResult }) {
           detail={
             <>
               <p><strong className="text-white">Census estimates for this tract, its county and the US ({c.acsPeriod} ACS 5-year).</strong></p>
-              <table className="w-full text-xs">
+              <table className="w-full text-note">
                 <thead>
                   <tr style={{ color: NEUTRAL }}>
                     <th className="text-left font-normal pb-1"> </th>
@@ -65,9 +66,9 @@ export function CommunityCard({ c }: { c: UsCommunityResult }) {
                 </tbody>
               </table>
               {c.densityPerSqMi !== null && (
-                <p className="text-xs">Population density: <strong className="text-white">{c.densityPerSqMi.toLocaleString('en-US')} people per square mile</strong> of land in this tract.</p>
+                <p className="text-note">Population density: <strong className="text-white">{c.densityPerSqMi.toLocaleString('en-US')} people per square mile</strong> of land in this tract.</p>
               )}
-              <p className="text-xs">
+              <p className="text-note">
                 Survey estimates pooled over five years, with margins of error that can be wide for a single tract.
                 Median rent covers all rented homes, old leases included, so it usually sits below today&apos;s asking rents.
                 {c.tractName ? ` ${c.tractName}${c.countyName ? `, ${c.countyName}` : ''}.` : ''}
@@ -100,7 +101,7 @@ export function MobilityCard({ c }: { c: UsCommunityResult }) {
   }
   const m = c.mobility
   const diff = m.p25 - m.nationalP25
-  const color = diff >= 3 ? '#22c55e' : diff <= -3 ? '#f97316' : 'white'
+  const color = diff >= 3 ? '#22c55e' : diff <= -3 ? ACCENT : 'white'
   const value = `${ordinal(m.p25)} percentile`
   return (
     <>
@@ -131,7 +132,7 @@ export function MobilityCard({ c }: { c: UsCommunityResult }) {
                 <Row label="US average" value={`${ordinal(m.nationalP25)} percentile`} />
                 <Row label="Children in the estimate" value={m.children.toLocaleString('en-US')} />
               </ul>
-              <p className="text-xs">
+              <p className="text-note">
                 From tax records of children born 1978–1983, with adult incomes measured in 2014–15: it describes how
                 this place shaped earlier generations, not a prediction for any family today. Census tract {m.tract2010} (2010 boundaries).
               </p>
@@ -180,11 +181,11 @@ export function SafetyCard({ s }: { s: UsSafetyResult }) {
       metricKey="usSafety"
       detail={
         <>
-          <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}>
+          <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}>
             {SAFETY_LEVEL_LABEL}: these are reported offenses for everyone {s.matchedBy === 'county' ? 'the county sheriff serves' : 'the city police serve'}, across the whole jurisdiction. Crime varies a lot from street to street.
           </div>
           <p><strong className="text-white">{s.agency.name}, {s.year}:</strong> offenses per 100,000 people.</p>
-          <table className="w-full text-xs">
+          <table className="w-full text-note">
             <thead>
               <tr style={{ color: NEUTRAL }}>
                 <th className="text-left font-normal pb-1"> </th>
@@ -204,7 +205,7 @@ export function SafetyCard({ s }: { s: UsSafetyResult }) {
               ))}
             </tbody>
           </table>
-          <p className="text-xs">
+          <p className="text-note">
             The score is 70 at the US rate and moves 30 points for each doubling or halving, with violent crime weighted 70 %.
             Offenses known to police only: unreported crime isn&apos;t counted, and agencies differ in how completely they report.
           </p>
@@ -247,10 +248,10 @@ export function RentCard({ r }: { r: UsRentResult }) {
               <ul className="flex flex-col gap-1.5">
                 {r.byBedrooms.map((v, i) => <Row key={i} label={BEDROOM_LABEL[i]} value={`${usd(v)}/mo`} />)}
               </ul>
-              <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}>
+              <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}>
                 {HUD_RENT_LABEL}. HUD sets it near the 40th percentile of recent rents for a modest unit, including basic utilities.
               </div>
-              <p className="text-xs">
+              <p className="text-note">
                 {r.level === 'zip'
                   ? `Small Area FMRs are HUD's rents for a single ZIP code${r.areaName ? `, within the ${r.areaName}` : ''}.`
                   : 'HUD publishes no Small Area FMR for this ZIP code, so this is the rent for the whole metro or county.'}

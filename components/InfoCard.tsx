@@ -23,7 +23,7 @@ export default function InfoCard({ label, value, description, source, metricKey,
     <>
       <div
         style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
-        className={`rounded-xl border p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-[#f97316]' : ''}`}
+        className={`rounded-xl border p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-accent' : ''}`}
         onClick={clickable ? () => setShowInfo(true) : undefined}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
@@ -38,7 +38,7 @@ export default function InfoCard({ label, value, description, source, metricKey,
         <div className="text-2xl font-bold text-white">{value}</div>
 
         {description && (
-          <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
+          <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed break-words">
             {description}
           </p>
         )}
@@ -46,7 +46,7 @@ export default function InfoCard({ label, value, description, source, metricKey,
         {/* Cards sit in a two-column grid at 375px, so this line has ~130px:
             the text must be allowed to shrink and wrap beside the icon. */}
         {source && (
-          <p style={{ color: '#a0a0a0' }} className="text-xs flex items-start gap-1 -mb-1">
+          <p style={{ color: '#a0a0a0' }} className="text-note flex items-start gap-1 -mb-1">
             <Info size={12} className="shrink-0 mt-px" />
             <span className="min-w-0 break-words">Source: {source}</span>
           </p>

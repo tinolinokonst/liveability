@@ -27,6 +27,7 @@ import { clearPendingAction, getPendingAction } from '@/lib/guest'
 import { parsePriorities, setPriorities } from '@/lib/priorities'
 import { captureIfNewAccount } from '@/lib/newAccount'
 import { saveUsArea } from '@/lib/savedAddresses'
+import { ACCENT, MUTED, ON_ACCENT } from '@/lib/colors'
 
 type Tab = 'search' | 'neighborhoods' | 'saved' | 'ai-match'
 const TAB_ORDER: Tab[] = ['search', 'neighborhoods', 'saved', 'ai-match']
@@ -197,7 +198,7 @@ function Dashboard() {
           <p style={{ color: '#a0a0a0' }} className="text-sm">
             Search any address or explore area rankings
           </p>
-          <p className="text-xs font-semibold mt-1" style={{ color: '#f97316' }}>
+          <p className="text-xs font-semibold mt-1" style={{ color: ACCENT }}>
             <CoverageNote />
           </p>
         </div>}
@@ -226,9 +227,9 @@ function Dashboard() {
                 aria-label={t.label}
                 style={{
                   backgroundColor: active
-                    ? (isAi ? '#f97316' : '#f97316')
+                    ? (isAi ? ACCENT : ACCENT)
                     : (isAi ? '#f973160f' : 'transparent'),
-                  color: active ? 'white' : (isAi ? '#f97316' : '#a0a0a0'),
+                  color: active ? ON_ACCENT : (isAi ? ACCENT : '#a0a0a0'),
                   border: isAi && !active ? '1px solid #f9731633' : '1px solid transparent',
                 }}
               >
@@ -318,7 +319,7 @@ function Dashboard() {
                           aria-checked={areaView === c}
                           onClick={() => setAreaCountry(c)}
                           className="h-8 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                          style={areaView === c ? { backgroundColor: '#f97316', color: 'white' } : { color: '#a0a0a0' }}
+                          style={areaView === c ? { backgroundColor: ACCENT, color: ON_ACCENT } : { color: '#a0a0a0' }}
                         >
                           {label}
                         </button>
@@ -413,7 +414,7 @@ function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab
   return (
     <div className="flex flex-col gap-5 max-w-xl">
       <div className="flex items-start gap-3">
-        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#f973161a', color: '#f97316' }}>
+        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#f973161a', color: ACCENT }}>
           <copy.icon size={17} />
         </span>
         <div>
@@ -423,7 +424,7 @@ function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab
       </div>
       {feature === 'ai_match' ? (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#6b6b6b' }}>For example</p>
+          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: MUTED }}>For example</p>
           {[...AI_MATCH_EXAMPLES, ...(us ? [AI_MATCH_US_EXAMPLE] : [])].map(ex => (
             <p key={ex} className="text-sm rounded-xl px-4 py-2.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: '#e0e0e0' }}>&ldquo;{ex}&rdquo;</p>
           ))}

@@ -29,6 +29,7 @@ import { loadAmenityScores } from '@/lib/overpass'
 import { loadNearestEssentials } from '@/lib/nearest'
 import { bestAndWorst, NOT_ENOUGH_DATA, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { radonPenalty, RADON_BAND_INFO } from '@/lib/radon'
+import { ACCENT, textColor } from '@/lib/colors'
 
 interface AddressResultsProps {
   metrics: AddressMetrics
@@ -170,10 +171,10 @@ function amenityDetail(
 function ComparisonBlock({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="rounded-xl px-3 py-2.5 text-xs leading-relaxed"
+      className="rounded-xl px-3 py-2.5 text-sm leading-relaxed"
       style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
     >
-      <p className="font-semibold uppercase tracking-wider text-[10px] mb-0.5" style={{ color: '#f97316' }}>
+      <p className="font-semibold uppercase tracking-wider text-xs mb-0.5" style={{ color: ACCENT }}>
         How this compares
       </p>
       <p style={{ color: '#a0a0a0' }}>{children}</p>
@@ -468,7 +469,7 @@ function scoreLabel(score: number): string {
 function scoreColor(score: number): string {
   if (score >= 80) return '#22c55e'
   if (score >= 65) return '#f59e0b'
-  if (score >= 50) return '#f97316'
+  if (score >= 50) return ACCENT
   return '#ef4444'
 }
 
@@ -559,7 +560,7 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
       {status === 'ok' && data?.outsideCoverage && (
         <>
           <div className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>{NO_DATA_HERE}</div>
-          <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
+          <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed">
             Our rent estimates cover larger Swiss cities. The nearest is {data.city}, {data.distanceKm} km away.
           </p>
         </>
@@ -570,18 +571,18 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
           <div className="text-2xl font-bold text-white">
             CHF {data.rent.toLocaleString()}<span className="text-base font-normal" style={{ color: '#a0a0a0' }}>/mo</span>
           </div>
-          <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
+          <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed">
             Range: CHF {data.rentRangeLow.toLocaleString()} – {data.rentRangeHigh.toLocaleString()}/mo
             {prop?.propertyType && ` · ${prop.propertyType}`}
             {prop?.bedrooms != null && ` · ${prop.bedrooms}bd`}
             {prop?.bathrooms != null && `/${prop.bathrooms}ba`}
           </p>
           {data.estimated ? (
-            <p style={{ color: '#a0a0a0' }} className="text-xs -mb-1">
+            <p style={{ color: '#a0a0a0' }} className="text-note -mb-1">
               Liveability&apos;s own area-level estimate{data.city ? ` (${data.city})` : ''}, not a figure for this address
             </p>
           ) : (
-            <p style={{ color: '#a0a0a0' }} className="text-xs flex items-center gap-1 -mb-1">
+            <p style={{ color: '#a0a0a0' }} className="text-note flex items-center gap-1 -mb-1">
               Source: <a href="https://rentcast.io" target="_blank" rel="noopener noreferrer" className="underline hover:text-white transition-colors">Rentcast AVM</a>
             </p>
           )}
@@ -589,7 +590,7 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
       )}
 
       {status === 'error' && (
-        <p style={{ color: '#a0a0a0' }} className="text-xs">Cost of living data temporarily unavailable</p>
+        <p style={{ color: '#a0a0a0' }} className="text-sm">Cost of living data temporarily unavailable</p>
       )}
     </div>
   )
@@ -609,14 +610,14 @@ function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; r
       style={{ backgroundColor: '#1a1a1a', border: `1px solid ${color}40` }}
     >
       <div className="flex flex-col items-center justify-center shrink-0 w-20">
-        <div className="text-5xl font-black leading-none" style={{ color }}>{score ?? '—'}</div>
-        {score !== null && <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color }}>{scoreLabel(score)}</div>}
+        <div className="text-5xl font-black leading-none" style={{ color: textColor(color) }}>{score ?? '—'}</div>
+        {score !== null && <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color: textColor(color) }}>{scoreLabel(score)}</div>}
       </div>
       <div className="w-px self-stretch" style={{ backgroundColor: '#2a2a2a' }} />
       <div className="flex flex-col gap-1 min-w-0">
         <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
         <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{score === null ? NOT_ENOUGH_DATA : subtitle}</div>
-        {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
+        {notIncluded && <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
       </div>
     </div>
   )
@@ -918,7 +919,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.greenScore ?? 0}
                 description={`Parks, gardens and recreation grounds within ${radius}m`}
                 extra={nearestLabel(metrics.nearestPark) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestPark)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestPark)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="green"
@@ -996,7 +997,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.groceryScore ?? 0}
                 description={`Within ${radius}m`}
                 extra={nearestLabel(metrics.nearestGrocery) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestGrocery)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestGrocery)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="grocery"
@@ -1016,7 +1017,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.schoolScore ?? 0}
                 description={`Within ${radius}m`}
                 extra={nearestLabel(metrics.nearestSchool) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestSchool)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestSchool)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="school"
@@ -1036,7 +1037,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.diningScore ?? 0}
                 description={`Restaurants & cafes within ${radius}m`}
                 extra={nearestLabel(metrics.nearestDining) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestDining)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestDining)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="dining"
@@ -1056,7 +1057,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.healthcareScore ?? 0}
                 description={`Hospitals, clinics, doctors & pharmacies within ${radius}m`}
                 extra={nearestLabel(metrics.nearestHealthcare) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestHealthcare)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestHealthcare)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="healthcare"
@@ -1076,7 +1077,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.parkingScore ?? 0}
                 description="Always within 400m"
                 extra={nearestLabel(metrics.nearestParking) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestParking)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestParking)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="parking"
@@ -1095,7 +1096,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.libraryScore ?? 0}
                 description="Always within 1.6km"
                 extra={nearestLabel(metrics.nearestLibrary) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestLibrary)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestLibrary)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="library"
@@ -1114,7 +1115,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.bankScore ?? 0}
                 description="Always within 800m"
                 extra={nearestLabel(metrics.nearestBank) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestBank)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestBank)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="bank"
@@ -1133,7 +1134,7 @@ export default function AddressResults({ metrics, onUpdate, radiusControl }: Add
                 score={metrics.worshipScore ?? 0}
                 description="Always within 1.6km"
                 extra={nearestLabel(metrics.nearestWorship) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestWorship)}</p>
+                  <p style={{ color: '#a0a0a0' }} className="text-sm">{nearestLabel(metrics.nearestWorship)}</p>
                 )}
                 source="OpenStreetMap (Overpass)"
                 metricKey="worship"

@@ -19,10 +19,11 @@ import {
   type UsDataCentersResult,
 } from '@/lib/dataCenters'
 import type { NearestAmenity } from '@/lib/types'
+import { ACCENT, textColor } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
-const NEUTRAL = '#6b6b6b'
+const NEUTRAL = MUTED
 // Ashburn has over 200 within 10 miles: list the nearest, the rest on request,
 // so the map below the list stays in reach
 const LIST_LIMIT = 20
@@ -84,7 +85,7 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
 
   const markers = dataCenterMarkers(d)
   const legend: LegendItem[] = [
-    { color: '#f97316', label: 'This address' },
+    { color: ACCENT, label: 'This address' },
     ...statuses.filter(s => d.counts[s] > 0).map(s => ({ color: STATUS_INFO[s].color, label: `${STATUS_INFO[s].label} data center` })),
   ]
   const hasPnnl = d.facilities.some(f => f.sources.some(s => s.source === 'pnnl'))
@@ -113,13 +114,13 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
                     <li key={f.id} className="rounded-xl px-3 py-2.5 flex flex-col gap-0.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="text-white text-sm font-semibold">{displayName(f)}</span>
-                        <span className="text-xs shrink-0">{mi(f.distanceKm)}</span>
+                        <span className="text-note shrink-0">{mi(f.distanceKm)}</span>
                       </span>
-                      <span className="text-xs">
-                        <span className="font-semibold" style={{ color: STATUS_INFO[f.status].color }}>{STATUS_INFO[f.status].label}</span>
+                      <span className="text-note">
+                        <span className="font-semibold" style={{ color: textColor(STATUS_INFO[f.status].color) }}>{STATUS_INFO[f.status].label}</span>
                         {f.operator && <> · {f.operator}</>}
                       </span>
-                      <span className="text-[11px]" style={{ color: NEUTRAL }}>
+                      <span className="text-note" style={{ color: NEUTRAL }}>
                         {f.sources.map((s, i) => (
                           <span key={s.source}>
                             {i > 0 && ' · '}
@@ -135,8 +136,8 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
                       <button
                         type="button"
                         onClick={() => setShowAll(true)}
-                        className="w-full rounded-xl px-3 py-2 text-xs font-semibold transition-colors hover:border-[#f97316]"
-                        style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: '#f97316' }}
+                        className="w-full rounded-xl px-3 py-2 text-xs font-semibold transition-colors hover:border-accent"
+                        style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: ACCENT }}
                       >
                         Show all {n} (nearest {LIST_LIMIT} shown)
                       </button>
@@ -145,20 +146,20 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
                 </ul>
               )}
               {ft && (
-                <ul className="flex flex-col gap-1 text-xs">
+                <ul className="flex flex-col gap-1 text-note">
                   {DATA_CENTER_STATUSES.map(s => (
-                    <li key={s}><span style={{ color: STATUS_INFO[s].color }}>{STATUS_INFO[s].label}:</span> {STATUS_INFO[s].meaning}</li>
+                    <li key={s}><span style={{ color: textColor(STATUS_INFO[s].color) }}>{STATUS_INFO[s].label}:</span> {STATUS_INFO[s].meaning}</li>
                   ))}
                 </ul>
               )}
-              <p className="text-xs">
+              <p className="text-note">
                 {ft
                   ? 'Existing facilities come from OpenStreetMap via PNNL; approved and proposed projects from FracTracker Alliance. A facility listed by both appears once, with both sources.'
                   : 'Existing facilities mapped in OpenStreetMap, compiled by Pacific Northwest National Laboratory. Planned and proposed projects are not included.'}{' '}
                 Distances are to each facility&apos;s mapped centre.
               </p>
               <NoteBox text={note} />
-              <p className="text-[11px]" style={{ color: NEUTRAL }}>
+              <p className="text-note" style={{ color: NEUTRAL }}>
                 <DataCenterAtlasCredit />.{' '}
                 Contains information from the IM3 Open Source Data Center Atlas (Mongird et al., Pacific Northwest National
                 Laboratory), which is made available under the{' '}

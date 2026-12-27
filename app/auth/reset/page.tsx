@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Expand, ViewSwap } from '@/components/motion'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { ACCENT, POOR_TEXT } from '@/lib/colors'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -54,7 +55,7 @@ export default function ResetPasswordPage() {
   }
 
   const inputClass =
-    'w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316] transition-all'
+    'w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent transition-all'
   const inputStyle = { backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }
 
   return (
@@ -83,15 +84,15 @@ export default function ResetPasswordPage() {
               <div className="flex flex-col gap-4 mt-4">
                 <div
                   className="rounded-xl px-4 py-3 text-sm"
-                  style={{ backgroundColor: '#ef44441a', color: '#ef4444', border: '1px solid #ef444433' }}
+                  style={{ backgroundColor: '#ef44441a', color: POOR_TEXT, border: '1px solid #ef444433' }}
                 >
                   This reset link has expired, was already used, or was opened in a different
                   browser from the one you requested it in.
                 </div>
                 <Link
                   href="/auth?mode=forgot"
-                  className="w-full py-3 rounded-xl font-bold text-white text-sm text-center"
-                  style={{ backgroundColor: '#f97316' }}
+                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm text-center"
+                  style={{ backgroundColor: ACCENT }}
                 >
                   Request a new link
                 </Link>
@@ -108,8 +109,8 @@ export default function ResetPasswordPage() {
                 </div>
                 <button
                   onClick={() => router.replace('/dashboard')}
-                  className="w-full py-3 rounded-xl font-bold text-white text-sm"
-                  style={{ backgroundColor: '#f97316' }}
+                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm"
+                  style={{ backgroundColor: ACCENT }}
                 >
                   Continue to dashboard
                 </button>
@@ -153,7 +154,7 @@ export default function ResetPasswordPage() {
                 {error && (
                   <div
                     className="rounded-xl px-4 py-3 text-sm"
-                    style={{ backgroundColor: '#ef44441a', color: '#ef4444', border: '1px solid #ef444433' }}
+                    style={{ backgroundColor: '#ef44441a', color: POOR_TEXT, border: '1px solid #ef444433' }}
                   >
                     {error}
                   </div>
@@ -162,8 +163,8 @@ export default function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 rounded-xl font-bold text-white text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-1"
-                  style={{ backgroundColor: '#f97316' }}
+                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-1"
+                  style={{ backgroundColor: ACCENT }}
                 >
                   {loading ? '...' : 'Update password'}
                 </button>

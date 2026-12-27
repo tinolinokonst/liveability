@@ -36,6 +36,7 @@ import {
 import { ALL_US_REPORT_KEYS, createQueue, fetchUsReport } from '@/lib/usReport'
 import { usStateByAbbr } from '@/lib/usStates'
 import type { AddressMetrics, SavedAddress } from '@/lib/types'
+import { ACCENT, MUTED, textColor } from '@/lib/colors'
 
 export const MAX_COMPARE = 4
 const STALE_DAYS = 90
@@ -76,14 +77,14 @@ function cellFor(row: RowDef, c: Column): Cell | null {
 // ─── cells ───────────────────────────────────────────────────────────────────
 
 function CellView({ cell, best }: { cell: Cell | null; best: boolean }) {
-  if (!cell) return <span className="text-xs" style={{ color: '#6b6b6b' }}>Not measured</span>
+  if (!cell) return <span className="text-xs" style={{ color: MUTED }}>Not measured</span>
   switch (cell.kind) {
     case 'loading':
       return <span className="block h-4 w-20 rounded animate-pulse" style={{ backgroundColor: '#2a2a2a' }} aria-label="Loading" />
     case 'nodata':
-      return <span className="text-sm" style={{ color: '#6b6b6b' }}>No data</span>
+      return <span className="text-sm" style={{ color: MUTED }}>No data</span>
     case 'notSaved':
-      return <span className="text-xs" style={{ color: '#6b6b6b' }} title="This metric was added after the address was saved. Refresh to load it.">Not in saved report</span>
+      return <span className="text-xs" style={{ color: MUTED }} title="This metric was added after the address was saved. Refresh to load it.">Not in saved report</span>
     case 'unavailable':
       return <span className="text-xs" style={{ color: '#a0a0a0' }} title="The source didn't answer when this report was made. Refresh to load it.">Temporarily unavailable</span>
     case 'retry':
@@ -92,9 +93,9 @@ function CellView({ cell, best }: { cell: Cell | null; best: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-sm font-semibold" style={{ color: cell.color ?? '#ffffff' }}>{cell.text}</span>
+        <span className="text-sm font-semibold" style={{ color: textColor(cell.color ?? '#ffffff') }}>{cell.text}</span>
         {best && (
-          <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded" style={{ color: '#f97316', backgroundColor: '#f973161a' }}>
+          <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded" style={{ color: ACCENT, backgroundColor: '#f973161a' }}>
             Best
           </span>
         )}
@@ -112,7 +113,7 @@ function AsOfLine({ date }: { date: string | null }) {
   return stale ? (
     <p
       className="text-xs font-semibold px-1.5 py-0.5 rounded w-fit"
-      style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
+      style={{ color: ACCENT, backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
       title={`Fetched ${d.toLocaleString()}. Older than ${STALE_DAYS} days: refresh for current data.`}
     >
       {text}
@@ -255,7 +256,7 @@ function CompareTable({ userId }: { userId: string }) {
   }, [flags.radon])
 
   if (loadError) {
-    return <p className="text-sm text-[#ef4444]">{loadError}</p>
+    return <p className="text-sm text-poor">{loadError}</p>
   }
   if (!saved) {
     return <p className="text-sm" style={{ color: '#a0a0a0' }}>Loading your saved addresses…</p>
@@ -271,7 +272,7 @@ function CompareTable({ userId }: { userId: string }) {
         </p>
         {saved.length < 2 ? (
           <p className="text-sm" style={{ color: '#a0a0a0' }}>
-            Save at least two street addresses to compare them. <Link href="/dashboard?tab=search" className="font-semibold" style={{ color: '#f97316' }}>Search an address →</Link>
+            Save at least two street addresses to compare them. <Link href="/dashboard?tab=search" className="font-semibold" style={{ color: ACCENT }}>Search an address →</Link>
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -291,7 +292,7 @@ function CompareTable({ userId }: { userId: string }) {
                     ? { backgroundColor: '#f973161a', border: '1px solid #f9731666', color: '#ffffff' }
                     : { backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a', color: '#a0a0a0' }}
                 >
-                  {on && <Check size={12} style={{ color: '#f97316' }} />}
+                  {on && <Check size={12} style={{ color: ACCENT }} />}
                   {isUsArea(s) ? s.metrics.label : s.address}
                 </button>
               )
@@ -347,7 +348,7 @@ export function CompareGrid({ columns, radonOn, refresh, refreshingId, refreshNo
     <>
           {mixed && (
             <div className="rounded-xl px-4 py-3 text-xs flex gap-2" style={{ backgroundColor: '#f973160f', border: '1px solid #f9731633', color: '#e0e0e0' }}>
-              <Info size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+              <Info size={14} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
               <span>
                 Swiss and US reports measure different things, so only the {visible.length} metrics both countries have are shown.
                 Not shown: {hidden.map(r => r.label).join(', ')}. The two countries&apos; values come from different national sources,
@@ -362,7 +363,7 @@ export function CompareGrid({ columns, radonOn, refresh, refreshingId, refreshNo
               <thead>
                 <tr>
                   <th scope="col" className="sticky left-0 z-20 p-3 align-bottom w-[140px] sm:w-[200px]" style={{ backgroundColor: '#1a1a1a', borderBottom: '1px solid #2a2a2a', borderRight: '1px solid #2a2a2a' }}>
-                    <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#6b6b6b' }}>Metric</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: MUTED }}>Metric</span>
                   </th>
                   {columns.map(c => (
                     <th key={c.id} scope="col" className="p-3 align-top min-w-[180px]" style={{ backgroundColor: '#1a1a1a', borderBottom: '1px solid #2a2a2a' }}>
@@ -407,7 +408,7 @@ export function CompareGrid({ columns, radonOn, refresh, refreshingId, refreshNo
             </table>
           </div>
 
-          <p className="text-xs" style={{ color: '#6b6b6b' }}>
+          <p className="text-xs" style={{ color: MUTED }}>
             “Best” marks the strongest value where better is clear-cut (a lower hazard, a higher score); counts that depend on each address&apos;s amenity radius are only marked when the radius is the same.
             Saved reports show the data from when they were saved or last refreshed.
           </p>
@@ -428,7 +429,7 @@ function SectionRows({ title, rows, columns, highlight, sameRadius }: {
       {title && (
         <tr>
           <th scope="rowgroup" className="sticky left-0 z-10 px-3 pt-5 pb-2" style={{ backgroundColor: '#0f0f0f', borderRight: '1px solid #2a2a2a' }}>
-            <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#f97316' }}>{title}</span>
+            <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: ACCENT }}>{title}</span>
           </th>
           {columns.map(c => <td key={c.id} style={{ backgroundColor: '#0f0f0f' }} />)}
         </tr>
@@ -492,8 +493,8 @@ function GuestCompare() {
       <button
         type="button"
         onClick={open}
-        className="px-4 py-2.5 rounded-xl text-sm font-bold text-white w-fit inline-flex items-center gap-2"
-        style={{ backgroundColor: '#f97316' }}
+        className="px-4 py-2.5 rounded-xl text-sm font-bold text-on-accent w-fit inline-flex items-center gap-2"
+        style={{ backgroundColor: ACCENT }}
       >
         Compare
       </button>

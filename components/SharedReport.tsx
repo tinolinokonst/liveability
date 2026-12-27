@@ -27,6 +27,7 @@ import { findSavedNear, saveAddress, saveUsArea } from '@/lib/savedAddresses'
 import { createClient } from '@/lib/supabase'
 import type { SharedReport as SharedReportRow } from '@/lib/sharedReports'
 import type { AddressMetrics, GeoLocation } from '@/lib/types'
+import { ACCENT } from '@/lib/colors'
 
 const RADIUS = 800
 
@@ -130,7 +131,7 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
     <div className="flex flex-col gap-4">
       <ResultsHeader title={<span className={SENSITIVE_TEXT}>{report.address}</span>} below={<CommuneLine data={metrics?.censusData} />} actions={actions} />
       {error && (
-        <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+        <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}
         </div>
       )}
@@ -173,15 +174,15 @@ export default function SharedReport({ report }: { report: SharedReportRow }) {
               style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
             >
               <p className="text-sm flex items-center gap-2" style={{ color: '#e0e0e0' }}>
-                <Link2 size={15} style={{ color: '#f97316' }} />
+                <Link2 size={15} style={{ color: ACCENT }} />
                 <span className="font-semibold text-white">Shared report</span>
                 <span style={{ color: '#a0a0a0' }}>·</span>
                 <span>Explore your own address</span>
               </p>
               <Link
                 href="/"
-                className="text-sm font-semibold px-3 py-1.5 rounded-lg text-white inline-flex items-center gap-1.5"
-                style={{ backgroundColor: '#f97316' }}
+                className="text-sm font-semibold px-3 py-1.5 rounded-lg text-on-accent inline-flex items-center gap-1.5"
+                style={{ backgroundColor: ACCENT }}
               >
                 Try Liveability <ArrowRight size={14} />
               </Link>

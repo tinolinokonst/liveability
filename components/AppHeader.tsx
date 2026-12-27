@@ -6,6 +6,7 @@ import { Settings } from 'lucide-react'
 import { APP_WIDTH } from './appLayout'
 import { createClient } from '@/lib/supabase'
 import { countComparable, SAVED_CHANGED_EVENT } from '@/lib/savedAddresses'
+import { ACCENT } from '@/lib/colors'
 
 /**
  * Signed-in users with 2+ saved street addresses get a Compare link. Checked
@@ -72,7 +73,7 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
             <Link
               href="/compare"
               className="text-xs font-medium transition-colors hover:text-white"
-              style={{ color: currentPage === 'compare' ? '#f97316' : '#a0a0a0' }}
+              style={{ color: currentPage === 'compare' ? ACCENT : '#a0a0a0' }}
               aria-current={currentPage === 'compare' ? 'page' : undefined}
             >
               Compare
@@ -83,7 +84,7 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
               <Link href={`/auth?next=${back}`} className="text-xs font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
                 Log in
               </Link>
-              <Link href={`/auth?mode=signup&next=${back}`} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-white" style={{ backgroundColor: '#f97316' }}>
+              <Link href={`/auth?mode=signup&next=${back}`} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-on-accent" style={{ backgroundColor: ACCENT }}>
                 Sign up
               </Link>
             </>

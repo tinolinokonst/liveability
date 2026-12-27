@@ -42,15 +42,15 @@ import {
   type SeismicZone,
   type WindstormResult,
 } from '@/lib/swissHazards'
+import { ACCENT, MUTED } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
-const MUTED = '#a0a0a0'
-const NEUTRAL = '#6b6b6b'
+const NEUTRAL = MUTED
 
 type Center = { lat: number; lng: number }
 
-const ADDRESS: LegendItem = { color: '#f97316', label: 'This address' }
+const ADDRESS: LegendItem = { color: ACCENT, label: 'This address' }
 
 function overlay(layer: string, owner: string, center: Center, halfKm: number): WmsOverlay {
   return {
@@ -100,20 +100,20 @@ function RunoffCard({ r, center }: { r: RunoffResult; center: Center }) {
                   ? <>In a heavy downpour, water running over the ground could reach <strong className="text-white">{RUNOFF_CLASSES[depth].legend.toLowerCase()}</strong> deep at this address.</>
                   : <>The map marks <strong className="text-white">no overland flow</strong> at this address.</>}
               </p>
-              <p className="text-xs">
+              <p className="text-note">
                 The map shows rare to very rare events, estimated as rarer than once in 100 years. It covers water
                 running over the surface after heavy rain, not rivers or lakes overflowing their banks, and doesn&apos;t
                 account for culverts, underpasses or protective structures. It is meant for a rough overview, at a
                 scale of 1:12,500 or coarser.
               </p>
-              <p className="text-xs">
+              <p className="text-note">
                 For a resident this is about water reaching the building from outside: basements, garages, light wells
                 and ground-floor entrances that sit low are what it can reach.
               </p>
-              <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}>
+              <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}>
                 {RUNOFF_NOT_BINDING}
               </div>
-              <p className="text-xs" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
+              <p className="text-note" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
             </>
           }
           map={
@@ -168,17 +168,17 @@ function HailCard({ h, center }: { h: HailResult; center: Center }) {
                 {HAIL_RETURN_PERIODS.map(y => (
                   <li key={y} className="flex items-baseline justify-between gap-3">
                     <span>Once in {y} years</span>
-                    <span className="text-xs font-semibold text-white">
+                    <span className="text-note font-semibold text-white">
                       {h.sizes[y] === null ? 'No value' : `Up to ${formatCm(h.sizes[y]!)}`}
                     </span>
                   </li>
                 ))}
               </ul>
-              <p className="text-xs">
+              <p className="text-note">
                 For a resident: hail mainly damages what is outside or on the building&apos;s skin, such as cars, roof
                 windows, solar panels, blinds and façades. The map shows {cls.legend.toLowerCase()} hailstones here once in {HAIL_HEADLINE_YEARS} years.
               </p>
-              <p className="text-xs" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
+              <p className="text-note" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
             </>
           }
           map={
@@ -236,29 +236,29 @@ function EarthquakeCard({ q, center }: { q: EarthquakeResult; center: Center }) 
                 ))}
               </ul>
               {subsoil ? (
-                <p className="text-xs">
+                <p className="text-note">
                   <strong className="text-white">Subsoil class {q.subsoil}</strong>{q.subsoilStandard ? ` (${q.subsoilStandard.replace('SIA261:', 'SIA 261:')})` : ''}: {subsoil.meaning}.
                   The ground under a building changes how strongly it shakes: softer ground amplifies an earthquake more than rock does.
                 </p>
               ) : q.microzonation ? (
-                <p className="text-xs">
+                <p className="text-note">
                   Instead of the national subsoil classes, {q.microzonation.region} has a detailed cantonal
                   microzonation, which shows how the local ground affects shaking:{' '}
                   {q.microzonation.links.map((l, i) => (
                     <span key={l.url}>
                       {i > 0 && ', '}
-                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>{l.label}</a>
+                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>{l.label}</a>
                     </span>
                   ))}.
                 </p>
               ) : (
-                <p className="text-xs">The national seismic subsoil classes aren&apos;t mapped at this address.</p>
+                <p className="text-note">The national seismic subsoil classes aren&apos;t mapped at this address.</p>
               )}
-              <p className="text-xs">
+              <p className="text-note">
                 For a resident: the zone and the ground set what a building must withstand, not whether a given
                 building does. Whether yours was built or upgraded to the SIA 261 earthquake rules is a question for the owner.
               </p>
-              <p className="text-xs" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
+              <p className="text-note" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
             </>
           }
           map={
@@ -308,15 +308,15 @@ function WindstormCard({ w, center }: { w: WindstormResult; center: Center }) {
                 {w.gusts.map(g => (
                   <li key={g.years} className="flex items-baseline justify-between gap-3">
                     <span>Once in {g.years} years</span>
-                    <span className="text-xs font-semibold text-white">about {g.kmh} km/h (± {g.plusMinus})</span>
+                    <span className="text-note font-semibold text-white">about {g.kmh} km/h (± {g.plusMinus})</span>
                   </li>
                 ))}
               </ul>
-              <p className="text-xs">
+              <p className="text-note">
                 For a resident: storm gusts mainly damage roofs, trees, scaffolding and anything loose outside. The
                 map puts this address in the {cls.legend.toLowerCase()} class once in {GUST_HEADLINE_YEARS} years.
               </p>
-              <p className="text-xs" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
+              <p className="text-note" style={{ color: NEUTRAL }}>Not part of the Liveability Score.</p>
             </>
           }
           map={

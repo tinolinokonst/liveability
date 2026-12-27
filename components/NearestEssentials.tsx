@@ -7,6 +7,7 @@ import { NearestEssentials as NearestEssentialsType } from '@/lib/types'
 import { formatDistance } from '@/lib/format'
 import { MetricKey } from '@/lib/metricInfo'
 import { RetryButton } from './RetrySource'
+import { ACCENT, MUTED } from '@/lib/colors'
 
 const MetricInfoModal = dynamic(() => import('./MetricInfoModal'), { ssr: false })
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
@@ -46,17 +47,17 @@ export default function NearestEssentials({ data, center }: Props) {
         style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
       >
         <div className="flex items-center gap-2 mb-1">
-          <MapPin size={14} style={{ color: '#f97316' }} />
+          <MapPin size={14} style={{ color: ACCENT }} />
           <h3 className="text-white font-bold text-sm">Nearest Essentials</h3>
         </div>
         {data.status === 'error' ? (
           <div className="flex flex-col items-start gap-2 mt-2">
             <p className="text-lg font-bold leading-snug" style={{ color: '#a0a0a0' }}>Temporarily unavailable</p>
-            <p className="text-xs" style={{ color: '#a0a0a0' }}>OpenStreetMap didn&apos;t answer, so we can&apos;t say what is nearest.</p>
+            <p className="text-sm" style={{ color: '#a0a0a0' }}>OpenStreetMap didn&apos;t answer, so we can&apos;t say what is nearest.</p>
             <RetryButton source="nearest" label="Nearest Essentials" />
           </div>
         ) : <>
-        <p className="text-xs mb-4" style={{ color: '#a0a0a0' }}>
+        <p className="text-sm mb-4" style={{ color: '#a0a0a0' }}>
           Closest to this address regardless of search radius (up to {data.searchRadiusKm}km)
         </p>
 
@@ -64,38 +65,37 @@ export default function NearestEssentials({ data, center }: Props) {
           {ESSENTIAL_CATEGORIES.map(cat => {
             const item = data[cat.key]
             const Icon = cat.icon
+            const row = 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-left'
+            const content = <>
+              <Icon size={14} className="shrink-0" style={{ color: ACCENT }} />
+              <span className="flex-1 min-w-0">
+                <span className="block text-note font-medium" style={{ color: MUTED }}>{cat.label}</span>
+                <span className="text-white text-sm font-medium leading-snug mt-0.5 line-clamp-2 break-words">
+                  {item
+                    ? (item.name ?? cat.label)
+                    : <span style={{ color: MUTED }}>Not found within {data.searchRadiusKm}km</span>
+                  }
+                </span>
+              </span>
+            </>
+            if (!item) return <div key={cat.key} className={row} style={{ backgroundColor: '#0f0f0f' }}>{content}</div>
+            // The whole row opens the map: "Map" alone was too small to tap
             return (
-              <div
+              <button
                 key={cat.key}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
+                type="button"
+                onClick={() => setOpen(cat)}
+                className={`${row} group min-h-[44px] border border-transparent transition-colors hover:border-accent`}
                 style={{ backgroundColor: '#0f0f0f' }}
               >
-                <Icon size={14} className="shrink-0" style={{ color: '#f97316' }} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-medium" style={{ color: '#a0a0a0' }}>{cat.label}</div>
-                  <div className="text-white text-sm font-medium truncate leading-tight mt-0.5">
-                    {item
-                      ? (item.name ?? cat.label)
-                      : <span style={{ color: '#a0a0a0' }}>Not found within {data.searchRadiusKm}km</span>
-                    }
-                  </div>
-                </div>
-                {item && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-semibold tabular-nums" style={{ color: '#f97316' }}>
-                      {formatDistance(item.distanceKm)}
-                    </span>
-                    <button
-                      onClick={() => setOpen(cat)}
-                      aria-label={`Map: ${cat.label}`}
-                      className="text-xs px-2 py-0.5 rounded-md font-medium transition-colors hover:text-white"
-                      style={{ backgroundColor: '#2a2a2a', color: '#a0a0a0', border: '1px solid #3a3a3a' }}
-                    >
-                      Map
-                    </button>
-                  </div>
-                )}
-              </div>
+                {content}
+                <span className="flex flex-col items-end shrink-0">
+                  <span className="text-note font-semibold tabular-nums" style={{ color: ACCENT }}>
+                    {formatDistance(item.distanceKm)}
+                  </span>
+                  <span className="text-note font-medium text-muted underline underline-offset-2 transition-colors group-hover:text-white">Map</span>
+                </span>
+              </button>
             )
           })}
         </div>
@@ -112,7 +112,7 @@ export default function NearestEssentials({ data, center }: Props) {
               center={center}
               centerLabel="Your address"
               markers={[{ name: openItem.name ?? open.label, distanceKm: openItem.distanceKm, lat: openItem.lat, lng: openItem.lng, category: open.label, markerColor: '#ef4444' }]}
-              legend={[{ color: '#f97316', label: 'Your address' }, { color: '#ef4444', label: open.label }]}
+              legend={[{ color: ACCENT, label: 'Your address' }, { color: '#ef4444', label: open.label }]}
             />
           }
           sources={[{ label: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }]}

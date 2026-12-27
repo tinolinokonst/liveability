@@ -14,6 +14,7 @@ import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { predictionInState, US_STATES, usStateByAbbr, type UsState } from '@/lib/usStates'
 import { US_AREA_REFS } from '@/lib/usAreaIndex'
 import type { GeoLocation } from '@/lib/types'
+import { MUTED, POOR_TEXT } from '@/lib/colors'
 
 const MAX_SUGGESTIONS = 6
 
@@ -168,7 +169,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
             )}
           </div>
           {save === 'error' && (
-            <p className="text-xs" style={{ color: '#ef4444' }} role="alert">Couldn&apos;t save this area. Please try again.</p>
+            <p className="text-xs" style={{ color: POOR_TEXT }} role="alert">Couldn&apos;t save this area. Please try again.</p>
           )}
           <UsResults location={area.location} />
         </div>
@@ -180,7 +181,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
               <select
                 value={stateAbbr}
                 onChange={e => chooseState(e.target.value)}
-                className="h-12 px-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-[#f97316]"
+                className="h-12 px-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent"
                 style={{ ...fieldStyle, color: stateAbbr ? 'white' : '#a0a0a0' }}
               >
                 <option value="">Choose a state</option>
@@ -189,12 +190,12 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
             </label>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor={`${listId}-input`} className="text-xs font-medium" style={{ color: state ? '#a0a0a0' : '#6b6b6b' }}>
+              <label htmlFor={`${listId}-input`} className="text-xs font-medium" style={{ color: state ? '#a0a0a0' : MUTED }}>
                 2. Area{state ? ` in ${state.name}` : ''}
               </label>
               <div className="relative">
-                <div className="flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-[#f97316]" style={{ ...fieldStyle, opacity: state ? 1 : 0.5 }}>
-                  <Search size={15} className="shrink-0" style={{ color: '#6b6b6b' }} />
+                <div className="flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-accent" style={{ ...fieldStyle, opacity: state ? 1 : 0.5 }}>
+                  <Search size={15} className="shrink-0" style={{ color: MUTED }} />
                   <input
                     ref={inputRef}
                     id={`${listId}-input`}
@@ -212,7 +213,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                     onBlur={() => setTimeout(() => setOpen(false), 120)}
                     onKeyDown={onKeyDown}
                     placeholder={state ? 'City, town, neighborhood or ZIP code' : 'Choose a state first'}
-                    className="flex-1 min-w-0 bg-transparent px-2 h-12 text-base sm:text-sm text-white outline-none placeholder-[#6b6b6b] disabled:cursor-not-allowed"
+                    className="flex-1 min-w-0 bg-transparent px-2 h-12 text-base sm:text-sm text-white outline-none placeholder-muted disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -224,14 +225,14 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
           {opening && <p className="text-sm" style={{ color: '#a0a0a0' }} role="status">Opening area…</p>}
 
           {error && (
-            <div className="rounded-xl px-4 py-3 text-sm" style={{ backgroundColor: '#ef44441a', color: '#ef4444', border: '1px solid #ef444433' }} role="alert">
+            <div className="rounded-xl px-4 py-3 text-sm" style={{ backgroundColor: '#ef44441a', color: POOR_TEXT, border: '1px solid #ef444433' }} role="alert">
               {error}
             </div>
           )}
 
           {state && profiled.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-xs" style={{ color: '#6b6b6b' }}>Or start with an area we&apos;ve profiled in {state.name}:</p>
+              <p className="text-xs" style={{ color: MUTED }}>Or start with an area we&apos;ve profiled in {state.name}:</p>
               <div className="flex flex-wrap gap-2">
                 {profiled.map(a => (
                   <button
@@ -239,7 +240,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                     type="button"
                     disabled={opening}
                     onClick={() => openArea(a.name, a.address, state)}
-                    className="text-xs px-3 py-1.5 rounded-full transition-colors hover:border-[#f97316] disabled:opacity-50"
+                    className="text-xs px-3 py-1.5 rounded-full transition-colors hover:border-accent disabled:opacity-50"
                     style={{ color: '#e0e0e0', backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
                   >
                     {a.name}
@@ -250,7 +251,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
           )}
 
           {!state && (
-            <p className="text-xs" style={{ color: '#6b6b6b' }}>
+            <p className="text-xs" style={{ color: MUTED }}>
               Every US area gets the same data as a US address: Liveability Score, budget, schools, transit, safety,
               air quality, flood and other risks.
             </p>

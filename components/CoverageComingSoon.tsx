@@ -5,8 +5,8 @@ import { COUNTRIES, countryOf } from '@/lib/country'
 import type { GeoLocation } from '@/lib/types'
 import UsResults from './UsResults'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { ACCENT, MUTED } from '@/lib/colors'
 
-const MUTED = '#a0a0a0'
 
 /**
  * Results for an address outside Switzerland, under Address Search's own
@@ -23,7 +23,7 @@ export default function CoverageComingSoon({ location }: { location: GeoLocation
       <div className="flex flex-col gap-4">
         <UsResults location={location} />
         {/* Which areas the tract and county cards describe */}
-        <div className="flex flex-col gap-2 text-xs" style={{ color: MUTED }}>
+        <div className="flex flex-col gap-2 text-note" style={{ color: MUTED }}>
           {us ? (
             <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 ${SENSITIVE_TEXT}`}>
               <dt>State</dt>
@@ -45,7 +45,7 @@ export default function CoverageComingSoon({ location }: { location: GeoLocation
   return (
     <section className="rounded-2xl p-5 flex flex-col gap-4" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
       <div className="flex items-start gap-3">
-        <MapPin size={18} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+        <MapPin size={18} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
         <div className="min-w-0">
           <p className={`text-white font-semibold ${SENSITIVE_TEXT}`}>{location.formattedAddress}</p>
           <p className="text-sm" style={{ color: MUTED }}>{country.name}</p>

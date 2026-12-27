@@ -20,7 +20,7 @@ interface ResultsHeaderProps {
 export function CommuneLine({ data }: { data: AddressMetrics['censusData'] }) {
   if (!data?.available || !data.commune) return null
   return (
-    <p className={`text-xs mt-1 ${SENSITIVE_TEXT}`} style={{ color: '#a0a0a0' }}>
+    <p className={`text-note mt-1 ${SENSITIVE_TEXT}`} style={{ color: '#a0a0a0' }}>
       Commune: {data.commune}{data.canton && ` (${data.canton})`} · swisstopo
     </p>
   )

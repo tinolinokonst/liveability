@@ -120,7 +120,7 @@ export default function HomePage() {
             {loggedIn ? (
               <MotionLink
                 href="/dashboard"
-                className="px-8 py-4 rounded-xl font-bold text-white text-base text-center"
+                className="px-8 py-4 rounded-xl font-bold text-on-accent text-base text-center"
                 style={{ backgroundColor: '#f97316' }}
               >
                 Go to Dashboard
@@ -131,7 +131,7 @@ export default function HomePage() {
                 <MotionLink
                   href={startHref}
                   onClick={() => capture('landing_cta_clicked', { cta: 'hero' })}
-                  className="px-8 py-4 rounded-xl font-bold text-white text-base text-center"
+                  className="px-8 py-4 rounded-xl font-bold text-on-accent text-base text-center"
                   style={{ backgroundColor: '#f97316' }}
                 >
                   Start exploring for free
@@ -192,7 +192,7 @@ export default function HomePage() {
             {loggedIn ? (
               <MotionLink
                 href="/dashboard"
-                className="px-10 py-4 rounded-xl font-bold text-white"
+                className="px-10 py-4 rounded-xl font-bold text-on-accent"
                 style={{ backgroundColor: '#f97316' }}
               >
                 Go to Dashboard
@@ -201,7 +201,7 @@ export default function HomePage() {
               <MotionLink
                 href={startHref}
                 onClick={() => capture('landing_cta_clicked', { cta: 'footer' })}
-                className="px-10 py-4 rounded-xl font-bold text-white"
+                className="px-10 py-4 rounded-xl font-bold text-on-accent"
                 style={{ backgroundColor: '#f97316' }}
               >
                 Get started free

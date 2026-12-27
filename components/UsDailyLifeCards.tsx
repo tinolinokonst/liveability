@@ -20,6 +20,7 @@ import type {
   UsTransitResult,
   UsWalkabilityResult,
 } from '@/lib/types'
+import { ACCENT } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
@@ -42,7 +43,7 @@ function NearbyMap({ center, nearby, noun, fromOsm }: { center: Center; nearby: 
       searchRadiusMeters={nearby.radiusKm * 1000}
       nearestOutside={outside ? { lat: outside.lat, lng: outside.lng, name: outside.name ?? outside.kind, distanceKm: outside.distanceKm } : undefined}
       legend={[
-        { color: '#f97316', label: 'This address' },
+        { color: ACCENT, label: 'This address' },
         ...(nearby.places.length ? [{ color: '#9ca3af', label: noun }] : []),
         ...(outside ? [{ color: '#ef4444', label: `Nearest ${noun.toLowerCase().replace(/s$/, '')}` }] : []),
       ]}
@@ -61,9 +62,9 @@ function PlaceList({ places, max = 10 }: { places: UsPlace[]; max?: number }) {
             ) : (
               <span className="text-white">{p.name ?? p.kind}</span>
             )}
-            {p.name && <span className="text-xs" style={{ color: NEUTRAL }}> · {p.kind}</span>}
+            {p.name && <span className="text-note" style={{ color: NEUTRAL }}> · {p.kind}</span>}
           </span>
-          <span className="text-xs shrink-0">{mi(p.distanceKm)}</span>
+          <span className="text-note shrink-0">{mi(p.distanceKm)}</span>
         </li>
       ))}
     </ul>
@@ -74,7 +75,7 @@ function PlaceList({ places, max = 10 }: { places: UsPlace[]; max?: number }) {
 function OutsideNote({ nearby, noun }: { nearby: UsNearby; noun: string }) {
   const o = nearby.nearestOutside
   return (
-    <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#2a2a2a' }}>
+    <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#2a2a2a' }}>
       No {noun} within {mi(nearby.radiusKm)}.{' '}
       {o
         ? <>The nearest is <strong className="text-white">{o.name ?? `a ${o.kind.toLowerCase()}`}</strong>, <strong className="text-white">{mi(o.distanceKm)}</strong> away.</>
@@ -125,13 +126,13 @@ export function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
               <li key={label} className="flex flex-col gap-0.5">
                 <span className="flex items-baseline justify-between gap-3">
                   <span>{label}</span>
-                  <span className="text-xs font-semibold text-white">{rank === null ? 'No data' : `${rank} / 20`}</span>
+                  <span className="text-note font-semibold text-white">{rank === null ? 'No data' : `${rank} / 20`}</span>
                 </span>
-                <span className="text-[11px]" style={{ color: NEUTRAL }}>{hint}</span>
+                <span className="text-note" style={{ color: NEUTRAL }}>{hint}</span>
               </li>
             ))}
           </ul>
-          <p className="text-xs">
+          <p className="text-note">
             Each input is ranked 1–20 against every US block group (20 = most walkable); the index weights intersection
             density and transit proximity most. It measures layout, not sidewalks, crossings or safety.
             {w.blockGroup ? ` Block group ${w.blockGroup}.` : ''}
@@ -151,14 +152,14 @@ function AgencyList({ t }: { t: UsTransitResult }) {
       {t.feedsStatus === 'ok' ? (
         <ul className="flex flex-col gap-1">
           {t.feeds.map(f => (
-            <li key={f.id} className="text-xs">
+            <li key={f.id} className="text-note">
               <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-white underline decoration-[#3a3a3a]">{f.provider}</a>
               {f.feedName && <span style={{ color: NEUTRAL }}> · {f.feedName}</span>}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs">
+        <p className="text-note">
           {t.feedsStatus === 'no_data' ? 'No local transit schedules in the Mobility Database cover this location.' : 'Agency data is temporarily unavailable.'}
         </p>
       )}
@@ -228,7 +229,7 @@ export function TransitCard({ t, center }: { t: UsTransitResult; center: Center 
             </>
           ) : <OutsideNote nearby={s} noun="transit stops" />}
           <AgencyList t={t} />
-          <p className="text-xs">
+          <p className="text-note">
             The score counts stops (10 or more within half a mile is full marks), not how often vehicles come. Agencies are
             those whose published schedules cover this location; intercity services such as Amtrak aren&apos;t listed.
           </p>
@@ -272,7 +273,7 @@ export function SchoolsCard({ r, center }: { r: UsSchoolsResult; center: Center 
                   <PlaceList places={s.places} max={25} />
                 </>
               ) : <OutsideNote nearby={s} noun="schools" />}
-              <p className="text-xs">
+              <p className="text-note">
                 Nearby doesn&apos;t mean assigned: public school places depend on the district&apos;s attendance zones.
                 {years ? ` School years: ${years}.` : ''}
               </p>
@@ -302,7 +303,7 @@ export function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center 
 
   const g = f.grocery
   const value = g ? (g.count ? `${g.count} grocery store${g.count === 1 ? '' : 's'} within 1 mi` : 'None within 1 mi') : 'Store data unavailable'
-  const color = usda?.flagged ? '#f97316' : g && g.count ? '#22c55e' : g ? '#f59e0b' : MUTED
+  const color = usda?.flagged ? ACCENT : g && g.count ? '#22c55e' : g ? '#f59e0b' : MUTED
   const sub = [
     g && !g.count && g.nearestOutside ? `Nearest ${mi(g.nearestOutside.distanceKm)} away` : null,
     usda?.text ?? (f.usdaStatus === 'error' ? 'USDA data temporarily unavailable' : null),
@@ -328,16 +329,16 @@ export function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center 
               <p className="text-white text-sm font-semibold pt-1">USDA Food Access Research Atlas</p>
               {f.usda ? (
                 <ul className="flex flex-col gap-1.5">
-                  <Row label="Low income and low access (1 mi urban / 10 mi rural)" value={f.usda.lila1And10 ? 'Yes' : 'No'} color={f.usda.lila1And10 ? '#f97316' : '#22c55e'} />
-                  <Row label="Low access (1 mi urban / 10 mi rural)" value={f.usda.lowAccess1And10 ? 'Yes' : 'No'} color={f.usda.lowAccess1And10 ? '#f97316' : '#22c55e'} />
+                  <Row label="Low income and low access (1 mi urban / 10 mi rural)" value={f.usda.lila1And10 ? 'Yes' : 'No'} color={f.usda.lila1And10 ? ACCENT : '#22c55e'} />
+                  <Row label="Low access (1 mi urban / 10 mi rural)" value={f.usda.lowAccess1And10 ? 'Yes' : 'No'} color={f.usda.lowAccess1And10 ? ACCENT : '#22c55e'} />
                   <Row label="Low access at ½ mile, low income" value={f.usda.lilaHalfAnd10 ? 'Yes' : 'No'} color={f.usda.lilaHalfAnd10 ? '#eab308' : '#22c55e'} />
                   <Row label="Low-income tract" value={f.usda.lowIncome ? 'Yes' : 'No'} />
                   <Row label="Tract type" value={f.usda.urban ? 'Urban' : 'Rural'} />
                 </ul>
               ) : (
-                <p className="text-xs">{f.usdaStatus === 'no_data' ? 'The atlas has no record for this tract.' : 'Temporarily unavailable.'}</p>
+                <p className="text-note">{f.usdaStatus === 'no_data' ? 'The atlas has no record for this tract.' : 'Temporarily unavailable.'}</p>
               )}
-              <p className="text-xs">
+              <p className="text-note">
                 USDA flags a tract as low-access when at least 500 people, or a third of residents, live farther than the
                 distance from the nearest supermarket. OpenStreetMap may miss some stores.
                 {f.usda ? ` Census tract ${f.usda.tract}.` : ''}
@@ -403,13 +404,13 @@ export function BroadbandCard({ b }: { b: UsBroadbandResult }) {
                 <Row label="Fiber to the home" value={pct(f.fiber100)} />
                 <Row label="100/20 Mbps incl. fixed wireless" value={pct(f.terrestrial100)} />
               </ul>
-              <p className="text-xs">
+              <p className="text-note">
                 &quot;By wire&quot; is cable, fiber or copper. Satellite is left out: it reaches nearly every home, so it
                 would make everywhere look fully served. These are reported availability, not measured speeds, as of{' '}
                 {b.asOf}.
               </p>
-              <p className="text-xs">
-                <a href="https://broadbandmap.fcc.gov/home" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>
+              <p className="text-note">
+                <a href="https://broadbandmap.fcc.gov/home" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>
                   Check this exact address on the FCC map
                 </a>
               </p>
@@ -466,7 +467,7 @@ export function HealthCard({ h }: { h: UsHealthResult }) {
                       <Row key={label} label={label} value={v === null ? '—' : `${ordinal(v * 100)} percentile`} color={v === null ? NEUTRAL : sviBand(v).color} />
                     ))}
                   </ul>
-                  <p className="text-xs">
+                  <p className="text-note">
                     Percentiles compare this tract with every US tract (higher = more vulnerable). The index describes the
                     community&apos;s capacity to cope with emergencies, not any household.
                   </p>
@@ -476,7 +477,7 @@ export function HealthCard({ h }: { h: UsHealthResult }) {
               <p className="text-white text-sm font-semibold pt-1">Adult health estimates (CDC PLACES)</p>
               {h.measures.length ? (
                 <ul className="flex flex-col gap-1.5">
-                  <li className="flex justify-between gap-3 text-[11px]" style={{ color: NEUTRAL }}>
+                  <li className="flex justify-between gap-3 text-note" style={{ color: NEUTRAL }}>
                     <span>Share of adults</span><span>Tract · County</span>
                   </li>
                   {h.measures.map(m => {
@@ -485,15 +486,15 @@ export function HealthCard({ h }: { h: UsHealthResult }) {
                     return (
                       <Row
                         key={m.id}
-                        label={<span className="text-xs">{m.label}</span>}
+                        label={<span className="text-note">{m.label}</span>}
                         value={`${m.tract} %${m.county != null ? ` · ${m.county} %` : ''}`}
-                        color={worse ? '#f97316' : better ? '#22c55e' : 'white'}
+                        color={worse ? ACCENT : better ? '#22c55e' : 'white'}
                       />
                     )
                   })}
                 </ul>
-              ) : <p className="text-xs">{h.placesStatus === 'no_data' ? 'PLACES has no estimates for this tract.' : 'Temporarily unavailable.'}</p>}
-              <p className="text-xs">
+              ) : <p className="text-note">{h.placesStatus === 'no_data' ? 'PLACES has no estimates for this tract.' : 'Temporarily unavailable.'}</p>}
+              <p className="text-note">
                 PLACES figures are model-based estimates ({h.placesYear ?? 'latest release'}) from national survey data, not counts.
                 Orange: more than 2 points worse than the county; green: more than 2 points better.
                 {h.tract ? ` Census tract ${h.tract}.` : ''}

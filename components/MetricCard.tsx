@@ -6,6 +6,7 @@ import { MetricKey } from '@/lib/metricInfo'
 import { CrimeIncidentLocation, NearestAmenity, NearestEssentials } from '@/lib/types'
 import MetricInfoModal from './MetricInfoModal'
 import { RetryButton } from './RetrySource'
+import { textColor } from '@/lib/colors'
 
 interface MetricCardProps {
   label: string
@@ -61,7 +62,7 @@ export default function MetricCard({ label, value, score, description, source, e
     <>
       <div
         style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
-        className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-[#f97316]' : ''}`}
+        className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-accent' : ''}`}
         onClick={clickable ? () => setShowInfo(true) : undefined}
         // A role="button" must open from the keyboard too, as CardShell does
         onKeyDown={clickable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowInfo(true) } } : undefined}
@@ -77,7 +78,7 @@ export default function MetricCard({ label, value, score, description, source, e
           {hasValue && (
             <span
               className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
-              style={{ color, backgroundColor: `${color}1a` }}
+              style={{ color: textColor(color), backgroundColor: `${color}1a` }}
             >
               {quality}
             </span>
@@ -89,7 +90,7 @@ export default function MetricCard({ label, value, score, description, source, e
           : <div className="text-2xl font-bold text-white">{value}</div>}
 
         {description && (
-          <p style={{ color: '#a0a0a0' }} className="text-xs leading-relaxed">
+          <p style={{ color: '#a0a0a0' }} className="text-sm leading-relaxed break-words">
             {description}
           </p>
         )}
@@ -108,7 +109,7 @@ export default function MetricCard({ label, value, score, description, source, e
         {/* Cards sit in a two-column grid at 375px, so this line has ~130px:
             the text must be allowed to shrink and wrap beside the icon. */}
         {source && (
-          <p style={{ color: '#a0a0a0' }} className="text-xs flex items-start gap-1 -mb-1">
+          <p style={{ color: '#a0a0a0' }} className="text-note flex items-start gap-1 -mb-1">
             <Info size={12} className="shrink-0 mt-px" />
             <span className="min-w-0 break-words">Source: {source}</span>
           </p>

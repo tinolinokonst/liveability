@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { MapPin, X } from 'lucide-react'
 import { useVisitorCountry } from '@/components/VisitorCountry'
 import { useFeatureFlags } from '@/components/FeatureFlags'
+import { ACCENT } from '@/lib/colors'
 
 // Session storage, not local storage: the privacy and cookie policies promise
 // nothing persistent is written to the browser. Dismissing hides the note for
@@ -36,7 +37,7 @@ function LiveNote({ className }: { className: string }) {
         <X size={15} />
       </button>
       <div className="flex items-start gap-3 pr-8">
-        <span className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: '#f973161a', color: '#f97316' }}>
+        <span className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: '#f973161a', color: ACCENT }}>
           <MapPin size={15} />
         </span>
         <div>

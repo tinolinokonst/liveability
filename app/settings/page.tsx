@@ -6,6 +6,7 @@ import { User, Shield, Trash2, LogOut } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import AppHeader from '@/components/AppHeader'
 import { ViewSwap } from '@/components/motion'
+import { ACCENT, ON_ACCENT, POOR, POOR_TEXT } from '@/lib/colors'
 
 type NavSection = 'profile' | 'security' | 'signout' | 'delete'
 
@@ -176,8 +177,8 @@ export default function SettingsPage() {
                 onClick={() => setActiveSection(item.key)}
                 className="flex-1 flex items-center justify-center gap-1.5 px-1 py-2 rounded-lg text-xs font-semibold leading-tight transition-all"
                 style={{
-                  backgroundColor: active ? (item.danger ? '#ef4444' : '#f97316') : '#1a1a1a',
-                  color: active ? 'white' : (item.danger ? '#ef4444' : '#a0a0a0'),
+                  backgroundColor: active ? (item.danger ? POOR : ACCENT) : '#1a1a1a',
+                  color: active ? ON_ACCENT : (item.danger ? POOR_TEXT : '#a0a0a0'),
                   border: `1px solid ${active ? 'transparent' : (item.danger ? '#ef444422' : '#2a2a2a')}`,
                 }}
               >
@@ -207,8 +208,8 @@ export default function SettingsPage() {
                       ? (item.danger ? '#ef44441a' : '#f973161a')
                       : 'transparent',
                     color: active
-                      ? (item.danger ? '#ef4444' : '#f97316')
-                      : (item.danger ? '#ef4444' : '#a0a0a0'),
+                      ? (item.danger ? POOR_TEXT : ACCENT)
+                      : (item.danger ? POOR_TEXT : '#a0a0a0'),
                     border: active
                       ? `1px solid ${item.danger ? '#ef444444' : '#f9731644'}`
                       : '1px solid transparent',
@@ -277,18 +278,18 @@ export default function SettingsPage() {
                   onChange={e => setNewEmail(e.target.value)}
                   placeholder="new@example.com"
                   required
-                  className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316]"
+                  className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
                   style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
                 />
               </div>
               {emailMsg && (
-                <p className="text-xs" style={{ color: emailMsg.ok ? '#22c55e' : '#ef4444' }}>{emailMsg.text}</p>
+                <p className="text-xs" style={{ color: emailMsg.ok ? '#22c55e' : POOR_TEXT }}>{emailMsg.text}</p>
               )}
               <button
                 type="submit"
                 disabled={emailLoading || !newEmail.trim()}
-                className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ backgroundColor: '#f97316' }}
+                className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-on-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ backgroundColor: ACCENT }}
               >
                 {emailLoading ? 'Sending...' : 'Update Email'}
               </button>
@@ -312,19 +313,19 @@ export default function SettingsPage() {
                     onChange={e => field.setter(e.target.value)}
                     placeholder={field.placeholder}
                     required
-                    className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316]"
+                    className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
                     style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
                   />
                 </div>
               ))}
               {passwordMsg && (
-                <p className="text-xs" style={{ color: passwordMsg.ok ? '#22c55e' : '#ef4444' }}>{passwordMsg.text}</p>
+                <p className="text-xs" style={{ color: passwordMsg.ok ? '#22c55e' : POOR_TEXT }}>{passwordMsg.text}</p>
               )}
               <button
                 type="submit"
                 disabled={passwordLoading || !currentPassword || !newPassword || !confirmPassword}
-                className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ backgroundColor: '#f97316' }}
+                className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-on-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ backgroundColor: ACCENT }}
               >
                 {passwordLoading ? 'Updating...' : 'Update Password'}
               </button>
@@ -338,7 +339,7 @@ export default function SettingsPage() {
       return (
         <div className="rounded-2xl p-6" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
           <div className="flex items-center gap-2 mb-2">
-            <LogOut size={14} style={{ color: '#f97316' }} />
+            <LogOut size={14} style={{ color: ACCENT }} />
             <h2 className="font-bold text-white">Sign Out</h2>
           </div>
           <p className="text-sm mb-6" style={{ color: '#a0a0a0' }}>
@@ -348,7 +349,7 @@ export default function SettingsPage() {
           <button
             onClick={handleLogout}
             className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90"
-            style={{ backgroundColor: '#f97316', color: 'white' }}
+            style={{ backgroundColor: ACCENT, color: ON_ACCENT }}
           >
             Sign out
           </button>
@@ -363,8 +364,8 @@ export default function SettingsPage() {
         style={{ backgroundColor: '#1a1a1a', border: '1px solid #ef444433' }}
       >
         <div className="flex items-center gap-2 mb-2">
-          <Trash2 size={14} style={{ color: '#ef4444' }} />
-          <h2 className="font-bold" style={{ color: '#ef4444' }}>Delete Account</h2>
+          <Trash2 size={14} style={{ color: POOR_TEXT }} />
+          <h2 className="font-bold" style={{ color: POOR_TEXT }}>Delete Account</h2>
         </div>
         <p className="text-sm mb-1" style={{ color: '#a0a0a0' }}>
           <strong className="text-white">Permanently remove your account</strong>
@@ -388,13 +389,13 @@ export default function SettingsPage() {
             />
           </div>
           {deleteMsg && (
-            <p className="text-xs" style={{ color: deleteMsg.ok ? '#22c55e' : '#ef4444' }}>{deleteMsg.text}</p>
+            <p className="text-xs" style={{ color: deleteMsg.ok ? '#22c55e' : POOR_TEXT }}>{deleteMsg.text}</p>
           )}
           <button
             onClick={handleDeleteAccount}
             disabled={deleteLoading || deleteConfirm !== 'DELETE'}
-            className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ backgroundColor: '#ef4444' }}
+            className="self-start px-5 py-2.5 rounded-xl text-sm font-semibold text-on-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ backgroundColor: POOR }}
           >
             {deleteLoading ? 'Deleting...' : 'Delete My Account'}
           </button>

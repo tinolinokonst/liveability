@@ -5,6 +5,7 @@ import { MapPin } from 'lucide-react'
 import { panelMotion } from './motion'
 import type { PlaceSuggestion } from '@/lib/usePlaceSuggestions'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { ACCENT, MUTED } from '@/lib/colors'
 
 interface Props {
   /** The listbox id; options get `${id}-opt-${i}` (for aria-activedescendant) */
@@ -44,16 +45,16 @@ export default function SuggestionList({ id, show, suggestions, active, onPick, 
                 className="px-4 py-2.5 cursor-pointer flex items-center gap-2.5"
                 style={{ backgroundColor: i === active ? '#2a2a2a' : 'transparent' }}
               >
-                <MapPin size={13} className="shrink-0" style={{ color: '#f97316' }} />
+                <MapPin size={13} className="shrink-0" style={{ color: ACCENT }} />
                 <span className="min-w-0 truncate">
                   <span className="text-sm text-white">{s.main}</span>
-                  {s.secondary && <span className="text-xs ml-1.5" style={{ color: '#6b6b6b' }}>{s.secondary}</span>}
+                  {s.secondary && <span className="text-xs ml-1.5" style={{ color: MUTED }}>{s.secondary}</span>}
                 </span>
               </li>
             ))}
           </ul>
           {attribution && (
-            <p className="px-4 py-1.5 text-[10px] text-right" style={{ color: '#6b6b6b', borderTop: '1px solid #2a2a2a' }}>
+            <p className="px-4 py-1.5 text-[10px] text-right" style={{ color: MUTED, borderTop: '1px solid #2a2a2a' }}>
               Google Maps
             </p>
           )}

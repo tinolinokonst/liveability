@@ -9,6 +9,7 @@ import { CrimeIncidentLocation, NearestAmenity } from '@/lib/types'
 import { formatDistanceFor } from '@/lib/country'
 import { capture } from '@/lib/analytics'
 import { MOTION_SETTLED_EVENT } from './motion/tokens'
+import { ACCENT, ON_ACCENT } from '@/lib/colors'
 
 export interface LegendItem {
   color: string
@@ -165,7 +166,7 @@ export function dotIcon(color: string, size = 14): L.DivIcon {
 export function clusterCountIcon(color: string, count: number): L.DivIcon {
   const size = count > 1 ? Math.min(34, 14 + count * 2) : 8
   const fontSize = Math.max(9, Math.min(13, size / 2.6))
-  const label = count > 1 ? `<span style="color:#fff;font-size:${fontSize}px;font-weight:700">${count}</span>` : ''
+  const label = count > 1 ? `<span style="color:${ON_ACCENT};font-size:${fontSize}px;font-weight:700">${count}</span>` : ''
   return L.divIcon({
     className: '',
     html: `<div style="width:${size}px;height:${size}px;background:${color};border:2px solid #1a1a1a;border-radius:50%;box-shadow:0 0 4px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center">${label}</div>`,
@@ -191,7 +192,7 @@ export function clusterIncidents(incidents: CrimeIncidentLocation[]): Array<{ la
 export default function MetricInfoMap({
   center,
   centerLabel,
-  centerColor = '#f97316',
+  centerColor = ACCENT,
   markers = [],
   incidents = [],
   circleRadiusMeters,
@@ -375,7 +376,7 @@ export default function MetricInfoMap({
         <Circle
           center={[center.lat, center.lng]}
           radius={searchRadiusMeters}
-          pathOptions={{ color: '#f97316', fillColor: '#f97316', fillOpacity: 0.1, opacity: 0.4 }}
+          pathOptions={{ color: ACCENT, fillColor: ACCENT, fillOpacity: 0.1, opacity: 0.4 }}
         />
       )}
     </>
@@ -400,7 +401,7 @@ export default function MetricInfoMap({
             }}
           />
           <span
-            style={{ color: item.active ? '#ffffff' : '#e5e5e5', fontSize: 10, lineHeight: 1.1, fontWeight: item.active ? 700 : 400 }}
+            style={{ color: item.active ? '#ffffff' : '#e5e5e5', fontSize: 12, lineHeight: 1.15, fontWeight: item.active ? 700 : 400 }}
           >
             {item.label}
           </span>

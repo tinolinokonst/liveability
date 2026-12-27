@@ -37,10 +37,11 @@ import type {
   UsWeatherResult,
   UsWildfireResult,
 } from '@/lib/types'
+import { ACCENT, textColor } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
-export const NEUTRAL = '#6b6b6b'
+export const NEUTRAL = MUTED
 export const mi = (km: number | null | undefined) => formatDistanceFor(km, 'US')
 
 type Center = { lat: number; lng: number }
@@ -50,7 +51,7 @@ export function Row({ label, value, color }: { label: React.ReactNode; value: Re
   return (
     <li className="flex items-baseline justify-between gap-3">
       <span>{label}</span>
-      <span className="text-xs font-semibold text-right" style={{ color: color ?? 'white' }}>{value}</span>
+      <span className="text-note font-semibold text-right" style={{ color: textColor(color ?? 'white') }}>{value}</span>
     </li>
   )
 }
@@ -124,13 +125,13 @@ export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: C
             {a.readings.map(r => (
               <Row
                 key={r.pollutant}
-                label={<>{r.pollutant} <span className="text-xs" style={{ color: NEUTRAL }}>· {r.siteName}{r.distanceKm !== null ? `, ${mi(r.distanceKm)}` : ''}</span></>}
+                label={<>{r.pollutant} <span className="text-note" style={{ color: NEUTRAL }}>· {r.siteName}{r.distanceKm !== null ? `, ${mi(r.distanceKm)}` : ''}</span></>}
                 value={`AQI ${r.aqi} · ${r.category}`}
                 color={aqiColor(r.category)}
               />
             ))}
           </ul>
-          <p className="text-xs">
+          <p className="text-note">
             AirNow readings are preliminary, unvalidated hourly data from the closest monitor for each pollutant.
             They change through the day; the annual figures below are the validated record.
           </p>
@@ -145,7 +146,7 @@ export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: C
                   <Row
                     key={p.pollutant}
                     label={<>
-                      {POLLUTANT_LABEL[p.pollutant].name} <span className="text-xs" style={{ color: NEUTRAL }}>{POLLUTANT_LABEL[p.pollutant].stat} · {p.siteName}, {mi(p.distanceKm)}</span>
+                      {POLLUTANT_LABEL[p.pollutant].name} <span className="text-note" style={{ color: NEUTRAL }}>{POLLUTANT_LABEL[p.pollutant].stat} · {p.siteName}, {mi(p.distanceKm)}</span>
                     </>}
                     value={`${p.value < 1 ? p.value.toFixed(3) : p.value.toFixed(1)} ${p.unit} · ${Math.round(ratio * 100)} % of standard`}
                     color={ratio > 1 ? '#ef4444' : ratio > 0.8 ? '#eab308' : '#22c55e'}
@@ -154,13 +155,13 @@ export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: C
               })}
             </ul>
           ) : (
-            <p className="text-xs">
+            <p className="text-note">
               {a.annual.status === 'no_data'
                 ? 'No validated annual data from an AQS monitor within 25 miles.'
                 : 'Annual data are temporarily unavailable.'}
             </p>
           )}
-          <p className="text-xs">
+          <p className="text-note">
             Standards: PM2.5 annual mean 9.0 µg/m³ (2024), ozone 0.070 ppm (2015), NO₂ annual mean 53 ppb.
             The ozone figure is one year&apos;s 4th-highest day, not the official three-year design value.
           </p>
@@ -173,7 +174,7 @@ export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: C
           centerLabel="This address"
           markers={markers}
           markersFromOsm={false}
-          legend={[{ color: '#f97316', label: 'This address' }, ...(markers.length ? [{ color: '#9ca3af', label: 'Air monitor' }] : [])]}
+          legend={[{ color: ACCENT, label: 'This address' }, ...(markers.length ? [{ color: '#9ca3af', label: 'Air monitor' }] : [])]}
         />
       }
     />
@@ -200,7 +201,7 @@ export function WeatherCard({ w }: { w: UsWeatherResult }) {
     w.alertsStatus === 'error' ? 'Alerts unavailable'
     : w.alerts.length === 0 ? 'No active alerts'
     : `${w.alerts.length} active alert${w.alerts.length === 1 ? '' : 's'}`
-  const color = w.alertsStatus !== 'ok' ? MUTED : w.alerts.length ? '#f97316' : '#22c55e'
+  const color = w.alertsStatus !== 'ok' ? MUTED : w.alerts.length ? ACCENT : '#22c55e'
   const sub = [
     w.alerts.length ? w.alerts.map(a => a.event).slice(0, 2).join(' · ') : null,
     heat ? `HeatRisk next 7 days: ${heat.label.toLowerCase()}` : w.heatStatus === 'error' ? 'HeatRisk unavailable' : 'No HeatRisk forecast here',
@@ -225,10 +226,10 @@ export function WeatherCard({ w }: { w: UsWeatherResult }) {
                     <li key={`${a.event}-${i}`} className="rounded-xl px-3 py-2.5 flex flex-col gap-0.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="text-white text-sm font-semibold">{a.event}</span>
-                        <span className="text-xs shrink-0">{a.severity}</span>
+                        <span className="text-note shrink-0">{a.severity}</span>
                       </span>
-                      {a.headline && <span className="text-xs">{a.headline}</span>}
-                      <span className="text-[11px]" style={{ color: NEUTRAL }}>{a.sender} · {formatEnds(a.ends)}</span>
+                      {a.headline && <span className="text-note">{a.headline}</span>}
+                      <span className="text-note" style={{ color: NEUTRAL }}>{a.sender} · {formatEnds(a.ends)}</span>
                     </li>
                   ))}
                 </ul>
@@ -243,11 +244,11 @@ export function WeatherCard({ w }: { w: UsWeatherResult }) {
                   {w.maxTempF !== null && <Row label="Highest forecast temperature" value={`${w.maxTempF} °F`} />}
                 </ul>
               ) : (
-                <p className="text-xs">{w.heatStatus === 'error' ? 'The heat forecast is temporarily unavailable.' : 'NWS publishes no HeatRisk forecast for this location.'}</p>
+                <p className="text-note">{w.heatStatus === 'error' ? 'The heat forecast is temporarily unavailable.' : 'NWS publishes no HeatRisk forecast for this location.'}</p>
               )}
-              {heat && <p className="text-xs">{heat.meaning}. HeatRisk compares forecast heat with what is usual here at this time of year.</p>}
-              <p className="text-xs">
-                <a href={w.forecastUrl} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>
+              {heat && <p className="text-note">{heat.meaning}. HeatRisk compares forecast heat with what is usual here at this time of year.</p>}
+              <p className="text-note">
+                <a href={w.forecastUrl} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>
                   Full NWS forecast for this location
                 </a>
               </p>
@@ -291,7 +292,7 @@ export function NoiseCard({ n }: { n: UsNoiseResult }) {
               />
             ))}
           </ul>
-          <p className="text-xs">
+          <p className="text-note">
             An estimate, not a measurement: the map models traffic, trains and flights, and leaves out levels below
             45 dBA and local sources such as construction or nightlife. BTS publishes it for tracking potential
             exposure, not for judging a single building.
@@ -339,7 +340,7 @@ export function SunlightCard({ s }: { s: UsSunlightResult }) {
           {s.monthlyGhi && (
             <ul className="flex flex-col gap-1">
               {s.monthlyGhi.map((v, i) => (
-                <li key={MONTH_LABELS[i]} className="flex items-center gap-2 text-xs">
+                <li key={MONTH_LABELS[i]} className="flex items-center gap-2 text-note">
                   <span className="w-8 shrink-0">{MONTH_LABELS[i]}</span>
                   <span className="h-1.5 rounded-full" style={{ width: `${(v / peak) * 70}%`, backgroundColor: '#eab308' }} />
                   <span className="text-white">{v.toFixed(1)}</span>
@@ -347,7 +348,7 @@ export function SunlightCard({ s }: { s: UsSunlightResult }) {
               ))}
             </ul>
           )}
-          <p className="text-xs">
+          <p className="text-note">
             Climate, not shading: nearby buildings, trees and orientation aren&apos;t included. The score spans the US
             range, from about 3.5 kWh/m² a day in Seattle (low) to 5.8 in Phoenix (high).
           </p>
@@ -400,9 +401,9 @@ export function FloodCard({ f, address }: { f: UsFloodResult; address: string })
                 {f.firmPanel && <Row label="FIRM panel" value={f.firmPanel} />}
                 {f.effectiveDate && <Row label="Map effective since" value={f.effectiveDate} />}
               </ul>
-              <p className="text-xs">{info.meaning}</p>
-              <p className="text-xs">
-                <a href={`https://msc.fema.gov/portal/search?AddressQuery=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>
+              <p className="text-note">{info.meaning}</p>
+              <p className="text-note">
+                <a href={`https://msc.fema.gov/portal/search?AddressQuery=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>
                   See the official flood map at FEMA&apos;s Map Service Center
                 </a>
               </p>
@@ -432,7 +433,7 @@ function NriBlock({ area, title }: { area: NriArea; title: string }) {
       <ul className="flex flex-col gap-1.5">
         <Row label="Overall risk" value={`${area.rating}${area.score !== null ? ` · ${ordinal(area.score)} percentile` : ''}`} color={NRI_RATING_COLOR[area.rating]} />
         {area.topHazards.map(h => (
-          <Row key={h.key} label={<span className="text-xs">{h.label}</span>} value={h.rating} color={NRI_RATING_COLOR[h.rating]} />
+          <Row key={h.key} label={<span className="text-note">{h.label}</span>} value={h.rating} color={NRI_RATING_COLOR[h.rating]} />
         ))}
       </ul>
     </div>
@@ -469,7 +470,7 @@ export function NriCard({ n }: { n: UsNriResult }) {
               </p>
               {n.tract && <NriBlock area={n.tract} title="Census tract" />}
               {n.county && <NriBlock area={n.county} title="County" />}
-              <p className="text-xs">
+              <p className="text-note">
                 A rating describes the whole tract or county — expected losses to buildings, people and agriculture,
                 adjusted for social vulnerability and resilience — not this property.{n.version ? ` NRI version: ${n.version}.` : ''}
               </p>
@@ -540,7 +541,7 @@ export function WildfireCard({ w, countyName }: { w: UsWildfireResult; countyNam
                 {w.tract && <WildfireRow title="Census tract" r={w.tract} />}
                 {w.county && <WildfireRow title={countyName ?? 'County'} r={w.county} />}
               </ul>
-              <p className="text-xs">
+              <p className="text-note">
                 The rating combines how much wildfire is expected to cost each year (buildings, people and
                 agriculture) with social vulnerability and community resilience. It describes the whole area, not
                 this property: defensible space, roofing and vents matter for a particular home.
@@ -589,7 +590,7 @@ export function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Cente
 
   const markers = epaMarkers(e)
   const legend: LegendItem[] = [
-    { color: '#f97316', label: 'This address' },
+    { color: ACCENT, label: 'This address' },
     ...(e.sites.length ? [{ color: '#9ca3af', label: 'EPA-listed site' }] : []),
   ]
 
@@ -623,10 +624,10 @@ export function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Cente
                     <li key={`${s.registryId}-${s.kind}`} className="rounded-xl px-3 py-2.5 flex flex-col gap-0.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="text-white text-sm font-semibold">{s.name ?? EPA_KIND_INFO[s.kind].label}</span>
-                        <span className="text-xs shrink-0">{mi(s.distanceKm)}</span>
+                        <span className="text-note shrink-0">{mi(s.distanceKm)}</span>
                       </span>
-                      <span className="text-xs font-semibold" style={{ color: EPA_KIND_INFO[s.kind].color }}>{EPA_KIND_INFO[s.kind].label}</span>
-                      <span className="text-[11px]" style={{ color: NEUTRAL }}>
+                      <span className="text-note font-semibold" style={{ color: textColor(EPA_KIND_INFO[s.kind].color) }}>{EPA_KIND_INFO[s.kind].label}</span>
+                      <span className="text-note" style={{ color: NEUTRAL }}>
                         {s.status ? `${sentenceCase(s.status)} · ` : ''}
                         <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">EPA record</a>
                       </span>
@@ -634,10 +635,10 @@ export function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Cente
                   ))}
                 </ul>
               )}
-              <ul className="flex flex-col gap-1 text-xs">
-                {KIND_ORDER.map(k => <li key={k}><span style={{ color: EPA_KIND_INFO[k].color }}>{EPA_KIND_INFO[k].label}:</span> {EPA_KIND_INFO[k].meaning}</li>)}
+              <ul className="flex flex-col gap-1 text-note">
+                {KIND_ORDER.map(k => <li key={k}><span style={{ color: textColor(EPA_KIND_INFO[k].color) }}>{EPA_KIND_INFO[k].label}:</span> {EPA_KIND_INFO[k].meaning}</li>)}
               </ul>
-              <p className="text-xs">Distances are to EPA&apos;s reference point for each site, which may be its centre or entrance.</p>
+              <p className="text-note">Distances are to EPA&apos;s reference point for each site, which may be its centre or entrance.</p>
               <NoteBox text={US_RISK_NOTE} />
             </>
           }

@@ -32,6 +32,7 @@ import { computeUsScore, type UsScore } from '@/lib/usScore'
 import { bestAndWorst, NOT_ENOUGH_DATA, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { noiseLevel } from '@/lib/usMetrics'
 import type { GeoLocation, NearestAmenity, UsNearby, UsPlace } from '@/lib/types'
+import { ACCENT, POOR_TEXT, textColor } from '@/lib/colors'
 
 // Same bands and colours as the Swiss Liveability Score (AddressResults)
 function scoreLabel(score: number): string {
@@ -44,7 +45,7 @@ function scoreLabel(score: number): string {
 function scoreColor(score: number): string {
   if (score >= 80) return '#22c55e'
   if (score >= 65) return '#f59e0b'
-  if (score >= 50) return '#f97316'
+  if (score >= 50) return ACCENT
   return '#ef4444'
 }
 
@@ -74,7 +75,7 @@ function ScoreBanner({ s }: { s: UsScore }) {
           <div className="text-sm" style={{ color: '#a0a0a0' }}>
             {s.ready ? NOT_ENOUGH_DATA : 'Calculating from each source as it answers…'}
           </div>
-          {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
+          {notIncluded && <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
         </div>
       </div>
     )
@@ -85,18 +86,18 @@ function ScoreBanner({ s }: { s: UsScore }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-2xl p-5 flex items-center gap-5 text-left transition-colors hover:border-[#f97316]"
+        className="rounded-2xl p-5 flex items-center gap-5 text-left transition-colors hover:border-accent"
         style={{ backgroundColor: '#1a1a1a', border: `1px solid ${color}40` }}
       >
         <div className="flex flex-col items-center justify-center shrink-0 w-20">
-          <div className="text-5xl font-black leading-none" style={{ color }}>{s.score}</div>
-          <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color }}>{scoreLabel(s.score)}</div>
+          <div className="text-5xl font-black leading-none" style={{ color: textColor(color) }}>{s.score}</div>
+          <div className="text-xs font-bold uppercase tracking-wide mt-1.5" style={{ color: textColor(color) }}>{scoreLabel(s.score)}</div>
         </div>
         <div className="w-px self-stretch" style={{ backgroundColor: '#2a2a2a' }} />
         <div className="flex flex-col gap-1 min-w-0">
           <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
           <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{subtitle(s)}</div>
-          {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
+          {notIncluded && <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
         </div>
       </button>
       {open && (
@@ -112,19 +113,19 @@ function ScoreBanner({ s }: { s: UsScore }) {
               <ul className="flex flex-col gap-1.5">
                 {s.parts.map(p => (
                   <li key={p.key} className="flex items-baseline justify-between gap-3">
-                    <span>{p.label} <span className="text-xs" style={{ color: NEUTRAL }}>· weight {Math.round(p.weight * 100)}</span></span>
-                    <span className="text-xs font-semibold" style={{ color: p.score === null ? NEUTRAL : 'white' }}>{p.score === null ? 'not included' : `${p.score}/100`}</span>
+                    <span>{p.label} <span className="text-note" style={{ color: NEUTRAL }}>· weight {Math.round(p.weight * 100)}</span></span>
+                    <span className="text-note font-semibold" style={{ color: p.score === null ? NEUTRAL : 'white' }}>{p.score === null ? 'not included' : `${p.score}/100`}</span>
                   </li>
                 ))}
                 {s.penalties.map(p => (
                   <li key={p.label} className="flex items-baseline justify-between gap-3">
                     <span>{p.label}</span>
-                    <span className="text-xs font-semibold" style={{ color: '#ef4444' }}>−{p.points}</span>
+                    <span className="text-note font-semibold" style={{ color: POOR_TEXT }}>−{p.points}</span>
                   </li>
                 ))}
               </ul>
-              {notIncluded && <p className="text-xs">{notIncluded}.</p>}
-              <p className="text-xs">
+              {notIncluded && <p className="text-sm">{notIncluded}.</p>}
+              <p className="text-note">
                 Same method and weights as the Swiss score. Green space, healthcare and dining, which the Swiss score also
                 counts, aren&apos;t measured for US addresses yet, so their weight is shared out among the rest.
               </p>
@@ -356,7 +357,7 @@ export default function UsResults({ location }: { location: GeoLocation }) {
         pinned={pinned}
         sections={sections}
         footer={
-          <p className="text-xs flex gap-1.5" style={{ color: NEUTRAL }}>
+          <p className="text-note flex gap-1.5" style={{ color: NEUTRAL }}>
             <TriangleAlert size={12} className="shrink-0 mt-0.5" />
             <span>Each card comes from its own public source and says so; nothing is estimated where a source has no data.</span>
           </p>

@@ -23,6 +23,7 @@ import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import { PermitsNearby, WatchToggle } from './PermitWatch'
 import { useFeatureFlags } from './FeatureFlags'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
+import { ACCENT, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
 
 const NEIGHBORHOOD_NAMES = new Set(ALL_AREAS.map(n => n.name))
 
@@ -41,14 +42,14 @@ function CompareCheckbox({ checked, disabled, title, onChange }: { checked: bool
       onClick={e => e.stopPropagation()}
       title={title}
       className={`shrink-0 inline-flex items-center gap-1.5 text-xs select-none ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
-      style={{ color: checked ? '#f97316' : '#a0a0a0' }}
+      style={{ color: checked ? ACCENT : '#a0a0a0' }}
     >
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={onChange}
-        className="w-4 h-4 rounded accent-[#f97316] disabled:cursor-not-allowed"
+        className="w-4 h-4 rounded accent-accent disabled:cursor-not-allowed"
         aria-label={title ?? 'Select for comparison'}
       />
       Compare
@@ -202,7 +203,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
       onClick={e => { e.stopPropagation(); handleRemove(id) }}
       disabled={removingId === id}
       className={`${size === 'md' ? 'px-4 py-2 text-sm' : 'px-3 py-1.5 text-xs ml-auto'} rounded-lg font-semibold transition-all disabled:opacity-50`}
-      style={{ backgroundColor: '#2a2a2a', color: '#ef4444', border: '1px solid #3a3a3a' }}
+      style={{ backgroundColor: '#2a2a2a', color: POOR_TEXT, border: '1px solid #3a3a3a' }}
     >
       {removingId === id ? 'Removing...' : 'Remove'}
     </button>
@@ -215,7 +216,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
     view = (
       <div className="flex flex-col gap-4">
         {error && (
-          <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+          <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
             {error}
           </div>
         )}
@@ -246,7 +247,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
     view = (
       <div className="flex flex-col gap-4">
         {error && (
-          <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+          <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
             {error}
           </div>
         )}
@@ -275,7 +276,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                   <button
                     onClick={() => onViewNeighborhood(hood)}
                     className="text-xs font-semibold transition-colors"
-                    style={{ color: '#f97316' }}
+                    style={{ color: ACCENT }}
                     onMouseEnter={e => (e.currentTarget.style.textDecoration = 'underline')}
                     onMouseLeave={e => (e.currentTarget.style.textDecoration = 'none')}
                   >
@@ -289,7 +290,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
             {isMetricsIncomplete(selected.metrics) && (
               <p
                 className="text-xs font-semibold px-2 py-1 rounded-lg w-fit mt-2"
-                style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
+                style={{ color: ACCENT, backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
               >
                 Data outdated — click &quot;Refresh data&quot; to load new metrics
               </p>
@@ -298,7 +299,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
           actions={<>
             <div className="text-right">
               <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
-              <p className="text-2xl font-bold" style={{ color: '#f97316' }}>{selected.metrics.overallScore ?? '—'}</p>
+              <p className="text-2xl font-bold" style={{ color: ACCENT }}>{selected.metrics.overallScore ?? '—'}</p>
             </div>
             <button
               onClick={() => handleRefresh(selected)}
@@ -327,7 +328,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
     view = (
     <div className="flex flex-col gap-4">
       {error && (
-        <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+        <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}
         </div>
       )}
@@ -349,14 +350,14 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
           <div
             key={saved.id}
             onClick={() => setSelectedId(saved.id)}
-            className="rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors hover:border-[#f97316]"
+            className="rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors hover:border-accent"
             style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2 min-w-0">
                 {saved.metrics.place === 'address'
                   ? <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
-                  : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />}
+                  : <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />}
                 <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
                   <p className="text-white font-semibold text-sm leading-tight">{saved.metrics.label}</p>
                   <p className="text-xs mt-0.5" style={{ color: '#a0a0a0' }}>
@@ -382,13 +383,13 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
             <div
               key={saved.id}
               onClick={() => setSelectedId(saved.id)}
-              className="rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors hover:border-[#f97316]"
+              className="rounded-xl p-4 flex flex-col gap-3 cursor-pointer transition-colors hover:border-accent"
               style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2 min-w-0">
                   {isNeighborhood
-                    ? <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: '#f97316' }} />
+                    ? <Building2 size={14} className="shrink-0 mt-0.5" style={{ color: ACCENT }} />
                     : <MapPin size={14} className="shrink-0 mt-0.5" style={{ color: '#a0a0a0' }} />
                   }
                   <div className={`min-w-0 ${SENSITIVE_TEXT}`}>
@@ -398,12 +399,12 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                         onClick={e => { e.stopPropagation(); onViewNeighborhood?.(hood) }}
                         className="text-xs flex items-center gap-1 mt-0.5 transition-colors"
                         style={{ color: '#a0a0a0' }}
-                        onMouseEnter={e => { if (onViewNeighborhood) e.currentTarget.style.color = '#f97316' }}
+                        onMouseEnter={e => { if (onViewNeighborhood) e.currentTarget.style.color = ACCENT }}
                         onMouseLeave={e => { e.currentTarget.style.color = '#a0a0a0' }}
                       >
                         <MapPin size={10} style={{ color: 'inherit' }} />
                         {hood}
-                        {onViewNeighborhood && <span style={{ color: '#f97316' }}> →</span>}
+                        {onViewNeighborhood && <span style={{ color: ACCENT }}> →</span>}
                       </button>
                     )}
                   </div>
@@ -412,7 +413,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                   {compareBox(saved.id, isNeighborhood)}
                   <div className="text-right">
                     <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
-                    <p className="text-xl font-bold" style={{ color: '#f97316' }}>{saved.metrics.overallScore ?? '—'}</p>
+                    <p className="text-xl font-bold" style={{ color: ACCENT }}>{saved.metrics.overallScore ?? '—'}</p>
                   </div>
                 </div>
               </div>
@@ -445,7 +446,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
               {isMetricsIncomplete(saved.metrics) && (
                 <p
                   className="text-xs font-semibold px-2 py-1 rounded-lg w-fit"
-                  style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
+                  style={{ color: ACCENT, backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
                 >
                   Data outdated — refresh to load new metrics
                 </p>
@@ -491,7 +492,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                         <button
                           onClick={() => onViewNeighborhood(hood)}
                           className="text-xs transition-colors ml-1"
-                          style={{ color: '#f97316' }}
+                          style={{ color: ACCENT }}
                           onMouseEnter={e => (e.currentTarget.style.textDecoration = 'underline')}
                           onMouseLeave={e => (e.currentTarget.style.textDecoration = 'none')}
                         >
@@ -535,8 +536,8 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
                   <button
                     onClick={() => router.push(`/compare?ids=${compareIds.join(',')}`)}
                     disabled={!canCompare}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold text-white inline-flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ backgroundColor: canCompare ? '#f97316' : '#2a2a2a', border: `1px solid ${canCompare ? '#f97316' : '#3a3a3a'}` }}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ color: canCompare ? ON_ACCENT : 'white', backgroundColor: canCompare ? ACCENT : '#2a2a2a', border: `1px solid ${canCompare ? ACCENT : '#3a3a3a'}` }}
                   >
                     <Columns3 size={14} /> Compare ({n})
                   </button>
@@ -562,7 +563,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
             {savedNeighborhoods.length + usAreas.length > 0 && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <Building2 size={13} style={{ color: '#f97316' }} />
+                  <Building2 size={13} style={{ color: ACCENT }} />
                   <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: '#a0a0a0' }}>
                     Saved Areas
                   </span>

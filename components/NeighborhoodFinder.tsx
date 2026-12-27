@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { ViewSwap } from './motion'
-import { ArrowLeft, Bookmark, Check, MapPin } from 'lucide-react'
+import { useState, useEffect, useId } from 'react'
+import { Expand, ViewSwap } from './motion'
+import { ArrowLeft, Bookmark, Check, ChevronDown, MapPin } from 'lucide-react'
 import { Neighborhood, WeightConfig, Profile, PROFILE_WEIGHTS, AddressMetrics, SavedAddress } from '@/lib/types'
 import { fetchFullMetrics } from '@/lib/metrics'
 import { fetchSavedAddresses, isUsArea, saveAddress } from '@/lib/savedAddresses'
@@ -14,6 +14,7 @@ import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import AddressResults from './AddressResults'
 import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import { SWISS_AREAS, ALL_AREAS, getDistricts, hasDistricts, nearestNeighborhood } from '@/lib/neighborhoods'
+import { ACCENT, MUTED, ON_ACCENT, textColor } from '@/lib/colors'
 
 const NEIGHBORHOOD_NAME_SET = new Set(ALL_AREAS.map(n => n.name))
 
@@ -113,6 +114,70 @@ function resolveArea(name: string | null | undefined): Neighborhood | null {
       n.name.toLowerCase().includes(lower) ||
       lower.includes(n.name.toLowerCase())
     ))
+  )
+}
+
+/** One area or district in the rankings: name, estimated rent and score, with the rest behind "Details" */
+function AreaRow({ area: n, rank, onOpen }: { area: Neighborhood & { score: number }; rank: number; onOpen: (n: Neighborhood) => void }) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
+  const rent = rentLabel(n.rent)
+  const fit = bestFit(n)
+  const districts = hasDistricts(n.name) ? getDistricts(n.name).length : 0
+  return (
+    <div
+      onClick={() => onOpen(n)}
+      className="rounded-xl p-3.5 pb-1.5 sm:p-4 sm:pb-2 flex gap-3 sm:gap-4 items-start cursor-pointer transition-colors hover:border-accent"
+      style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
+    >
+      <div className="text-lg font-bold leading-6 shrink-0 w-8 text-center" style={{ color: rank === 1 ? ACCENT : MUTED }}>
+        #{rank}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
+          {/* No onClick of its own: the click reaches the card. A button so the keyboard can open it. */}
+          <button type="button" className="font-bold text-white text-base leading-6 text-left">{n.name}</button>
+          <span className="text-sm text-muted">Est. CHF {n.rent.toLocaleString()}/mo</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: '#2a2a2a' }}>
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${n.score}%`, backgroundColor: qualityColor(n.score) }}
+            />
+          </div>
+          <span className="text-sm font-bold text-white shrink-0">{n.score}/100</span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold text-accent">{districts > 0 && `${districts} districts →`}</span>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={`Details: ${n.name}`}
+            className="h-11 px-2 -mr-2 inline-flex items-center gap-1 text-sm font-medium text-muted transition-colors hover:text-white"
+          >
+            Details <ChevronDown size={14} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+
+        <Expand>
+          <div id={detailsId}>
+            {open && (
+              <div className="flex flex-col gap-1 pb-2.5 text-sm text-muted">
+                <p>{n.notes.join(' · ')}</p>
+                <p>Rent level: <span className="font-medium" style={{ color: textColor(rent.color) }}>{rent.label}</span></p>
+                <p>Great fit for: <span className="font-medium text-white">{fit.profile}</span> ({fit.score.toFixed(1)}/10)</p>
+              </div>
+            )}
+          </div>
+        </Expand>
+      </div>
+    </div>
   )
 }
 
@@ -262,7 +327,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
             <button
               onClick={onBack}
               className="text-sm font-semibold flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
-              style={{ color: '#f97316', backgroundColor: '#1a1a1a', border: '1px solid #f97316' }}
+              style={{ color: ACCENT, backgroundColor: '#1a1a1a', border: '1px solid #f97316' }}
               onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#f973161a')}
               onMouseLeave={e => (e.currentTarget.style.backgroundColor = '#1a1a1a')}
             >
@@ -285,7 +350,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
         </div>
 
         {metricsError && (
-          <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
+          <div className="rounded-xl px-4 py-3 text-sm text-poor" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
             {metricsError}
           </div>
         )}
@@ -319,7 +384,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
               actions={<>
                 <div className="text-right">
                   <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
-                  <p className="text-2xl font-bold" style={{ color: '#f97316' }}>{metrics.overallScore ?? '—'}</p>
+                  <p className="text-2xl font-bold" style={{ color: ACCENT }}>{metrics.overallScore ?? '—'}</p>
                 </div>
                 {(
                   <button
@@ -348,11 +413,11 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                 style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
               >
                 <div className="flex items-center gap-2">
-                  <Bookmark size={12} style={{ color: '#f97316' }} />
+                  <Bookmark size={12} style={{ color: ACCENT }} />
                   <span className="text-xs font-semibold" style={{ color: '#a0a0a0' }}>
                     {savedInArea.length} of your saved address{savedInArea.length === 1 ? ' is' : 'es are'} in this area
                   </span>
-                  <span className="text-xs" style={{ color: '#3a3a3a' }}>· approx.</span>
+                  <span className="text-xs" style={{ color: MUTED }}>· approx.</span>
                 </div>
                 <div className={`flex flex-col gap-1.5 ${SENSITIVE_TEXT}`}>
                   {savedInArea.map(a => (
@@ -407,67 +472,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
         </p>
 
         <div className="flex flex-col gap-3">
-          {districtsRanked.map((n, i) => {
-            const rent = rentLabel(n.rent)
-            const bar = qualityColor(n.score)
-            const fit = bestFit(n)
-            return (
-              <div
-                key={n.name}
-                onClick={() => handleSelectNeighborhood(n)}
-                className="rounded-xl p-3.5 sm:p-4 flex gap-3 sm:gap-4 items-start cursor-pointer transition-colors hover:border-[#f97316]"
-                style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
-              >
-                <div
-                  className="text-lg font-bold shrink-0 w-8 text-center"
-                  style={{ color: i === 0 ? '#f97316' : '#a0a0a0' }}
-                >
-                  #{i + 1}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-bold text-white text-sm">{n.name}</span>
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full font-medium"
-                      style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
-                    >
-                      Est. CHF {n.rent.toLocaleString()}/mo · {rent.label}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1 mb-3">
-                    {n.notes.map(note => (
-                      <span
-                        key={note}
-                        className="text-xs px-2 py-0.5 rounded-full"
-                        style={{ backgroundColor: '#2a2a2a', color: '#a0a0a0' }}
-                      >
-                        {note}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: '#2a2a2a' }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${n.score}%`, backgroundColor: bar }}
-                      />
-                    </div>
-                    <span className="text-sm font-bold text-white shrink-0">{n.score}/100</span>
-                  </div>
-
-                  <span
-                    className="text-xs px-2 py-1 rounded-full font-medium"
-                    style={{ color: '#f97316', backgroundColor: '#f973161a' }}
-                  >
-                    Great fit for: {fit.profile} ({fit.score.toFixed(1)}/10)
-                  </span>
-                </div>
-              </div>
-            )
-          })}
+          {districtsRanked.map((n, i) => <AreaRow key={n.name} area={n} rank={i + 1} onOpen={handleSelectNeighborhood} />)}
         </div>
       </div>
     )
@@ -485,7 +490,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
           onFocus={() => { if (searchQuery) setShowDropdown(true) }}
           onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
           placeholder="Jump to an area..."
-          className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#f97316]"
+          className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
           style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
         />
         {showDropdown && searchMatches.length > 0 && (
@@ -532,8 +537,8 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
               onClick={() => applyPreset(p)}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
               style={{
-                backgroundColor: activePreset === p.label ? '#f97316' : '#2a2a2a',
-                color: activePreset === p.label ? 'white' : '#a0a0a0',
+                backgroundColor: activePreset === p.label ? ACCENT : '#2a2a2a',
+                color: activePreset === p.label ? ON_ACCENT : '#a0a0a0',
               }}
             >
               {p.label}
@@ -570,17 +575,12 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
         className="rounded-xl p-4"
         style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
       >
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <span className="text-xs font-medium uppercase tracking-wider" style={{ color: '#a0a0a0' }}>
-              Monthly budget
-            </span>
-            <span className="text-xs ml-2" style={{ color: '#a0a0a0' }}>
-              (Areas only · est. rent)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold" style={{ color: maxBudget < MAX_RENT ? '#f97316' : '#a0a0a0' }}>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-medium uppercase tracking-wider" style={{ color: '#a0a0a0' }}>
+            Monthly budget
+          </span>
+          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+            <span className="text-sm font-bold" style={{ color: maxBudget < MAX_RENT ? ACCENT : '#a0a0a0' }}>
               {maxBudget < MAX_RENT ? `≤ CHF ${maxBudget.toLocaleString()}/mo` : 'Any budget'}
             </span>
             {maxBudget < MAX_RENT && (
@@ -594,8 +594,10 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
             )}
           </div>
         </div>
+        <p className="text-xs mt-1 mb-3" style={{ color: '#a0a0a0' }}>Areas only · est. rent</p>
         <input
           type="range"
+          aria-label="Monthly budget"
           min={MIN_RENT}
           max={MAX_RENT}
           step={50}
@@ -628,77 +630,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
             No areas found within this budget. Try raising the limit.
           </div>
         )}
-        {ranked.map((n, i) => {
-          const rent = rentLabel(n.rent)
-          const bar = qualityColor(n.score)
-          const fit = bestFit(n)
-          return (
-            <div
-              key={n.name}
-              onClick={() => handleSelectNeighborhood(n)}
-              className="rounded-xl p-3.5 sm:p-4 flex gap-3 sm:gap-4 items-start cursor-pointer transition-colors hover:border-[#f97316]"
-              style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
-            >
-              <div
-                className="text-lg font-bold shrink-0 w-8 text-center"
-                style={{ color: i === 0 ? '#f97316' : '#a0a0a0' }}
-              >
-                #{i + 1}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="font-bold text-white text-sm">{n.name}</span>
-                  <span
-                    className="text-xs px-2 py-0.5 rounded-full font-medium"
-                    style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
-                  >
-                    Est. CHF {n.rent.toLocaleString()}/mo · {rent.label}
-                  </span>
-                  {hasDistricts(n.name) && (
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                      style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731633' }}
-                    >
-                      {getDistricts(n.name).length} districts →
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-1 mb-3">
-                  {n.notes.map(note => (
-                    <span
-                      key={note}
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={{ backgroundColor: '#2a2a2a', color: '#a0a0a0' }}
-                    >
-                      {note}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: '#2a2a2a' }}>
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${n.score}%`, backgroundColor: bar }}
-                    />
-                  </div>
-                  <span className="text-sm font-bold text-white shrink-0">{n.score}/100</span>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className="text-xs px-2 py-1 rounded-full font-medium"
-                    style={{ color: '#f97316', backgroundColor: '#f973161a' }}
-                  >
-                    Great fit for: {fit.profile} ({fit.score.toFixed(1)}/10)
-                  </span>
-                </div>
-              </div>
-            </div>
-          )
-        })}
+        {ranked.map((n, i) => <AreaRow key={n.name} area={n} rank={i + 1} onOpen={handleSelectNeighborhood} />)}
       </div>
 
       {overBudget.length > 0 && (
@@ -711,13 +643,13 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
             return (
               <div
                 key={n.name}
-                className="rounded-xl px-4 py-3 flex items-center gap-3 opacity-40"
+                className="rounded-xl px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1"
                 style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
               >
-                <span className="font-semibold text-sm text-white">{n.name}</span>
+                <span className="font-semibold text-sm text-muted">{n.name}</span>
                 <span
                   className="text-xs px-2 py-0.5 rounded-full font-medium"
-                  style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
+                  style={{ color: textColor(rent.color), backgroundColor: `${rent.color}1a` }}
                 >
                   Est. CHF {n.rent.toLocaleString()}/mo
                 </span>

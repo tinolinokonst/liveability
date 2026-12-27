@@ -50,7 +50,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f97316;
+  background: theme('colors.accent');
   cursor: pointer;
   border: 2px solid #0f0f0f;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -60,7 +60,7 @@ input[type="range"]::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f97316;
+  background: theme('colors.accent');
   cursor: pointer;
   border: 2px solid #0f0f0f;
 }
@@ -121,5 +121,5 @@ input[type="range"]::-moz-range-thumb {
 /* Report: the card the map is showing (components/report/ReportContext MapCard).
    A ring, not a border colour: the cards set their border inline. */
 .report-card[data-map-active] > :first-child {
-  box-shadow: 0 0 0 1px #f97316;
+  box-shadow: 0 0 0 1px theme('colors.accent');
 }

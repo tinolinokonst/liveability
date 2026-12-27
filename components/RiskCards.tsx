@@ -32,6 +32,7 @@ import {
   radonPenalty,
   RadonResult,
 } from '@/lib/radon'
+import { ACCENT, MUTED, textColor } from '@/lib/colors'
 
 const MetricInfoMap = dynamic(() => import('./MetricInfoMap'), { ssr: false })
 
@@ -43,14 +44,13 @@ const HAZARD_OVERLAY_LAYER = 'synoptisches_gefahrengebiet'
 const OVERLAY_HALF_LAT = 0.0055
 const OVERLAY_HALF_LNG = 0.008
 
-const MUTED = '#a0a0a0'
-const NEUTRAL = '#6b6b6b'
+const NEUTRAL = MUTED
 
 export function NoteBox({ text = RISK_NOTE }: { text?: string }) {
   return (
     <div
-      className="rounded-xl px-3 py-2.5 text-xs leading-relaxed flex gap-2"
-      style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}
+      className="rounded-xl px-3 py-2.5 text-sm leading-relaxed flex gap-2"
+      style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}
     >
       <TriangleAlert size={14} className="shrink-0 mt-0.5" />
       <span>{text}</span>
@@ -60,7 +60,7 @@ export function NoteBox({ text = RISK_NOTE }: { text?: string }) {
 
 function PenaltyLine({ penalty }: { penalty: number }) {
   return (
-    <p className="text-xs" style={{ color: MUTED }}>
+    <p className="text-note" style={{ color: MUTED }}>
       {penalty > 0
         ? <>Effect on the overall score: <strong className="text-white">−{penalty}</strong></>
         : 'No effect on the overall score.'}
@@ -87,7 +87,7 @@ export function CardShell({ icon: Icon, label, value, valueColor, sub, onOpen, f
   return (
     <div
       style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
-      className={`rounded-xl border p-4 flex flex-col gap-2 ${onOpen ? 'cursor-pointer transition-colors hover:border-[#f97316]' : ''}`}
+      className={`rounded-xl border p-4 flex flex-col gap-2 ${onOpen ? 'cursor-pointer transition-colors hover:border-accent' : ''}`}
       onClick={onOpen}
       onKeyDown={onOpen ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } } : undefined}
       role={onOpen ? 'button' : undefined}
@@ -97,11 +97,11 @@ export function CardShell({ icon: Icon, label, value, valueColor, sub, onOpen, f
         <Icon size={14} className="shrink-0" />
         {label}
       </span>
-      <span className="text-lg font-bold leading-snug" style={{ color: valueColor }}>{value}</span>
-      <span className="text-xs leading-relaxed" style={{ color: MUTED }}>{sub}</span>
+      <span className="text-lg font-bold leading-snug" style={{ color: textColor(valueColor) }}>{value}</span>
+      <span className="text-sm leading-relaxed break-words" style={{ color: MUTED }}>{sub}</span>
       {retry && <RetryButton source={retry} label={label} />}
-      <span className="text-[11px] leading-snug mt-auto pt-1" style={{ color: NEUTRAL }}>{footer}</span>
-      {credit && <span className="text-[11px] leading-snug" style={{ color: NEUTRAL }}>{credit}</span>}
+      <span className="text-note leading-snug mt-auto pt-1" style={{ color: NEUTRAL }}>{footer}</span>
+      {credit && <span className="text-note leading-snug" style={{ color: NEUTRAL }}>{credit}</span>}
     </div>
   )
 }
@@ -152,16 +152,16 @@ function HazardDetail({ h }: { h: HazardResult }) {
           <li key={p.type} className="flex items-baseline justify-between gap-3">
             <span>{HAZARD_TYPE_LABEL[p.type]}</span>
             {p.zone === 'not_mapped' ? (
-              <span className="text-xs text-right" style={{ color: NEUTRAL }}>Not assessed here</span>
+              <span className="text-note text-right" style={{ color: NEUTRAL }}>Not assessed here</span>
             ) : (
-              <span className="text-xs font-semibold text-right" style={{ color: ZONE_INFO[p.zone].color }}>
+              <span className="text-note font-semibold text-right" style={{ color: textColor(ZONE_INFO[p.zone].color) }}>
                 {ZONE_INFO[p.zone].label}
               </span>
             )}
           </li>
         ))}
       </ul>
-      {h.zone && h.zone !== 'none' && <p className="text-xs">{ZONE_INFO[h.zone].meaning}.</p>}
+      {h.zone && h.zone !== 'none' && <p className="text-note">{ZONE_INFO[h.zone].meaning}.</p>}
       <PenaltyLine penalty={hazardPenalty(h)} />
       <NoteBox />
     </>
@@ -169,7 +169,7 @@ function HazardDetail({ h }: { h: HazardResult }) {
 }
 
 const HAZARD_LEGEND: LegendItem[] = [
-  { color: '#f97316', label: 'This address' },
+  { color: ACCENT, label: 'This address' },
   { color: ZONE_INFO.high.color, label: 'Red: high', shape: 'square' },
   { color: ZONE_INFO.medium.color, label: 'Blue: medium', shape: 'square' },
   { color: ZONE_INFO.low.color, label: 'Yellow: low', shape: 'square' },
@@ -254,11 +254,11 @@ function SiteRow({ s }: { s: ContaminatedSite }) {
     <li className="rounded-xl px-3 py-2.5 flex flex-col gap-0.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
       <span className="flex items-baseline justify-between gap-3">
         <span className="text-white text-sm font-semibold">{SITE_TYPE_LABEL[s.type]}</span>
-        <span className="text-xs shrink-0">{s.onSite ? 'At this address' : `${s.distanceM} m away`}</span>
+        <span className="text-note shrink-0">{s.onSite ? 'At this address' : `${s.distanceM} m away`}</span>
       </span>
-      <span className="text-xs font-semibold" style={{ color: status.color }}>{status.label}</span>
+      <span className="text-note font-semibold" style={{ color: textColor(status.color) }}>{status.label}</span>
       {/* The official wording, so nothing is lost in translation */}
-      <span className="text-[11px]" style={{ color: NEUTRAL }}>
+      <span className="text-note" style={{ color: NEUTRAL }}>
         {s.statusLabel} · {s.typeLabel} · No. {s.id} · {s.authority}
       </span>
     </li>
@@ -305,7 +305,7 @@ export function ContaminationCard({ c, center }: { c: ContaminationResult; cente
             <>
               <p>{contaminationSummary(c)}</p>
               {c.sites.length > 0 && <ul className="flex flex-col gap-2">{c.sites.map(s => <SiteRow key={`${s.authority}-${s.id}`} s={s} />)}</ul>}
-              <p className="text-xs">
+              <p className="text-note">
                 Registration means the ground is known or suspected to be polluted; whether that matters for
                 living there depends on the status above. Sites that need no action are typically harmless for residents.
               </p>
@@ -321,7 +321,7 @@ export function ContaminationCard({ c, center }: { c: ContaminationResult; cente
               markersFromOsm={false}
               searchRadiusMeters={c.radiusM}
               legend={[
-                { color: '#f97316', label: 'This address' },
+                { color: ACCENT, label: 'This address' },
                 ...(c.sites.length ? [{ color: '#ef4444', label: 'Registered site (colour = status)', shape: 'square' as const }] : []),
               ]}
             />
@@ -383,28 +383,28 @@ export function RadonCard({ r, center }: { r: RadonResult; center: { lat: number
               <ul className="flex flex-col gap-1.5">
                 <li className="flex items-baseline justify-between gap-3">
                   <span>Probability class</span>
-                  <span className="text-xs font-semibold text-right" style={{ color: band.color }}>{band.label}</span>
+                  <span className="text-note font-semibold text-right" style={{ color: textColor(band.color) }}>{band.label}</span>
                 </li>
                 <li className="flex items-baseline justify-between gap-3">
                   <span>Confidence index</span>
-                  <span className="text-xs font-semibold text-right text-white">{confidence}</span>
+                  <span className="text-note font-semibold text-right text-white">{confidence}</span>
                 </li>
               </ul>
-              <p className="text-xs">{RADON_CONFIDENCE_TEXT}</p>
-              <div className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
+              <p className="text-note">{RADON_CONFIDENCE_TEXT}</p>
+              <div className="rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
                 <span className="text-white">{band.guidance}</span>
                 {band.radonCheck && (
                   <>
                     {' '}
-                    <a href={RADON_CHECK_URL} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: '#f97316' }}>
+                    <a href={RADON_CHECK_URL} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>
                       BAG Radon-Check
                     </a>
                   </>
                 )}
               </div>
               <div
-                className="rounded-xl px-3 py-2.5 text-xs leading-relaxed flex gap-2"
-                style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: '#f97316' }}
+                className="rounded-xl px-3 py-2.5 text-sm leading-relaxed flex gap-2"
+                style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633', color: ACCENT }}
               >
                 <TriangleAlert size={14} className="shrink-0 mt-0.5" />
                 <span>
@@ -427,7 +427,7 @@ export function RadonCard({ r, center }: { r: RadonResult; center: { lat: number
                 label: `1 km area of the radon map: ${r.probability}% probability of exceeding 300 Bq/m³ (class ${band.label})`,
               } : undefined}
               legend={[
-                { color: '#f97316', label: 'This address' },
+                { color: ACCENT, label: 'This address' },
                 { color: band.color, label: '1 km radon map area', shape: 'square' },
               ]}
             />

@@ -34,11 +34,11 @@ export default function LocalNews({ query }: LocalNewsProps) {
       </p>
 
       {items === null && (
-        <p style={{ color: '#a0a0a0' }} className="text-xs">Loading news...</p>
+        <p style={{ color: '#a0a0a0' }} className="text-sm">Loading news...</p>
       )}
 
       {items !== null && items.length === 0 && (
-        <p style={{ color: '#a0a0a0' }} className="text-xs">No recent news found for this area</p>
+        <p style={{ color: '#a0a0a0' }} className="text-sm">No recent news found for this area</p>
       )}
 
       {items !== null && items.length > 0 && (
@@ -54,7 +54,7 @@ export default function LocalNews({ query }: LocalNewsProps) {
               >
                 {item.title}
               </a>
-              <p style={{ color: '#a0a0a0' }} className="text-xs mt-0.5">
+              <p style={{ color: '#a0a0a0' }} className="text-note mt-0.5">
                 {item.source}{item.source && item.pubDate ? ' · ' : ''}{item.pubDate ? relativeTime(item.pubDate) : ''}
               </p>
             </li>

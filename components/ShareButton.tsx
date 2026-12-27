@@ -14,6 +14,7 @@ import { Share2 } from 'lucide-react'
 import { capture } from '@/lib/analytics'
 import type { CountryCode } from '@/lib/country'
 import { notify } from './Toast'
+import { ACCENT } from '@/lib/colors'
 
 interface ShareButtonProps {
   country: CountryCode
@@ -92,7 +93,7 @@ export default function ShareButton({ country, report, url: knownUrl }: ShareBut
       onClick={handleClick}
       disabled={state === 'creating'}
       className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
-      style={{ backgroundColor: '#2a2a2a', border: `1px solid ${state === 'ready' ? '#f97316' : '#3a3a3a'}` }}
+      style={{ backgroundColor: '#2a2a2a', border: `1px solid ${state === 'ready' ? ACCENT : '#3a3a3a'}` }}
     >
       <Share2 size={14} />
       {state === 'creating' ? 'Creating link...' : state === 'ready' ? 'Share link ready' : 'Share'}
