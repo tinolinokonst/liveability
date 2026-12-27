@@ -134,7 +134,7 @@ export default function TermsPage() {
               (ESTV), the Federal Office of Public Health (FOPH){radon ? " (including its radon map)" : ""},
               the cantons&apos; hazard maps and cadastres via geodienste.ch, the cantonal
               official gazettes via amtsblattportal.ch, transport.opendata.ch, OpenStreetMap,
-              Open-Meteo, Google News and Google Maps Platform{us && (
+              Open-Meteo and Google Maps Platform{us && (
                 <>
                   ; and, for US addresses, the US Census Bureau, the Environmental
                   Protection Agency (including AirNow), the National Weather Service,

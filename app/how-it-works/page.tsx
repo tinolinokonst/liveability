@@ -31,7 +31,7 @@ const METHODOLOGY = [
   {
     icon: Footprints,
     title: 'Walkability & Amenities',
-    desc: 'Grocery stores, parks, schools, libraries, healthcare, dining, banks, places of worship, and parking are all community-mapped on OpenStreetMap and counted within the radius you choose.',
+    desc: 'Grocery stores, parks, schools, libraries, healthcare, dining, banks, places of worship, and parking are all community-mapped on OpenStreetMap and counted within the radius you choose, or a fixed one where the card says so.',
   },
   {
     icon: Shield,

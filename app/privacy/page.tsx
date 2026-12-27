@@ -267,7 +267,6 @@ export default function PrivacyPage() {
               <li>Google Maps Platform — geocoding and rooftop sunlight modelling, and, when a
                 share link is made for a US address, looking up the address at its
                 coordinates</li>
-              <li>Google News — recent local news, searched by the commune or area name (or, when the commune isn&apos;t known, the searched address), never with anything about you</li>
               <li>
                 Swiss Federal Tax Administration (ESTV) — income tax for the Monthly Budget, as
                 described above. Health insurance premiums come from Federal Office of Public
