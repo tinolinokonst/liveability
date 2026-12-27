@@ -95,6 +95,7 @@ export function WalkabilityCard({ w }: { w: UsWalkabilityResult }) {
         value={w.status === 'no_data' ? 'Not rated here' : UNAVAILABLE}
         sub={w.status === 'no_data' ? "EPA's index has no value for this block group." : 'Try again later.'}
         footer={footer}
+        retry={w.status === 'error' && 'walk'}
       />
     )
   }
@@ -180,6 +181,7 @@ function AgenciesOnlyCard({ t }: { t: UsTransitResult }) {
         sub={`${n === 1 ? 'Serves' : 'Serve'} this area · stop counts are temporarily unavailable`}
         footer="Source: Mobility Database · OpenStreetMap"
         onOpen={() => setOpen(true)}
+        retry={t.status === 'error' ? 'transit' : undefined}
       />
       {open && (
         <MetricInfoModal
@@ -200,7 +202,7 @@ export function TransitCard({ t, center }: { t: UsTransitResult; center: Center 
 
   if (t.status !== 'ok' || !t.stops || t.score === null) {
     if (t.feedsStatus === 'ok') return <AgenciesOnlyCard t={t} />
-    return <UnavailableCard icon={Bus} label="Transit" footer="Source: OpenStreetMap · Mobility Database" />
+    return <UnavailableCard icon={Bus} label="Transit" footer="Source: OpenStreetMap · Mobility Database" retry={t.status === 'error' && 'transit'} />
   }
   const s = t.stops
   const description = s.count
@@ -242,7 +244,7 @@ export function TransitCard({ t, center }: { t: UsTransitResult; center: Center 
 export function SchoolsCard({ r, center }: { r: UsSchoolsResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: NCES EDGE school locations'
-  if (r.status !== 'ok' || !r.schools) return <UnavailableCard icon={School} label="Schools" footer={footer} />
+  if (r.status !== 'ok' || !r.schools) return <UnavailableCard icon={School} label="Schools" footer={footer} retry={r.status === 'error' && 'schools'} />
 
   const s = r.schools
   const nearest = s.places[0] ?? s.nearestOutside
@@ -296,7 +298,7 @@ export function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center 
   const [open, setOpen] = useState(false)
   const footer = 'Source: OpenStreetMap · USDA Food Access Research Atlas'
   const usda = f.usdaStatus === 'ok' && f.usda ? usdaLine(f.usda) : null
-  if ((f.groceryStatus !== 'ok' || !f.grocery) && !usda) return <UnavailableCard icon={ShoppingBasket} label="Food Access" footer={footer} />
+  if ((f.groceryStatus !== 'ok' || !f.grocery) && !usda) return <UnavailableCard icon={ShoppingBasket} label="Food Access" footer={footer} retry={(f.groceryStatus === 'error' || f.usdaStatus === 'error') && 'food'} />
 
   const g = f.grocery
   const value = g ? (g.count ? `${g.count} grocery store${g.count === 1 ? '' : 's'} within 1 mi` : 'None within 1 mi') : 'Store data unavailable'
@@ -308,7 +310,7 @@ export function FoodCard({ f, center }: { f: UsFoodAccessResult; center: Center 
 
   return (
     <>
-      <CardShell icon={ShoppingBasket} label="Food Access" value={value} valueColor={color} sub={sub} footer={footer} onOpen={() => setOpen(true)} />
+      <CardShell icon={ShoppingBasket} label="Food Access" value={value} valueColor={color} sub={sub} footer={footer} onOpen={() => setOpen(true)} retry={f.groceryStatus === 'error' ? 'food' : undefined} />
       {open && (
         <MetricInfoModal
           metricKey="usFood"
@@ -364,6 +366,7 @@ export function BroadbandCard({ b }: { b: UsBroadbandResult }) {
         value={b.status === 'no_data' ? 'No data for this county' : UNAVAILABLE}
         sub={b.status === 'no_data' ? "The FCC's county figures don't include this county." : 'Try again later.'}
         footer={footer}
+        retry={b.status === 'error' && 'broadband'}
       />
     )
   }
@@ -425,7 +428,7 @@ export function HealthCard({ h }: { h: UsHealthResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: CDC PLACES · CDC/ATSDR SVI'
   if (h.placesStatus !== 'ok' && h.sviStatus !== 'ok') {
-    return <UnavailableCard icon={HeartPulse} label="Community Health" footer={footer} />
+    return <UnavailableCard icon={HeartPulse} label="Community Health" footer={footer} retry={(h.placesStatus === 'error' || h.sviStatus === 'error') && 'health'} />
   }
   const band = h.svi ? sviBand(h.svi.overall) : null
   const uninsured = h.measures.find(m => m.id === 'ACCESS2')

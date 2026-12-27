@@ -22,6 +22,7 @@ import {
   UNAVAILABLE,
   US_RISK_NOTE,
 } from '@/lib/usMetrics'
+import type { UsReportKey } from '@/lib/usReport'
 import type {
   EpaSiteKind,
   NearestAmenity,
@@ -55,10 +56,12 @@ export function Row({ label, value, color }: { label: React.ReactNode; value: Re
 }
 
 /** The muted card every metric falls back to when its source couldn't answer */
-export function UnavailableCard({ icon, label, value = UNAVAILABLE, sub = 'Try again later.', footer }: {
+export function UnavailableCard({ icon, label, value = UNAVAILABLE, sub = 'Try again later.', footer, retry }: {
   icon: typeof Wind; label: string; value?: string; sub?: string; footer: string
+  /** The report part to load again; only when the source failed, not when it has no data */
+  retry?: UsReportKey | false
 }) {
-  return <CardShell icon={icon} label={label} value={value} valueColor={MUTED} sub={sub} footer={footer} />
+  return <CardShell icon={icon} label={label} value={value} valueColor={MUTED} sub={sub} footer={footer} retry={retry || undefined} />
 }
 
 // ─── air quality ─────────────────────────────────────────────────────────────
@@ -93,6 +96,7 @@ export function AirQualityCard({ a, center }: { a: UsAirQualityResult; center: C
         value={a.status === 'no_data' ? 'No monitor nearby' : UNAVAILABLE}
         sub={a.message ?? 'Try again later.'}
         footer={footer}
+        retry={a.status === 'error' && 'air'}
       />
     )
   }
@@ -188,7 +192,7 @@ export function WeatherCard({ w }: { w: UsWeatherResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: National Weather Service'
   if (w.alertsStatus === 'error' && w.heatStatus === 'error') {
-    return <UnavailableCard icon={CloudSun} label="Weather Alerts & Heat" footer={footer} />
+    return <UnavailableCard icon={CloudSun} label="Weather Alerts & Heat" footer={footer} retry="weather" />
   }
 
   const heat = w.heatRiskMax !== null ? HEAT_RISK_INFO[w.heatRiskMax] : null
@@ -260,7 +264,7 @@ export function WeatherCard({ w }: { w: UsWeatherResult }) {
 
 export function NoiseCard({ n }: { n: UsNoiseResult }) {
   if (n.status !== 'ok' || !n.band || n.score === null) {
-    return <UnavailableCard icon={Volume2} label="Transportation Noise" sub={n.message ?? 'Try again later.'} footer="Source: BTS National Transportation Noise Map" />
+    return <UnavailableCard icon={Volume2} label="Transportation Noise" value={n.status === 'error' ? UNAVAILABLE : 'Not available here'} sub={n.message ?? (n.status === 'error' ? 'Try again later.' : 'The noise map has no value for this location.')} footer="Source: BTS National Transportation Noise Map" retry={n.status === 'error' && 'noise'} />
   }
   const modeLabel = { road: 'Road', rail: 'Rail', aviation: 'Aviation' } as const
   return (
@@ -311,6 +315,7 @@ export function SunlightCard({ s }: { s: UsSunlightResult }) {
         value={s.status === 'no_data' ? 'Not available here' : UNAVAILABLE}
         sub={s.message ?? 'Try again later.'}
         footer="Source: NLR National Solar Radiation Database"
+        retry={s.status === 'error' && 'sunlight'}
       />
     )
   }
@@ -357,7 +362,7 @@ export function SunlightCard({ s }: { s: UsSunlightResult }) {
 export function FloodCard({ f, address }: { f: UsFloodResult; address: string }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Flood Hazard Layer'
-  if (f.status === 'error') return <UnavailableCard icon={Waves} label="Flood Zone" footer={footer} />
+  if (f.status === 'error') return <UnavailableCard icon={Waves} label="Flood Zone" footer={footer} retry="risks" />
   if (f.status === 'no_data' || !f.risk || !f.zone) {
     return (
       <UnavailableCard
@@ -438,7 +443,7 @@ export function NriCard({ n }: { n: UsNriResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Risk Index'
   const area = n.tract ?? n.county
-  if (n.status === 'error') return <UnavailableCard icon={ShieldAlert} label="National Risk Index" footer={footer} />
+  if (n.status === 'error') return <UnavailableCard icon={ShieldAlert} label="National Risk Index" footer={footer} retry="risks" />
   if (!area) return <UnavailableCard icon={ShieldAlert} label="National Risk Index" value="No rating here" sub="The National Risk Index has no tract or county rating for this location." footer={footer} />
   const top = area.topHazards.slice(0, 2).map(h => `${h.label} (${h.rating.toLowerCase()})`).join(' · ')
   return (
@@ -494,7 +499,7 @@ function WildfireRow({ title, r }: { title: string; r: NriHazardRating }) {
 export function WildfireCard({ w, countyName }: { w: UsWildfireResult; countyName: string | null }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: FEMA National Risk Index'
-  if (w.status === 'error') return <UnavailableCard icon={Flame} label="Wildfire" footer={footer} />
+  if (w.status === 'error') return <UnavailableCard icon={Flame} label="Wildfire" footer={footer} retry="risks" />
   if (w.status === 'no_data') {
     return <UnavailableCard icon={Flame} label="Wildfire" value="No rating here" sub="FEMA's National Risk Index has no wildfire rating for this tract or county." footer={footer} />
   }
@@ -573,7 +578,7 @@ export function epaMarkers(e: UsEpaSitesResult): NearestAmenity[] {
 export function EpaSitesCard({ e, center }: { e: UsEpaSitesResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: US EPA Facility Registry Service (Envirofacts)'
-  if (e.status !== 'ok') return <UnavailableCard icon={FlaskConical} label="EPA-Listed Sites" footer={footer} />
+  if (e.status !== 'ok') return <UnavailableCard icon={FlaskConical} label="EPA-Listed Sites" footer={footer} retry="risks" />
 
   const radius = `${e.radiusMiles} mi`
   const worst = KIND_ORDER.find(k => e.counts[k] > 0)

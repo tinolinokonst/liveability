@@ -400,6 +400,7 @@ const AI_MATCH_EXAMPLES = [
  * then the sign-up buttons (the same as the sign-up prompt's).
  */
 function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab'; next: string }) {
+  const { us } = useFeatureFlags()
   useEffect(() => { capture('signup_prompt_shown', { feature }) }, [feature])
   const copy = PROMPT_COPY[feature]
   return (
@@ -419,7 +420,7 @@ function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab
           {AI_MATCH_EXAMPLES.map(ex => (
             <p key={ex} className="text-sm rounded-xl px-4 py-2.5" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a', color: '#e0e0e0' }}>&ldquo;{ex}&rdquo;</p>
           ))}
-          <p className="text-xs" style={{ color: '#a0a0a0' }}>It matches your words against real Swiss and US data and explains each pick.</p>
+          <p className="text-xs" style={{ color: '#a0a0a0' }}>It matches your words against our own estimates for Swiss areas{us && ' and public data for US areas'}, and explains each pick.</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-1.5 text-sm" style={{ color: '#a0a0a0' }}>

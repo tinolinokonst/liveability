@@ -41,10 +41,12 @@ export default function AboutPage() {
 
         <p>
           When you search an address, Liveability pulls together multiple live
-          data sources and combines them into a weighted overall score. You can
-          adjust the weighting to match your priorities — a household that cares
-          most about clean air and quiet streets will see different results than
-          one that prioritizes transit and grocery access.
+          data sources and combines them into a weighted overall score. Those
+          weights are fixed: the priorities you choose change the order of a
+          report, not its score. When you rank Swiss areas, you set the weights
+          yourself — a household that cares most about clean air and green
+          space will see a different ranking than one that puts transit and
+          grocery access first.
         </p>
 
         <p>

@@ -67,7 +67,7 @@ export default function UsDataCentersCard({ d, center }: { d: UsDataCentersResul
   const radius = `${d.radiusMiles} miles`
 
   if (d.status !== 'ok') {
-    return <CardShell icon={Server} label={label} value={UNAVAILABLE} valueColor={MUTED} sub="Try again later." footer={note} credit={<DataCenterAtlasCredit />} />
+    return <CardShell icon={Server} label={label} value={UNAVAILABLE} valueColor={MUTED} sub="Try again later." footer={note} credit={<DataCenterAtlasCredit />} retry="dataCenters" />
   }
 
   const n = d.facilities.length

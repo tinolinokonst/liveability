@@ -17,7 +17,7 @@ export function CommunityCard({ c }: { c: UsCommunityResult }) {
   const [open, setOpen] = useState(false)
   const footer = 'Source: US Census Bureau, American Community Survey'
   if (c.status !== 'ok' || !c.tract) {
-    return <UnavailableCard icon={Users} label="Community" value={c.status === 'no_data' ? 'No estimates here' : UNAVAILABLE} footer={footer} />
+    return <UnavailableCard icon={Users} label="Community" value={c.status === 'no_data' ? 'No estimates here' : UNAVAILABLE} footer={footer} retry={c.status === 'error' && 'community'} />
   }
   const t = c.tract
   const value = t.medianHouseholdIncome !== null ? `${usd(t.medianHouseholdIncome)} median income` : 'Income not published'
@@ -94,6 +94,7 @@ export function MobilityCard({ c }: { c: UsCommunityResult }) {
         value={c.mobilityStatus === 'no_data' ? 'No estimate here' : UNAVAILABLE}
         sub={c.mobilityStatus === 'no_data' ? 'Too few children grew up in this tract for a reliable estimate.' : 'Try again later.'}
         footer={footer}
+        retry={c.mobilityStatus === 'error' && 'community'}
       />
     )
   }
@@ -162,6 +163,7 @@ export function SafetyCard({ s }: { s: UsSafetyResult }) {
         value={s.status === 'no_data' ? 'No FBI data here' : UNAVAILABLE}
         sub={s.message ?? 'Try again later.'}
         footer={footer}
+        retry={s.status === 'error' && 'safety'}
       />
     )
   }
@@ -220,7 +222,7 @@ export function RentCard({ r }: { r: UsRentResult }) {
   const [open, setOpen] = useState(false)
   const footer = `Source: HUD ${r.fiscalYear} Fair Market Rents`
   if (r.status !== 'ok' || !r.byBedrooms) {
-    return <UnavailableCard icon={Home} label="Rent" value={r.status === 'no_data' ? 'No HUD rent here' : UNAVAILABLE} footer={footer} />
+    return <UnavailableCard icon={Home} label="Rent" value={r.status === 'no_data' ? 'No HUD rent here' : UNAVAILABLE} footer={footer} retry={r.status === 'error' && 'rent'} />
   }
   const where = r.level === 'zip' ? `ZIP ${r.zip} (Small Area FMR)` : `${r.areaName ?? 'Metro area'} (area-wide FMR)`
   const value = `${usd(r.byBedrooms[2])}/mo · 2 bedrooms`

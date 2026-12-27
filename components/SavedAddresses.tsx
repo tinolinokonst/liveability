@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ViewSwap } from './motion'
 import { ArrowLeft, MapPin, Building2, Columns3 } from 'lucide-react'
@@ -132,6 +132,24 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
       setRefreshingId(null)
     }
   }
+
+  // A card's "Try again" got its source: update the open address and store it.
+  // The ref holds the newest list, so two retries finishing together both count.
+  const latest = useRef(addresses)
+  const saving = useRef<Promise<void>>(Promise.resolve())
+  useEffect(() => { latest.current = addresses }, [addresses])
+  const updateSelected = useCallback((update: (current: AddressMetrics) => AddressMetrics) => {
+    const saved = latest.current.find(a => a.id === selectedId)
+    if (!saved || !isSwissSaved(saved)) return
+    const metrics = update(saved.metrics)
+    if (metrics === saved.metrics) return
+    latest.current = latest.current.map(a => (a.id === saved.id ? { ...a, metrics } : a))
+    setAddresses(latest.current)
+    // One after another, so the newest version is the one that stays
+    saving.current = saving.current
+      .then(() => updateSavedAddressMetrics(saved.id, metrics))
+      .catch(() => setError("The report is updated here, but couldn't be saved."))
+  }, [selectedId])
 
   function setWatchLocal(id: string, enabled: boolean) {
     setAddresses(prev => prev.map(a => (a.id === id ? { ...a, watch_enabled: enabled } : a)))
@@ -293,7 +311,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
           </>
         )}
 
-        <AddressResults metrics={selected.metrics} />
+        <AddressResults metrics={selected.metrics} onUpdate={updateSelected} />
       </div>
     )
   } else {

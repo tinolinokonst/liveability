@@ -23,11 +23,14 @@ import {
 } from './UsMetricCards'
 import UsDataCentersCard, { dataCenterMarkers } from './UsDataCentersCard'
 import { useUsResults, type UsResults as UsData } from './useUsResults'
+import { RetryProvider } from './RetrySource'
 import { StaggerGrid, StaggerItem, StaggerScope } from './motion'
 import ReportLayout, { type ReportSection } from './report/ReportLayout'
 import { MapCard } from './report/ReportContext'
 import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { computeUsScore, type UsScore } from '@/lib/usScore'
+import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
+import { noiseLevel } from '@/lib/usMetrics'
 import type { GeoLocation, UsNearby } from '@/lib/types'
 
 // Same bands and colours as the Swiss Liveability Score (AddressResults)
@@ -46,17 +49,20 @@ function scoreColor(score: number): string {
 }
 
 function subtitle(s: UsScore): string {
-  const scored = s.parts.filter(p => p.score !== null).sort((a, b) => b.score! - a.score!)
+  const scored = s.parts.flatMap<SummaryMetric>(p => p.score === null ? [] : [{
+    label: p.label.toLowerCase(),
+    score: p.score,
+    noiseLevel: p.key === 'noise' ? noiseLevel(p.score) : null,
+  }])
   if (!scored.length) return 'Based on public data sources'
-  const best = scored[0], worst = scored[scored.length - 1]
-  const parts = [`${best.score! >= 80 ? 'Excellent' : best.score! >= 65 ? 'Strong' : 'Good'} ${best.label.toLowerCase()}`]
-  if (worst !== best && worst.score! < 60) parts.push(`${worst.score! < 30 ? 'Low' : worst.score! < 45 ? 'Weak' : 'Moderate'} ${worst.label.toLowerCase()}`)
+  const parts = bestAndWorst(scored)
   for (const p of s.penalties) parts.push(`−${p.points} ${p.label}`)
   return parts.join(' · ')
 }
 
 function ScoreBanner({ s }: { s: UsScore }) {
   const [open, setOpen] = useState(false)
+  const notIncluded = s.ready ? notIncludedLine(s.notIncluded) : null
   if (!s.ready || s.score === null) {
     return (
       <div className="rounded-2xl p-5 flex items-center gap-5 animate-pulse" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
@@ -66,12 +72,12 @@ function ScoreBanner({ s }: { s: UsScore }) {
           <div className="text-sm" style={{ color: '#a0a0a0' }}>
             {s.ready ? 'Not enough data for this address to score it.' : 'Calculating from each source as it answers…'}
           </div>
+          {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
         </div>
       </div>
     )
   }
   const color = scoreColor(s.score)
-  const missing = s.parts.filter(p => p.score === null)
   return (
     <>
       <button
@@ -88,6 +94,7 @@ function ScoreBanner({ s }: { s: UsScore }) {
         <div className="flex flex-col gap-1 min-w-0">
           <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
           <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{subtitle(s)}</div>
+          {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
         </div>
       </button>
       {open && (
@@ -104,7 +111,7 @@ function ScoreBanner({ s }: { s: UsScore }) {
                 {s.parts.map(p => (
                   <li key={p.key} className="flex items-baseline justify-between gap-3">
                     <span>{p.label} <span className="text-xs" style={{ color: NEUTRAL }}>· weight {Math.round(p.weight * 100)}</span></span>
-                    <span className="text-xs font-semibold" style={{ color: p.score === null ? NEUTRAL : 'white' }}>{p.score === null ? 'no data' : `${p.score}/100`}</span>
+                    <span className="text-xs font-semibold" style={{ color: p.score === null ? NEUTRAL : 'white' }}>{p.score === null ? 'not included' : `${p.score}/100`}</span>
                   </li>
                 ))}
                 {s.penalties.map(p => (
@@ -114,7 +121,7 @@ function ScoreBanner({ s }: { s: UsScore }) {
                   </li>
                 ))}
               </ul>
-              {missing.length > 0 && <p className="text-xs">Not counted here: {missing.map(m => m.label.toLowerCase()).join(', ')} (no data for this address).</p>}
+              {notIncluded && <p className="text-xs">{notIncluded}.</p>}
               <p className="text-xs">
                 Same method and weights as the Swiss score. Green space, healthcare and dining, which the Swiss score also
                 counts, aren&apos;t measured for US addresses yet, so their weight is shared out among the rest.
@@ -203,7 +210,7 @@ function usRatings(d: Partial<UsData>): RatedCard[] | null {
 
 /** Everything for a US address: score, budget, then each section as its sources answer */
 export default function UsResults({ location }: { location: GeoLocation }) {
-  const d = useUsResults(location)
+  const { data: d, reload } = useUsResults(location)
   const score = computeUsScore(d)
   const { lat, lng } = location
   const center = useMemo<Center>(() => ({ lat, lng }), [lat, lng])
@@ -276,7 +283,8 @@ export default function UsResults({ location }: { location: GeoLocation }) {
   ]
 
   return (
-    // Cards fade in one after another (components/motion/Stagger)
+    <RetryProvider reload={reload}>
+    {/* Cards fade in one after another (components/motion/Stagger) */}
     <StaggerScope>
       <ReportLayout
         top={<StaggerItem><ScoreBanner s={score} /></StaggerItem>}
@@ -293,5 +301,6 @@ export default function UsResults({ location }: { location: GeoLocation }) {
         layers={layers}
       />
     </StaggerScope>
+    </RetryProvider>
   )
 }

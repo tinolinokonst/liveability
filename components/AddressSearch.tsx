@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useId, useRef } from 'react'
+import { useState, useEffect, useId, useRef, useCallback } from 'react'
 import { ArrowLeft, HardHat } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { isValidAddress } from '@/lib/addressInput'
@@ -161,6 +161,10 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       setLoading(false)
     }
   }
+
+  // A card's "Try again" got its source: put it in the report on screen
+  const updateResult = useCallback(
+    (update: (current: AddressMetrics) => AddressMetrics) => setResult(prev => prev && update(prev)), [])
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
@@ -489,7 +493,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
             {radiusLoading && <span style={{ color: '#a0a0a0' }} className="text-xs">Updating...</span>}
           </div>
 
-          <AddressResults metrics={result} />
+          <AddressResults metrics={result} onUpdate={updateResult} />
         </div>
       )}
     </div>

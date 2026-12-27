@@ -7,7 +7,7 @@
 // here automatically when they come back to this same link.
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Link2 } from 'lucide-react'
 import AddressResults from './AddressResults'
 import AppHeader from './AppHeader'
@@ -41,6 +41,9 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
   const [metrics, setMetrics] = useState<AddressMetrics | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { savedId, setSavedId, busy, setBusy, remove } = useSavedState(userId, location)
+
+  const updateMetrics = useCallback(
+    (update: (current: AddressMetrics) => AddressMetrics) => setMetrics(prev => prev && update(prev)), [])
 
   // Swiss: the Address Search report. US: the live US cards (UsResults).
   useEffect(() => {
@@ -125,7 +128,7 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
       {report.country === 'US' ? (
         <UsResults location={location} />
       ) : metrics ? (
-        <AddressResults metrics={metrics} />
+        <AddressResults metrics={metrics} onUpdate={updateMetrics} />
       ) : !error && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 animate-pulse" aria-label="Loading report">
           {[...Array(8)].map((_, i) => (

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { StaggerGrid, StaggerItem, StaggerScope } from './motion'
 import { Sun, Volume2, Users, Leaf, DollarSign } from 'lucide-react'
 import { AddressMetrics, AmenityPlaces, NearestAmenity, TransitCHResult } from '@/lib/types'
@@ -17,14 +17,22 @@ import { ContaminationCard, HazardCard, hazardHasMap, hazardOverlay, RadonCard, 
 import { swissHazardCards, swissHazardLayers } from './SwissHazardCards'
 import { AQI_CONTEXT_RADIUS_METERS, CRIME_RADIUS_METERS, nearestFromEssentials } from './MetricInfoModal'
 import { useFeatureFlags } from './FeatureFlags'
+import { RetryProvider, type RetryOutcome } from './RetrySource'
 import ReportLayout, { type ReportSection } from './report/ReportLayout'
 import { MapCard } from './report/ReportContext'
 import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
-import { contaminationPenalty, hazardPenalty } from '@/lib/risks'
+import { contaminationPenalty, hazardPenalty, missingRisks, refetchRisk, withRisks, type RiskSource } from '@/lib/risks'
+import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { radonPenalty, RADON_BAND_INFO } from '@/lib/radon'
 
 interface AddressResultsProps {
   metrics: AddressMetrics
+  /**
+   * Lets "Try again" on an unavailable card update the report. A function of
+   * the current metrics, so two sources retried at once both land. Without it
+   * the cards have no button.
+   */
+  onUpdate?: (update: (current: AddressMetrics) => AddressMetrics) => void
 }
 
 const NA = 'Data not available - refresh to update'
@@ -471,7 +479,7 @@ function scoreColor(score: number): string {
 }
 
 function compositeSubtitle(metrics: AddressMetrics): string {
-  const labeled: Array<{ label: string; score: number }> = []
+  const labeled: SummaryMetric[] = []
   const add = (score: number | undefined | null, label: string) => {
     if (score != null) labeled.push({ label, score })
   }
@@ -484,21 +492,13 @@ function compositeSubtitle(metrics: AddressMetrics): string {
   add(metrics.healthcareScore, 'healthcare')
   add(metrics.greenScore, 'green space')
   if (metrics.sunlight?.available) add(metrics.sunlight.score, 'sunlight')
-  if (metrics.noise?.available) add(metrics.noise.score, 'noise levels')
+  if (metrics.noise?.available && metrics.noise.score !== null) {
+    labeled.push({ label: 'noise', score: metrics.noise.score, noiseLevel: metrics.noise.level })
+  }
 
   if (labeled.length === 0) return 'Based on local data sources'
 
-  labeled.sort((a, b) => b.score - a.score)
-  const best = labeled[0]
-  const worst = labeled[labeled.length - 1]
-
-  const highLabel = (s: number) => s >= 80 ? 'Excellent' : s >= 65 ? 'Strong' : 'Good'
-  const lowLabel = (s: number) => s < 30 ? 'Low' : s < 45 ? 'Weak' : 'Moderate'
-
-  const parts: string[] = [`${highLabel(best.score)} ${best.label}`]
-  if (worst.label !== best.label && worst.score < 60) {
-    parts.push(`${lowLabel(worst.score)} ${worst.label}`)
-  }
+  const parts = bestAndWorst(labeled)
   // Say why the score is lower than the metrics suggest
   const hazard = hazardPenalty(metrics.risks?.hazards)
   const contamination = contaminationPenalty(metrics.risks?.contamination)
@@ -592,11 +592,12 @@ function RentCostCard({ center }: { center: { lat: number; lng: number } }) {
 
 // ─── sub-components ──────────────────────────────────────────────────────────
 
-function CompositeScoreBanner({ metrics }: { metrics: AddressMetrics }) {
+function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; radonOn: boolean }) {
   const score = metrics.overallScore ?? 0
   const color = scoreColor(score)
   const label = scoreLabel(score)
   const subtitle = compositeSubtitle(metrics)
+  const notIncluded = notIncludedLine(missingRisks(metrics.risks, radonOn))
 
   return (
     <div
@@ -611,6 +612,7 @@ function CompositeScoreBanner({ metrics }: { metrics: AddressMetrics }) {
       <div className="flex flex-col gap-1 min-w-0">
         <div className="text-white font-bold text-base leading-tight">Liveability Score</div>
         <div className="text-sm leading-snug" style={{ color: '#a0a0a0' }}>{subtitle}</div>
+        {notIncluded && <div className="text-xs leading-snug" style={{ color: '#a0a0a0' }}>{notIncluded}</div>}
       </div>
     </div>
   )
@@ -748,7 +750,7 @@ function swissRatings(metrics: AddressMetrics): RatedCard[] {
 
 // ─── main component ──────────────────────────────────────────────────────────
 
-export default function AddressResults({ metrics }: AddressResultsProps) {
+export default function AddressResults({ metrics, onUpdate }: AddressResultsProps) {
   const radius = metrics.radius ?? 800
   const places = metrics.places ?? EMPTY_PLACES
   const location = metrics.location ?? { lat: 0, lng: 0, formattedAddress: metrics.address ?? '' }
@@ -1121,11 +1123,20 @@ export default function AddressResults({ metrics }: AddressResultsProps) {
     },
   ]
 
-  return (
+  const reload = useCallback(async (source: string): Promise<RetryOutcome> => {
+    const patch = await refetchRisk(source as RiskSource, lat, lng)
+    if (patch === 'limited') return 'limited'
+    if (!patch) return 'failed'
+    // Another address may have been opened while this one was loading
+    onUpdate?.(current => (current.location?.lat === lat && current.location?.lng === lng ? withRisks(current, patch) : current))
+    return 'ok'
+  }, [lat, lng, onUpdate])
+
+  const report = (
     // Cards fade in one after another (components/motion/Stagger)
     <StaggerScope>
       <ReportLayout
-        top={<StaggerItem><CompositeScoreBanner metrics={metrics} /></StaggerItem>}
+        top={<StaggerItem><CompositeScoreBanner metrics={metrics} radonOn={radonOn} /></StaggerItem>}
         rated={rated}
         sections={sections}
         center={center}
@@ -1134,4 +1145,6 @@ export default function AddressResults({ metrics }: AddressResultsProps) {
       />
     </StaggerScope>
   )
+
+  return onUpdate ? <RetryProvider reload={reload}>{report}</RetryProvider> : report
 }

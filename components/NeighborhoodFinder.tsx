@@ -402,6 +402,11 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
           the full detail view with live data for its center.
         </p>
 
+        {/* The scores and rents are hand-entered (lib/neighborhoods.ts) */}
+        <p style={{ color: '#a0a0a0' }} className="text-xs">
+          Area scores and rents are our own estimates. Search an address for figures from official sources.
+        </p>
+
         <div className="flex flex-col gap-3">
           {districtsRanked.map((n, i) => {
             const rent = rentLabel(n.rent)
@@ -428,7 +433,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                       className="text-xs px-2 py-0.5 rounded-full font-medium"
                       style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
                     >
-                      CHF {n.rent.toLocaleString()}/mo · {rent.label}
+                      Est. CHF {n.rent.toLocaleString()}/mo · {rent.label}
                     </span>
                   </div>
 
@@ -612,6 +617,10 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
             ? `${ranked.length} area${ranked.length === 1 ? '' : 's'} within budget`
             : 'Swiss areas ranked'}
         </p>
+        {/* The scores and rents are hand-entered (lib/neighborhoods.ts) */}
+        <p style={{ color: '#a0a0a0' }} className="text-xs">
+          Area scores and rents are our own estimates. Search an address for figures from official sources.
+        </p>
         {ranked.length === 0 && (
           <div
             className="rounded-xl px-4 py-6 text-center text-sm"
@@ -645,7 +654,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                     className="text-xs px-2 py-0.5 rounded-full font-medium"
                     style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
                   >
-                    CHF {n.rent.toLocaleString()}/mo · {rent.label}
+                    Est. CHF {n.rent.toLocaleString()}/mo · {rent.label}
                   </span>
                   {hasDistricts(n.name) && (
                     <span
@@ -726,7 +735,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                   className="text-xs px-2 py-0.5 rounded-full font-medium"
                   style={{ color: rent.color, backgroundColor: `${rent.color}1a` }}
                 >
-                  CHF {n.rent.toLocaleString()}/mo
+                  Est. CHF {n.rent.toLocaleString()}/mo
                 </span>
                 <span className="text-xs ml-auto" style={{ color: '#a0a0a0' }}>
                   score {n.score}
@@ -737,9 +746,6 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
         </div>
       )}
 
-      <p style={{ color: '#a0a0a0' }} className="text-xs text-center">
-        Scores based on real characteristics of each Swiss area. Adjust weights to match your priorities.
-      </p>
     </div>
     )
   }

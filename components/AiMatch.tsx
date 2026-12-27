@@ -18,7 +18,7 @@ type Region = 'CH' | 'US'
 export type { AiMatchListingsState, AiRentListing }
 
 const STATUS_MESSAGES: Record<Region, string[]> = {
-  CH: ['Analyzing your preferences...', 'Matching against Swiss data...', 'Generating recommendations...'],
+  CH: ['Analyzing your preferences...', 'Comparing Swiss areas...', 'Generating recommendations...'],
   US: ['Analyzing your preferences...', 'Matching against US data...', 'Generating recommendations...'],
 }
 
@@ -259,7 +259,7 @@ export default function AiMatch({
         <p className="text-sm leading-relaxed" style={{ color: '#a0a0a0' }}>
           Tell us what matters to you — air quality, green space, safety, schools,
           walkability, budget, anything — in your own words. Our AI will match your
-          description against real {region === 'US' ? 'US' : 'Swiss'} data and find your best-fit areas.
+          description against {region === 'US' ? 'public data for US areas' : 'our own estimates for Swiss areas'} and find your best-fit areas.
         </p>
         {flags.us && (
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl self-start" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }} role="radiogroup" aria-label="Country to match in">
@@ -384,9 +384,9 @@ export default function AiMatch({
                 <div className="flex items-start gap-2">
                   <Database size={12} className="mt-0.5 shrink-0" style={{ color: '#3a3a3a' }} />
                   <p className="text-xs leading-relaxed" style={{ color: '#3a3a3a' }}>
-                    Matches are calculated using the same real data shown throughout Liveability —
-                    walkability, air quality, safety, transit, green space, and more. This is not a
-                    black-box guess; it&apos;s the AI applying your preferences to verified city metrics.
+                    {region === 'US'
+                      ? 'The AI picks from US areas using figures from public sources. Open an area to see the latest ones.'
+                      : 'The AI picks from Swiss areas using our own estimates of their scores and rents. Search an address for figures from official sources.'}
                   </p>
                 </div>
               </div>
@@ -477,8 +477,8 @@ export default function AiMatch({
 
           {listingsState.status === 'empty' && (
             <p className="text-xs" style={{ color: '#3a3a3a' }}>
-              Live rental listings aren&apos;t available for Switzerland yet — use the average rent
-              shown in each city&apos;s details as a guide.
+              Live rental listings aren&apos;t available for Switzerland yet — use the estimated rent
+              shown for each area under Areas as a guide.
             </p>
           )}
         </div>

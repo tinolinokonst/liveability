@@ -72,6 +72,40 @@ async function fetchPart<K extends UsReportKey>(key: K, lat: number, lng: number
   return value
 }
 
+/** One part again, for a card's "Try again". null: the source still has no answer. */
+export async function refetchUsPart<K extends UsReportKey>(key: K, lat: number, lng: number): Promise<UsResults[K] | 'limited' | null> {
+  try {
+    const res = await fetch(`/api/us/${US_REPORT_ROUTES[key]}?lat=${lat}&lng=${lng}`)
+    if (res.status === 429) return 'limited'
+    if (!res.ok) return null
+    const value = (await res.json()) as UsResults[K]
+    return isTemporaryError(key, value) ? null : value
+  } catch {
+    return null
+  }
+}
+
+/** True while any half of a part (e.g. one of the four risk cards) is an 'error' */
+export function hasFailedPiece(value: object): boolean {
+  return Object.values(value).some(v => v === 'error' || (typeof v === 'object' && v !== null && (v as { status?: unknown }).status === 'error'))
+}
+
+/**
+ * A retried part over the one on screen. The four risk cards share a request,
+ * so an answer that arrived the first time isn't lost if it fails the second.
+ */
+export function mergeUsPart<K extends UsReportKey>(key: K, before: UsResults[K] | undefined, after: UsResults[K]): UsResults[K] {
+  if (key !== 'risks' || !before) return after
+  const old = before as UsResults['risks'], now = after as UsResults['risks']
+  const keep = <T extends { status: string }>(o: T, n: T) => (n.status === 'error' ? o : n)
+  return {
+    flood: keep(old.flood, now.flood),
+    nri: keep(old.nri, now.nri),
+    wildfire: keep(old.wildfire, now.wildfire),
+    epa: keep(old.epa, now.epa),
+  } as UsResults[K]
+}
+
 // ─── session cache ───────────────────────────────────────────────────────────
 // In memory only (gone on reload). Parts that failed aren't kept, so opening
 // Compare again retries just those.

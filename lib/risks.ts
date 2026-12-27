@@ -4,7 +4,9 @@
 import { fetchRadon, radonPenalty } from './radon'
 import { fetchSwissHazards } from './swissHazards'
 
+import type { MissingInput } from './scoreSummary'
 import type {
+  AddressMetrics,
   ContaminatedSite,
   ContaminatedSiteStatus,
   ContaminatedSiteType,
@@ -42,6 +44,57 @@ export async function fetchRisks(lat: number, lng: number, opts: { radon?: boole
   ])
   // Runoff, hail, earthquake and windstorm are shown, never scored (riskPenalty below)
   return { ...base, ...federal, ...(radon ? { radon } : {}) }
+}
+
+export type RiskSource = keyof RisksResult
+
+/** One risk source again, for its card's "Try again". null: still no answer. */
+export async function refetchRisk(source: RiskSource, lat: number, lng: number): Promise<Partial<RisksResult> | 'limited' | null> {
+  const route = source === 'radon' ? 'radon?' : source === 'hazards' || source === 'contamination' ? `risks?only=${source}&` : `natural-hazards?only=${source}&`
+  try {
+    const res = await fetch(`/api/${route}lat=${lat}&lng=${lng}`)
+    if (res.status === 429) return 'limited'
+    if (!res.ok) return null
+    const body = await res.json()
+    const result = source === 'radon' ? body : body[source]
+    if (!result || result.status === 'error' || result.status === 'unavailable') return null
+    return { [source]: result }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The report with some risks replaced and the score moved by the change in
+ * penalty. Only the penalty is recomputed, so a report saved a while ago keeps
+ * the rest of its score.
+ */
+export function withRisks(metrics: AddressMetrics, patch: Partial<RisksResult>): AddressMetrics {
+  if (!metrics.risks) return metrics
+  const risks = { ...metrics.risks, ...patch }
+  const change = riskPenalty(risks) - riskPenalty(metrics.risks)
+  return { ...metrics, risks, overallScore: Math.max(0, metrics.overallScore - change) }
+}
+
+/** The scored risks the score had to leave out, and why; nothing for areas, which have no risks */
+export function missingRisks(risks: RisksResult | undefined, radonOn: boolean): MissingInput[] {
+  if (!risks) return []
+  const out: MissingInput[] = []
+  const add = (label: string, status: string) => {
+    if (status === 'ok') return
+    out.push({
+      label,
+      reason: status === 'unavailable_canton' ? 'not available for this canton'
+        : status === 'not_mapped' ? 'not mapped here'
+        : status === 'no_data' ? 'no data here'
+        : 'temporarily unavailable',
+    })
+  }
+  add('natural hazards', risks.hazards.status)
+  // The cadastre has no "not mapped" state: its card shows that as unavailable too
+  add('contaminated sites', risks.contamination.status === 'not_mapped' ? 'error' : risks.contamination.status)
+  if (radonOn && risks.radon) add('radon', risks.radon.status)
+  return out
 }
 
 // ─── score penalties ─────────────────────────────────────────────────────────

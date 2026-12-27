@@ -4,6 +4,7 @@ import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Mountain, FlaskConical, TriangleAlert, Radiation } from 'lucide-react'
 import MetricInfoModal from './MetricInfoModal'
+import { RetryButton } from './RetrySource'
 import type { LegendItem, WmsOverlay } from './MetricInfoMap'
 import type { ContaminatedSite, ContaminationResult, HazardResult, NearestAmenity } from '@/lib/types'
 import {
@@ -78,9 +79,11 @@ export interface CardShellProps {
   footer?: string
   /** A required data credit, under the small print */
   credit?: React.ReactNode
+  /** Set when the source failed: offers to load just that source again */
+  retry?: string
 }
 
-export function CardShell({ icon: Icon, label, value, valueColor, sub, onOpen, footer = RISK_NOTE, credit }: CardShellProps) {
+export function CardShell({ icon: Icon, label, value, valueColor, sub, onOpen, footer = RISK_NOTE, credit, retry }: CardShellProps) {
   return (
     <div
       style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
@@ -96,6 +99,7 @@ export function CardShell({ icon: Icon, label, value, valueColor, sub, onOpen, f
       </span>
       <span className="text-lg font-bold leading-snug" style={{ color: valueColor }}>{value}</span>
       <span className="text-xs leading-relaxed" style={{ color: MUTED }}>{sub}</span>
+      {retry && <RetryButton source={retry} label={label} />}
       <span className="text-[11px] leading-snug mt-auto pt-1" style={{ color: NEUTRAL }}>{footer}</span>
       {credit && <span className="text-[11px] leading-snug" style={{ color: NEUTRAL }}>{credit}</span>}
     </div>
@@ -197,7 +201,7 @@ export function HazardCard({ h, center }: { h: HazardResult; center: { lat: numb
 
   return (
     <>
-      <CardShell icon={Mountain} label="Natural Hazards" value={text.value} valueColor={text.color} sub={text.sub} onOpen={canOpen ? () => setOpen(true) : undefined} />
+      <CardShell icon={Mountain} label="Natural Hazards" value={text.value} valueColor={text.color} sub={text.sub} onOpen={canOpen ? () => setOpen(true) : undefined} retry={h.status === 'error' ? 'hazards' : undefined} />
       {open && (
         <MetricInfoModal
           metricKey="hazards"
@@ -292,7 +296,7 @@ export function ContaminationCard({ c, center }: { c: ContaminationResult; cente
 
   return (
     <>
-      <CardShell icon={FlaskConical} label="Contaminated Sites" value={text.value} valueColor={text.color} sub={text.sub} onOpen={canOpen ? () => setOpen(true) : undefined} />
+      <CardShell icon={FlaskConical} label="Contaminated Sites" value={text.value} valueColor={text.color} sub={text.sub} onOpen={canOpen ? () => setOpen(true) : undefined} retry={c.status === 'error' || c.status === 'not_mapped' ? 'contamination' : undefined} />
       {open && (
         <MetricInfoModal
           metricKey="contamination"
@@ -346,6 +350,7 @@ export function RadonCard({ r, center }: { r: RadonResult; center: { lat: number
         valueColor={MUTED}
         sub={r.status === 'no_data' ? 'The radon map has no estimate in its probability classes here.' : 'Try again later.'}
         footer={RADON_ATTRIBUTION}
+        retry={r.status === 'error' ? 'radon' : undefined}
       />
     )
   }

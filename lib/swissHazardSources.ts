@@ -36,6 +36,7 @@ import {
   SEISMIC_ZONE_LAYER,
   SEISMIC_ZONES,
   SUBSOIL_LAYER,
+  SWISS_HAZARDS_UNAVAILABLE,
   WINDSTORM_SOURCE,
   type EarthquakeResult,
   type GustReturnPeriod,
@@ -283,17 +284,31 @@ async function safely<T>(name: string, fallback: T, run: () => Promise<T>): Prom
   }
 }
 
+// Subsoil classes are mapped at a fine scale, so the earthquake lookup runs per ~10 m like runoff
+const LOOKUPS: { [K in keyof SwissHazardsResult]: (e: number, n: number) => Promise<SwissHazardsResult[K]> } = {
+  runoff: (e, n) => cachedRunoff(round(e, 10), round(n, 10)),
+  hail: (e, n) => cachedHail(round(e, 100), round(n, 100)),
+  earthquake: (e, n) => cachedEarthquake(round(e, 10), round(n, 10)),
+  windstorm: (e, n) => cachedWindstorm(round(e, 100), round(n, 100)),
+}
+
+export function isSwissHazardKey(key: string): key is keyof SwissHazardsResult {
+  return Object.hasOwn(LOOKUPS, key)
+}
+
+/** One of the four; a failed map is 'unavailable', never an exception */
+export function getSwissHazard<K extends keyof SwissHazardsResult>(key: K, lat: number, lng: number): Promise<SwissHazardsResult[K]> {
+  const { e, n } = toLv95(lat, lng)
+  return safely<SwissHazardsResult[K]>(key, SWISS_HAZARDS_UNAVAILABLE[key], () => LOOKUPS[key](e, n))
+}
+
 /** All four, each degrading on its own: one failed map never hides the others */
 export async function getSwissHazards(lat: number, lng: number): Promise<SwissHazardsResult> {
-  const { e, n } = toLv95(lat, lng)
-  const fine = [round(e, 10), round(n, 10)] as const
-  const coarse = [round(e, 100), round(n, 100)] as const
   const [runoff, hail, earthquake, windstorm] = await Promise.all([
-    safely('runoff', { status: 'unavailable', depth: null, label: NO_DATA, source: RUNOFF_SOURCE } as RunoffResult, () => cachedRunoff(...fine)),
-    safely('hail', { status: 'unavailable', sizes: { 10: null, 20: null, 50: null, 100: null }, label: NO_DATA, source: HAIL_SOURCE } as HailResult, () => cachedHail(...coarse)),
-    // Subsoil classes are mapped at a fine scale, so the earthquake lookup runs per ~10 m
-    safely('earthquake', { status: 'unavailable', zone: null, subsoil: null, subsoilStandard: null, microzonation: null, label: NO_DATA, source: EARTHQUAKE_SOURCE } as EarthquakeResult, () => cachedEarthquake(...fine)),
-    safely('windstorm', { status: 'unavailable', gusts: [], label: NO_DATA, source: WINDSTORM_SOURCE } as WindstormResult, () => cachedWindstorm(...coarse)),
+    getSwissHazard('runoff', lat, lng),
+    getSwissHazard('hail', lat, lng),
+    getSwissHazard('earthquake', lat, lng),
+    getSwissHazard('windstorm', lat, lng),
   ])
   return { runoff, hail, earthquake, windstorm }
 }

@@ -279,7 +279,7 @@ export default function HowItWorks() {
                   </li>
                   <li className="flex items-start gap-3">
                     <Check size={18} className="shrink-0 mt-0.5" style={{ color: '#22c55e' }} />
-                    Updated continuously
+                    Updated on each source&apos;s own schedule: some near real time, many once a year (see Data freshness below)
                   </li>
                 </ul>
               </motion.div>

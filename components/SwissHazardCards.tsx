@@ -67,8 +67,9 @@ function sources(...s: HazardLayerSource[]) {
   return [...s, { label: 'Licence: opendata.swiss, open use (terms_open)', url: OPEN_TERMS_URL }]
 }
 
-function NoDataCard({ icon, label, value, sub, footer }: { icon: typeof Wind; label: string; value: string; sub: string; footer: string }) {
-  return <CardShell icon={icon} label={label} value={value} valueColor={MUTED} sub={sub} footer={footer} />
+/** retry: the lookup itself failed, which says nothing about the map covering this place */
+function NoDataCard({ icon, label, sub, footer, retry }: { icon: typeof Wind; label: string; sub: string; footer: string; retry?: string }) {
+  return <CardShell icon={icon} label={label} value={retry ? 'Temporarily unavailable' : NO_DATA} valueColor={MUTED} sub={sub} footer={footer} retry={retry} />
 }
 
 // ─── surface runoff ──────────────────────────────────────────────────────────
@@ -78,7 +79,7 @@ const RUNOFF_FOOTER = 'Source: FOEN overland flow map · indicative, not legally
 function RunoffCard({ r, center }: { r: RunoffResult; center: Center }) {
   const [open, setOpen] = useState(false)
   if (r.status === 'unavailable') {
-    return <NoDataCard icon={Droplets} label="Surface Runoff" value={NO_DATA} sub="The overland flow map couldn't be read at this point. Try again later." footer={RUNOFF_FOOTER} />
+    return <NoDataCard icon={Droplets} label="Surface Runoff" sub="The overland flow map couldn't be read at this point. Try again later." footer={RUNOFF_FOOTER} retry="runoff" />
   }
   const depth = r.depth
   const value = depth ? RUNOFF_CLASSES[depth].label : 'No runoff mapped at this address'
@@ -145,7 +146,7 @@ function HailCard({ h, center }: { h: HailResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const headline = h.sizes[HAIL_HEADLINE_YEARS]
   if (h.status !== 'ok' || headline === null) {
-    return <NoDataCard icon={CloudHail} label="Hail" value={NO_DATA} sub={h.status === 'none' ? 'The hail hazard map has no value here.' : 'Try again later.'} footer={HAIL_FOOTER} />
+    return <NoDataCard icon={CloudHail} label="Hail" sub={h.status === 'none' ? 'The hail hazard map has no value here.' : 'Try again later.'} footer={HAIL_FOOTER} retry={h.status === 'unavailable' ? 'hail' : undefined} />
   }
   const others = HAIL_RETURN_PERIODS.filter(y => y !== HAIL_HEADLINE_YEARS && (y === 10 || y === 100) && h.sizes[y] !== null)
   const sub = others.map(y => `Once in ${y} years: up to ${formatCm(h.sizes[y]!)}`).join(' · ')
@@ -204,7 +205,7 @@ const EARTHQUAKE_FOOTER = 'Source: FOEN, seismic zones of the SIA 261 building c
 function EarthquakeCard({ q, center }: { q: EarthquakeResult; center: Center }) {
   const [open, setOpen] = useState(false)
   if (q.status !== 'ok' || !q.zone) {
-    return <NoDataCard icon={Activity} label="Earthquake" value={NO_DATA} sub={q.status === 'none' ? 'The seismic zone map has no zone here.' : 'Try again later.'} footer={EARTHQUAKE_FOOTER} />
+    return <NoDataCard icon={Activity} label="Earthquake" sub={q.status === 'none' ? 'The seismic zone map has no zone here.' : 'Try again later.'} footer={EARTHQUAKE_FOOTER} retry={q.status === 'unavailable' ? 'earthquake' : undefined} />
   }
   const zone = SEISMIC_ZONES[q.zone]
   const subsoil = q.subsoil ? SUBSOIL_CLASSES[q.subsoil] : null
@@ -285,7 +286,7 @@ function WindstormCard({ w, center }: { w: WindstormResult; center: Center }) {
   const [open, setOpen] = useState(false)
   const headline = w.gusts.find(g => g.years === GUST_HEADLINE_YEARS)
   if (w.status !== 'ok' || !headline) {
-    return <NoDataCard icon={Wind} label="Windstorm" value={NO_DATA} sub={w.status === 'none' ? 'The windstorm map has no value here.' : 'Try again later.'} footer={WINDSTORM_FOOTER} />
+    return <NoDataCard icon={Wind} label="Windstorm" sub={w.status === 'none' ? 'The windstorm map has no value here.' : 'Try again later.'} footer={WINDSTORM_FOOTER} retry={w.status === 'unavailable' ? 'windstorm' : undefined} />
   }
   const rarest = w.gusts[w.gusts.length - 1]
   const sub = rarest && rarest !== headline ? `Once in ${rarest.years} years: about ${rarest.kmh} km/h (± ${rarest.plusMinus})` : ''
