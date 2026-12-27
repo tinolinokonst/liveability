@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react'
-import { Expand, ViewSwap } from './motion'
+import { ViewSwap } from './motion'
 import { ArrowLeft, Bookmark, Check, MapPin } from 'lucide-react'
 import { Neighborhood, WeightConfig, Profile, PROFILE_WEIGHTS, AddressMetrics, SavedAddress } from '@/lib/types'
 import { fetchFullMetrics } from '@/lib/metrics'
@@ -11,9 +11,8 @@ import { useSignupPrompt } from './SignupPrompt'
 import { notify } from './Toast'
 import { areaWeights, getPriorities } from '@/lib/priorities'
 import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
-import LocalNews from './LocalNews'
 import AddressResults from './AddressResults'
-import ResultsHeader from './ResultsHeader'
+import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import { SWISS_AREAS, ALL_AREAS, getDistricts, hasDistricts, nearestNeighborhood } from '@/lib/neighborhoods'
 
 const NEIGHBORHOOD_NAME_SET = new Set(ALL_AREAS.map(n => n.name))
@@ -132,7 +131,6 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
   const promptSignup = useSignupPrompt()
   const [weights, setWeights] = useState<WeightConfig>(() => areaWeights(getPriorities(), DEFAULT_WEIGHTS) ?? DEFAULT_WEIGHTS)
   const [activePreset, setActivePreset] = useState(() => areaWeights(getPriorities(), DEFAULT_WEIGHTS) ? 'Your priorities' : 'Balanced')
-  const [expandedNews, setExpandedNews] = useState<string | null>(null)
   const [maxBudget, setMaxBudget] = useState(MAX_RENT)
   const [searchQuery, setSearchQuery] = useState('')
   const [showDropdown, setShowDropdown] = useState(false)
@@ -317,6 +315,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
           <>
             <ResultsHeader
               title={`${selectedName} (area center)`}
+              below={<CommuneLine data={metrics.censusData} />}
               actions={<>
                 <div className="text-right">
                   <p style={{ color: '#a0a0a0' }} className="text-xs">Overall</p>
@@ -695,22 +694,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
                   >
                     Great fit for: {fit.profile} ({fit.score.toFixed(1)}/10)
                   </span>
-                  <button
-                    onClick={e => { e.stopPropagation(); setExpandedNews(expandedNews === n.name ? null : n.name) }}
-                    className="text-xs px-2 py-1 rounded-full font-medium transition-colors"
-                    style={{ color: '#a0a0a0', backgroundColor: '#2a2a2a' }}
-                  >
-                    {expandedNews === n.name ? 'Hide local news' : 'Show local news'}
-                  </button>
                 </div>
-
-                <Expand>
-                  {expandedNews === n.name && (
-                    <div className="pt-3">
-                      <LocalNews query={n.name} />
-                    </div>
-                  )}
-                </Expand>
               </div>
             </div>
           )

@@ -6,7 +6,6 @@ import {
   Wind,
   Footprints,
   Shield,
-  Newspaper,
   Bot,
   Database,
   Link2,
@@ -38,11 +37,6 @@ const METHODOLOGY = [
     icon: Shield,
     title: 'Safety',
     desc: 'Canton-level indicator from the Swiss Federal Statistical Office’s Police Crime Statistics (offences per 1,000 residents). Clearly labeled canton-level — Switzerland does not publish address-level crime data.',
-  },
-  {
-    icon: Newspaper,
-    title: 'Local News',
-    desc: 'Recent headlines relevant to the area, pulled live via Google News for each search.',
   },
 ]
 
@@ -79,7 +73,6 @@ const FRESHNESS = [
   { icon: Wind, title: 'Air quality', swiss: true, desc: 'BAFU annual pollution modeling, updated yearly; Open-Meteo real-time data as fallback.' },
   { icon: Shield, title: 'Crime data', swiss: true, desc: 'FSO Police Crime Statistics, published annually (currently 2024 data).' },
   { icon: Footprints, title: 'OpenStreetMap amenities', desc: 'Community-maintained, generally accurate but can lag for very recent openings or closures.' },
-  { icon: Newspaper, title: 'News', desc: 'Pulled live every time you search.' },
 ]
 
 const FAQ_US = [

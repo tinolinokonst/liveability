@@ -51,15 +51,16 @@ export default function MetricCard({ label, value, score, description, source, e
     <>
       <div
         style={{ backgroundColor: '#1a1a1a', borderColor: '#2a2a2a' }}
-        className={`rounded-xl border p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-[#f97316]' : ''}`}
+        className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 ${clickable ? 'cursor-pointer transition-colors hover:border-[#f97316]' : ''}`}
         onClick={clickable ? () => setShowInfo(true) : undefined}
         // A role="button" must open from the keyboard too, as CardShell does
         onKeyDown={clickable ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowInfo(true) } } : undefined}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span style={{ color: '#a0a0a0' }} className="min-w-0 break-words text-xs font-medium uppercase tracking-wider flex items-center gap-1.5">
+        {/* On phones the rating drops below a label too long to sit beside it */}
+        <div className="flex max-sm:flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <span style={{ color: '#a0a0a0' }} className="min-w-0 break-words text-[11px] sm:text-xs font-medium uppercase tracking-normal sm:tracking-wider flex items-center gap-1.5">
             {Icon && <Icon size={14} className="shrink-0" />}
             {label}
           </span>

@@ -130,10 +130,6 @@ export const ROWS: RowDef[] = [
       return value(c.commune, { sub: c.canton ?? undefined })
     },
   },
-  {
-    id: 'worship', section: 'safety', label: 'Places of Worship',
-    ch: m => m.worshipCount === undefined ? NOT_SAVED : value(`${m.worshipCount} found`, { sub: 'Within 1.6 km' }),
-  },
 
   // ─── natural hazards ───────────────────────────────────────────────────────
   {
@@ -409,6 +405,10 @@ export const ROWS: RowDef[] = [
   {
     id: 'parking', section: 'daily', label: 'Parking',
     ch: m => m.parkingCount === undefined ? NOT_SAVED : value(`${m.parkingCount} found`, { sub: 'Within 400 m' }),
+  },
+  {
+    id: 'worship', section: 'daily', label: 'Places of Worship',
+    ch: m => m.worshipCount === undefined ? NOT_SAVED : value(`${m.worshipCount} found`, { sub: 'Within 1.6 km' }),
   },
   {
     id: 'broadband', section: 'daily', label: 'Broadband (100 Mbps wired)',

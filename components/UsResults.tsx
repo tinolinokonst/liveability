@@ -31,7 +31,7 @@ import type { RatedCard, ReportLayers, ReportMapLayer } from './report/layers'
 import { computeUsScore, type UsScore } from '@/lib/usScore'
 import { bestAndWorst, notIncludedLine, type SummaryMetric } from '@/lib/scoreSummary'
 import { noiseLevel } from '@/lib/usMetrics'
-import type { GeoLocation, UsNearby } from '@/lib/types'
+import type { GeoLocation, NearestAmenity, UsNearby, UsPlace } from '@/lib/types'
 
 // Same bands and colours as the Swiss Liveability Score (AddressResults)
 function scoreLabel(score: number): string {
@@ -136,7 +136,9 @@ function ScoreBanner({ s }: { s: UsScore }) {
 }
 
 // Card grids, sized for the report's left column (~55% of the page from 1024px)
-const GRID = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3'
+// Folded sections (ReportLayout's group/section) use two columns at every width,
+// phones included, and an odd last card fills its row.
+const GRID = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 group-data-[folded]/section:grid-cols-2 [&>:only-child]:col-span-full group-data-[folded]/section:[&>:last-child:nth-child(odd)]:col-span-full'
 const MILE_M = 1609.344
 
 type Center = { lat: number; lng: number }
@@ -185,8 +187,29 @@ function usLayers(d: Partial<UsData>): ReportLayers {
       fitRadiusMeters: dc.radiusMiles * MILE_M,
     }
   }
+  const essentials = nearestEssentials(d)
+  if (essentials.length) layers.essentials = { label: `Nearest essentials · ${essentials.length}`, markers: essentials, labelled: true }
   return layers
 }
+
+/** The nearest stop, station, school and grocery store among the places the cards already list */
+function nearestEssentials(d: Partial<UsData>): NearestAmenity[] {
+  const nearest = (category: string, nearby: UsNearby | null | undefined, only: (p: UsPlace) => boolean = () => true): NearestAmenity[] => {
+    const places = [...(nearby?.places ?? []), ...(nearby?.nearestOutside ? [nearby.nearestOutside] : [])].filter(only)
+    if (!places.length) return []
+    const p = places.reduce((a, b) => (b.distanceKm < a.distanceKm ? b : a))
+    return [{ name: p.name ?? p.kind, distanceKm: p.distanceKm, lat: p.lat, lng: p.lng, category }]
+  }
+  return [
+    ...nearest('Station', d.transit?.stops, p => STATION_KINDS.has(p.kind)),
+    ...nearest('Bus stop', d.transit?.stops, p => p.kind === 'Bus stop'),
+    ...nearest('Grocery', d.food?.grocery),
+    ...nearest('School', d.schools?.schools),
+  ]
+}
+
+/** As named by lib/usDailyLifeSources.ts */
+const STATION_KINDS = new Set(['Subway station', 'Rail station', 'Tram / light rail stop'])
 
 // ─── summary ratings ─────────────────────────────────────────────────────────
 // The six US cards that show a Good / Fair / Poor badge, each only when it has
@@ -195,16 +218,49 @@ function usLayers(d: Partial<UsData>): ReportLayers {
 
 function usRatings(d: Partial<UsData>): RatedCard[] | null {
   if (!d.air || !d.noise || !d.sunlight || !d.walk || !d.transit || !d.safety) return null
+  return ratedSoFar(d)
+}
+
+function ratedSoFar(d: Partial<UsData>): RatedCard[] {
   const out: RatedCard[] = []
-  const add = (cardId: string, label: string, ok: boolean, score: number | null) => {
-    if (ok && score !== null) out.push({ cardId, label, poor: qualityLabel(score) === 'Poor' })
+  const add = (cardId: string, label: string, ok: boolean, score: number | null | undefined) => {
+    if (ok && score != null) out.push({ cardId, label, poor: qualityLabel(score) === 'Poor' })
   }
-  add('safety', 'Safety', d.safety.status === 'ok' && !!d.safety.rates && !!d.safety.agency, d.safety.score)
-  add('usAqi', 'Air Quality', d.air.status === 'ok' && d.air.aqi !== null && d.air.category !== null, d.air.score)
-  add('noise', 'Noise', d.noise.status === 'ok' && !!d.noise.band, d.noise.score)
-  add('sunlight', 'Sunlight', d.sunlight.status === 'ok' && d.sunlight.ghi !== null, d.sunlight.score)
-  add('walkability', 'Walkability', d.walk.status === 'ok' && d.walk.index !== null && !!d.walk.ranks, d.walk.score)
-  add('transit', 'Transit', d.transit.status === 'ok' && !!d.transit.stops, d.transit.score)
+  add('safety', 'Safety', d.safety?.status === 'ok' && !!d.safety.rates && !!d.safety.agency, d.safety?.score)
+  add('usAqi', 'Air Quality', d.air?.status === 'ok' && d.air.aqi !== null && d.air.category !== null, d.air?.score)
+  add('noise', 'Noise', d.noise?.status === 'ok' && !!d.noise.band, d.noise?.score)
+  add('sunlight', 'Sunlight', d.sunlight?.status === 'ok' && d.sunlight.ghi !== null, d.sunlight?.score)
+  add('walkability', 'Walkability', d.walk?.status === 'ok' && d.walk.index !== null && !!d.walk.ranks, d.walk?.score)
+  add('transit', 'Transit', d.transit?.status === 'ok' && !!d.transit.stops, d.transit?.score)
+  return out
+}
+
+/**
+ * Cards the report must not fold away: rated Poor, unavailable, or reporting a
+ * hazard (an active weather alert, an EPA-listed site). Each source counts once
+ * it has answered; a card still loading waits in the fold.
+ */
+function usPinned(d: Partial<UsData>): string[] {
+  const rated = ratedSoFar(d)
+  const out = rated.filter(r => r.poor).map(r => r.cardId)
+  const ok = new Set(rated.map(r => r.cardId))
+  const pin = (cardId: string, when: unknown) => { if (when) out.push(cardId) }
+  pin('safety', d.safety && !ok.has('safety'))
+  pin('usAqi', d.air && !ok.has('usAqi'))
+  pin('noise', d.noise && !ok.has('noise'))
+  pin('sunlight', d.sunlight && !ok.has('sunlight'))
+  pin('walkability', d.walk && !ok.has('walkability'))
+  pin('transit', d.transit && !ok.has('transit'))
+  pin('community', d.community && (d.community.status !== 'ok' || !d.community.tract))
+  pin('mobility', d.community && (d.community.mobilityStatus !== 'ok' || !d.community.mobility))
+  pin('weather', d.weather && (d.weather.alertsStatus === 'error' || d.weather.heatStatus === 'error' || d.weather.alerts.length > 0))
+  pin('epaSites', d.risks && (d.risks.epa.status !== 'ok' || d.risks.epa.sites.length > 0))
+  pin('dataCenters', d.dataCenters && d.dataCenters.status !== 'ok')
+  pin('school', d.schools && (d.schools.status !== 'ok' || !d.schools.schools))
+  pin('food', d.food && (d.food.groceryStatus !== 'ok' || d.food.usdaStatus !== 'ok'))
+  pin('broadband', d.broadband && (d.broadband.status !== 'ok' || !d.broadband.figures))
+  pin('health', d.health && (d.health.placesStatus !== 'ok' || d.health.sviStatus !== 'ok'))
+  pin('rent', d.rent && (d.rent.status !== 'ok' || !d.rent.byBedrooms))
   return out
 }
 
@@ -216,6 +272,7 @@ export default function UsResults({ location }: { location: GeoLocation }) {
   const center = useMemo<Center>(() => ({ lat, lng }), [lat, lng])
   const layers = useMemo(() => usLayers(d), [d])
   const rated = useMemo(() => usRatings(d), [d])
+  const pinned = useMemo(() => usPinned(d), [d])
   const risks = d.risks
 
   const card = (id: string, ready: unknown, el: () => React.ReactNode) => (
@@ -225,6 +282,7 @@ export default function UsResults({ location }: { location: GeoLocation }) {
   const sections: ReportSection[] = [
     {
       id: 'safety',
+      primary: ['safety'],
       content: (
         <StaggerGrid className={GRID}>
           {card('safety', d.safety, () => <SafetyCard s={d.safety!} />)}
@@ -233,6 +291,19 @@ export default function UsResults({ location }: { location: GeoLocation }) {
         </StaggerGrid>
       ),
     },
+    {
+      id: 'cost',
+      primary: ['budget'],
+      content: (
+        <>
+          <StaggerItem><MapCard id="budget"><UsMonthlyBudgetCard lat={location.lat} lng={location.lng} /></MapCard></StaggerItem>
+          <StaggerGrid className={GRID}>
+            {card('rent', d.rent, () => <RentCard r={d.rent!} />)}
+          </StaggerGrid>
+        </>
+      ),
+    },
+    // No `primary`: hazards are never folded away
     {
       id: 'hazards',
       content: (
@@ -245,11 +316,12 @@ export default function UsResults({ location }: { location: GeoLocation }) {
     },
     {
       id: 'environment',
+      primary: ['usAqi', 'noise'],
       content: (
         <StaggerGrid className={GRID}>
           {card('usAqi', d.air, () => <AirQualityCard a={d.air!} center={center} />)}
-          {card('weather', d.weather, () => <WeatherCard w={d.weather!} />)}
           {card('noise', d.noise, () => <NoiseCard n={d.noise!} />)}
+          {card('weather', d.weather, () => <WeatherCard w={d.weather!} />)}
           {card('sunlight', d.sunlight, () => <SunlightCard s={d.sunlight!} />)}
           {card('epaSites', risks, () => <EpaSitesCard e={risks!.epa} center={center} />)}
           {card('dataCenters', d.dataCenters, () => <UsDataCentersCard d={d.dataCenters!} center={center} />)}
@@ -258,6 +330,7 @@ export default function UsResults({ location }: { location: GeoLocation }) {
     },
     {
       id: 'daily',
+      primary: ['walkability', 'transit', 'school', 'food'],
       content: (
         <StaggerGrid className={GRID}>
           {card('walkability', d.walk, () => <WalkabilityCard w={d.walk!} />)}
@@ -269,17 +342,6 @@ export default function UsResults({ location }: { location: GeoLocation }) {
         </StaggerGrid>
       ),
     },
-    {
-      id: 'cost',
-      content: (
-        <>
-          <StaggerItem><MapCard id="budget"><UsMonthlyBudgetCard lat={location.lat} lng={location.lng} /></MapCard></StaggerItem>
-          <StaggerGrid className={GRID}>
-            {card('rent', d.rent, () => <RentCard r={d.rent!} />)}
-          </StaggerGrid>
-        </>
-      ),
-    },
   ]
 
   return (
@@ -289,6 +351,7 @@ export default function UsResults({ location }: { location: GeoLocation }) {
       <ReportLayout
         top={<StaggerItem><ScoreBanner s={score} /></StaggerItem>}
         rated={rated}
+        pinned={pinned}
         sections={sections}
         footer={
           <p className="text-xs flex gap-1.5" style={{ color: NEUTRAL }}>

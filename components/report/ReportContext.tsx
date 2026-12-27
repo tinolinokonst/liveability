@@ -7,9 +7,15 @@ import { capture } from '@/lib/analytics'
 // pointer across the grid doesn't fly the map around (or request hazard-map
 // tiles from geodienste.ch, which allows ~10 requests a minute)
 const HOVER_DWELL_MS = 300
+// After the pointer leaves the card, how long until the map goes back to its
+// default view. Longer than the dwell, so moving to the next card goes straight
+// there, and long enough to reach the map itself, which keeps the layer.
+const LEAVE_MS = 450
+/** On the report map's container: the pointer being there counts as still on the card */
+export const REPORT_MAP_ATTR = 'data-report-map'
 
 interface ReportMapState {
-  /** The card the map is showing; null = just the address */
+  /** The card the map is showing; null = the default view */
   activeCardId: string | null
   /** Bumps on every focus, so focusing the same card again refits the map */
   focusKey: number
@@ -61,6 +67,30 @@ export function ReportMapProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+  // Back to the default view once the mouse has left the focused card. Watched
+  // on the page rather than with onPointerLeave: a modal opening over the card,
+  // or the card scrolling away, would otherwise strand its layer. A card the
+  // mouse was never on (keyboard, a "Poor" chip, touch) keeps the map.
+  useEffect(() => {
+    if (focus.id === null) return
+    const card = document.getElementById(`card-${focus.id}`)
+    let entered = card?.matches(':hover') ?? false
+    let leaving: ReturnType<typeof setTimeout> | null = null
+    const stay = () => { if (leaving) clearTimeout(leaving); leaving = null }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY) || !(e.target instanceof Element)) return
+      if (card?.contains(e.target)) { entered = true; stay(); return }
+      if (e.target.closest(`[${REPORT_MAP_ATTR}], [role="dialog"]`)) { stay(); return }
+      if (!entered || leaving) return
+      leaving = setTimeout(() => {
+        focusedId.current = null
+        setFocus(f => ({ id: null, key: f.key + 1 }))
+      }, LEAVE_MS)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => { stay(); window.removeEventListener('pointermove', onMove) }
+  }, [focus])
 
   const value = useMemo<ReportMapState>(
     () => ({ activeCardId: focus.id, focusKey: focus.key, focusCard, hoverCard, leaveCard }),

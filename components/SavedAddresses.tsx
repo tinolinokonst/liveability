@@ -19,7 +19,7 @@ import { fetchFullMetrics } from '@/lib/metrics'
 import { AddressMetrics, SavedAddress } from '@/lib/types'
 import { ALL_AREAS, nearestNeighborhood } from '@/lib/neighborhoods'
 import AddressResults from './AddressResults'
-import ResultsHeader from './ResultsHeader'
+import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import { PermitsNearby, WatchToggle } from './PermitWatch'
 import { useFeatureFlags } from './FeatureFlags'
 import { SENSITIVE_TEXT } from '@/lib/analytics'
@@ -255,6 +255,7 @@ export default function SavedAddresses({ onViewNeighborhood }: SavedAddressesPro
           }
           title={selected.metrics.location?.formattedAddress ?? selected.address}
           below={<>
+            <CommuneLine data={selected.metrics.censusData} />
             <p style={{ color: '#a0a0a0' }} className="text-xs mt-1">
               Saved on {new Date(selected.created_at).toLocaleDateString()}
             </p>

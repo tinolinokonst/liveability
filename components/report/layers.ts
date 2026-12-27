@@ -7,8 +7,8 @@
 // Adding a link: give the card a <MapCard id="…"> in the report, add its id to
 // CARD_LAYER below, and build that layer where the report builds its others
 // (swissLayers in AddressResults, usLayers in UsResults). A card
-// that isn't listed, or whose layer has no data for this address, recentres the
-// map on the address instead.
+// that isn't listed, or whose layer has no data for this address, leaves the
+// map on its default view, as when no card is focused: defaultLayer().
 
 import type { ReactNode } from 'react'
 import type { ContextCircle, NearestOutside, WmsOverlay } from '../MetricInfoMap'
@@ -91,6 +91,10 @@ export interface ReportMapLayer {
   nearestOutside?: NearestOutside
   /** Frame a circle of this radius instead of fitting to the features */
   fitRadiusMeters?: number
+  /** Fit to these markers only; the others are drawn but may be off screen */
+  fitMarkers?: NearestAmenity[]
+  /** Name each marker's category next to it, where there is room */
+  labelled?: boolean
 }
 
 export type ReportLayers = Partial<Record<LayerId, ReportMapLayer>>
@@ -100,6 +104,23 @@ export function layerForCard(cardId: string | null, layers: ReportLayers): Repor
   if (!cardId) return null
   const id = CARD_LAYER[cardId]
   return id ? layers[id] ?? null : null
+}
+
+/** Nearest essentials farther than this stay on the map but don't zoom it out */
+const DEFAULT_VIEW_KM = 1.2
+const DEFAULT_VIEW_MIN = 3
+
+/**
+ * What the map shows until a card is focused, and again after leaving it: the
+ * nearest essentials, framed on the closest ones. Null (just the address)
+ * while the report has none.
+ */
+export function defaultLayer(layers: ReportLayers): ReportMapLayer | null {
+  const layer = layers.essentials
+  if (!layer?.markers?.length) return null
+  const nearest = [...layer.markers].sort((a, b) => a.distanceKm - b.distanceKm)
+  const framed = nearest.filter((m, i) => i < DEFAULT_VIEW_MIN || m.distanceKm <= DEFAULT_VIEW_KM)
+  return { ...layer, fitMarkers: framed }
 }
 
 export type SectionId = 'safety' | 'hazards' | 'environment' | 'daily' | 'cost'

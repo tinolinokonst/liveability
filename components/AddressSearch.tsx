@@ -1,11 +1,11 @@
 "use client"
 
 import { useState, useEffect, useId, useRef, useCallback } from 'react'
-import { ArrowLeft, HardHat } from 'lucide-react'
+import { ArrowLeft, HardHat, Plus, Search, X } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { isValidAddress } from '@/lib/addressInput'
 import { takeReportPreload } from '@/lib/reportPreload'
-import { capture } from '@/lib/analytics'
+import { capture, SENSITIVE_TEXT } from '@/lib/analytics'
 import { useFeatureFlags } from './FeatureFlags'
 import { buildMetrics } from '@/lib/metrics'
 import { fetchAddressReport } from '@/lib/addressReport'
@@ -22,7 +22,8 @@ import { getPriorities } from '@/lib/priorities'
 import { AddressMetrics, AmenityScores, CrimeResult, GeoLocation } from '@/lib/types'
 import AddressResults from './AddressResults'
 import CoverageComingSoon from './CoverageComingSoon'
-import ResultsHeader from './ResultsHeader'
+import MoreMenu, { type MoreAction } from './MoreMenu'
+import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import SaveHeart, { useSavedState } from './SaveHeart'
 import ShareButton from './ShareButton'
 
@@ -34,6 +35,8 @@ interface AddressSearchProps {
   /** With initialAddress: the amenity radius to search with (resuming after sign-up) */
   initialRadius?: number | null
   onBack?: () => void
+  /** True from the moment a search starts until it fails: the page around it makes room for the report */
+  onCompactChange?: (compact: boolean) => void
 }
 
 const RADIUS_OPTIONS: Array<{ label: string; meters: number }> = [
@@ -43,7 +46,7 @@ const RADIUS_OPTIONS: Array<{ label: string; meters: number }> = [
   { label: '3km', meters: 3000 },
 ]
 
-export default function AddressSearch({ onAdd, compareCount = 0, userId, initialAddress, initialRadius, onBack }: AddressSearchProps) {
+export default function AddressSearch({ onAdd, compareCount = 0, userId, initialAddress, initialRadius, onBack, onCompactChange }: AddressSearchProps) {
   const promptSignup = useSignupPrompt()
   // The address as searched (the query, not Google's formatting): what a
   // pending save is matched against after sign-up
@@ -65,6 +68,20 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   // The place on screen (scored or not), and whether it's saved (heart button)
   const shownLocation = result?.location ?? unscored
   const { savedId, setSavedId, busy: saving, setBusy: setSaving, remove: unsave } = useSavedState(userId, shownLocation ?? null)
+
+  // With a report on screen (or on its way) the search field is folded into a
+  // bar with the address; "New search" brings it back
+  const compact = loading || shownLocation !== null
+  const [editing, setEditing] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { onCompactChange?.(compact) }, [compact, onCompactChange])
+  // Leaving the tab takes the report with it
+  useEffect(() => () => onCompactChange?.(false), [onCompactChange])
+  useEffect(() => {
+    if (!editing) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editing])
 
   const autocompleteSelectedRef = useRef(false)
   const placeholder = flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'
@@ -121,6 +138,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     }
 
     setValidationError(false)
+    setEditing(false)
     setLoading(true)
     setError(null)
     setGuestLimited(false)
@@ -305,8 +323,59 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
     />
   )
 
+  // Buttons from sm up, behind "More" on phones
+  const moreActions: MoreAction[] = result ? [
+    // Signed in, the watch is switched on from Saved Addresses
+    ...(!userId ? [{ label: 'Watch for construction', icon: HardHat, onClick: guestWatch }] : []),
+    ...(onAdd && compareCount < 3 ? [{ label: 'Add to comparison', icon: Plus, onClick: handleAdd }] : []),
+  ] : []
+
+  const compareBadge = (
+    <div
+      className={`px-4 rounded-xl text-sm font-semibold flex items-center whitespace-nowrap ${compact ? 'py-2' : 'py-3'}`}
+      style={{ backgroundColor: '#2a2a2a', color: '#f97316', border: '1px solid #3a3a3a' }}
+    >
+      Compare ({compareCount})
+    </div>
+  )
+
+  // Shown in Daily life, where all but one of the cards it changes are
+  const radiusControl = (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="group" aria-label="Amenity radius">
+        <span style={{ color: '#a0a0a0' }} className="text-xs font-medium">Amenity radius</span>
+        <div className="flex gap-2">
+          {RADIUS_OPTIONS.map(opt => (
+            <button
+              key={opt.meters}
+              type="button"
+              onClick={() => {
+                if (opt.meters === radius) return
+                setRadius(opt.meters)
+                capture('radius_changed', { radius: opt.meters })
+              }}
+              disabled={radiusLoading}
+              aria-pressed={radius === opt.meters}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
+              style={{
+                backgroundColor: radius === opt.meters ? '#f97316' : '#2a2a2a',
+                color: radius === opt.meters ? '#0f0f0f' : '#a0a0a0',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {radiusLoading && <span style={{ color: '#a0a0a0' }} className="text-xs" role="status">Updating...</span>}
+      </div>
+      <p className="text-xs leading-relaxed" style={{ color: '#a0a0a0' }}>
+        Also changes Green Space. Cards that say &ldquo;always&rdquo; keep their own radius.
+      </p>
+    </div>
+  )
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className={`flex flex-col ${compact ? 'gap-4' : 'gap-6'}`}>
       {onBack && (
         <button
           onClick={onBack}
@@ -316,12 +385,54 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           <ArrowLeft size={14} /> Back to AI Match results
         </button>
       )}
+      {compact && (
+        <ResultsHeader
+          eyebrow={null}
+          title={shownLocation?.formattedAddress ?? searchedAddress}
+          below={loading
+            ? <p className="text-xs mt-1" style={{ color: '#a0a0a0' }} role="status">Loading the report…</p>
+            : result ? <CommuneLine data={result.censusData} />
+            : unscored?.us && <p className={`text-xs mt-1 ${SENSITIVE_TEXT}`} style={{ color: '#a0a0a0' }}>{unscored.us.countyName}, {unscored.us.stateName}</p>}
+          aside={!loading && (
+            <button
+              type="button"
+              onClick={() => {
+                if (editing) { setQuery(searchedAddress ?? ''); setTyped(''); setValidationError(false) }
+                setEditing(e => !e)
+              }}
+              aria-expanded={editing}
+              className="whitespace-nowrap px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-all inline-flex items-center gap-1.5"
+              style={{ color: '#f97316', backgroundColor: '#f973161a', border: '1px solid #f9731666' }}
+            >
+              {editing ? <><X size={14} /> Cancel</> : <><Search size={14} /> New search</>}
+            </button>
+          )}
+          actions={!loading && <>
+            {saveButton}
+            {shareButton}
+            {moreActions.map(a => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={a.onClick}
+                className="hidden sm:inline-flex px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all items-center gap-1.5"
+                style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
+              >
+                <a.icon size={14} /> {a.label}
+              </button>
+            ))}
+            <MoreMenu actions={moreActions} className="sm:hidden" />
+            {compareCount > 0 && compareBadge}
+          </>}
+        />
+      )}
       {/* Phones: full-width input, then the button row beneath it. Side by side
           at 375px left the input too narrow to show more than a few words. */}
-      <form onSubmit={handleSearch} className="flex flex-wrap sm:flex-nowrap gap-3 items-start">
+      {(!compact || editing) && <form onSubmit={handleSearch} className="flex flex-wrap sm:flex-nowrap gap-3 items-start">
         <div className="basis-full sm:basis-auto sm:flex-1 min-w-0 flex flex-col gap-1">
           <div className="relative">
             <input
+              ref={inputRef}
               type="text"
               role="combobox"
               aria-expanded={showList}
@@ -380,15 +491,8 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
         >
           {loading ? 'Searching...' : 'Search'}
         </button>
-        {compareCount > 0 && (
-          <div
-            className="px-4 py-3 rounded-xl text-sm font-semibold flex items-center whitespace-nowrap"
-            style={{ backgroundColor: '#2a2a2a', color: '#f97316', border: '1px solid #3a3a3a' }}
-          >
-            Compare ({compareCount})
-          </div>
-        )}
-      </form>
+        {!compact && compareCount > 0 && compareBadge}
+      </form>}
 
       {error && guestLimited ? (
         <div className="rounded-xl px-4 py-4 flex flex-col gap-3" style={{ backgroundColor: '#f973161a', border: '1px solid #f9731633' }}>
@@ -403,24 +507,12 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
 
       {/* Resolved in a country that isn't fully scored yet (the US, for now) */}
       {unscored && !loading && (
-        <>
-          <div className="flex justify-end gap-2 sm:gap-3">{saveButton}{shareButton}</div>
-          <CoverageComingSoon location={unscored} />
-        </>
+        <CoverageComingSoon location={unscored} />
       )}
 
       {loading && (
         <div className="flex flex-col gap-4 animate-pulse">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <div className="h-3 w-16 rounded" style={{ backgroundColor: '#2a2a2a' }} />
-              <div className="h-4 w-56 rounded" style={{ backgroundColor: '#2a2a2a' }} />
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded" style={{ backgroundColor: '#2a2a2a' }} />
-              <div className="h-9 w-28 rounded-lg" style={{ backgroundColor: '#2a2a2a' }} />
-            </div>
-          </div>
+          <div className="h-28 rounded-2xl" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }} />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="rounded-xl p-4" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
@@ -434,67 +526,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
       )}
 
       {result && amenityData && (
-        <div className="flex flex-col gap-4">
-          {/* The headline score lives in the Liveability Score card directly
-              below; repeating it here just gave the reader two numbers to
-              reconcile. */}
-          <ResultsHeader
-            title={result.location.formattedAddress}
-            actions={<>
-              {saveButton}
-              {shareButton}
-              {/* Signed in, the watch is switched on from Saved Addresses */}
-              {!userId && (
-                <button
-                  onClick={guestWatch}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all inline-flex items-center gap-1.5"
-                  style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
-                >
-                  <HardHat size={14} /> Watch for construction
-                </button>
-              )}
-              {onAdd && compareCount < 3 && (
-                <button
-                  onClick={handleAdd}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all"
-                  style={{ backgroundColor: '#2a2a2a', border: '1px solid #3a3a3a' }}
-                >
-                  + Add to comparison
-                </button>
-              )}
-            </>}
-          />
-
-          {/* Amenity radius selector */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span style={{ color: '#a0a0a0' }} className="text-xs font-medium uppercase tracking-wider">
-              Amenity radius
-            </span>
-            <div className="flex gap-2">
-              {RADIUS_OPTIONS.map(opt => (
-                <button
-                  key={opt.meters}
-                  onClick={() => {
-                    if (opt.meters === radius) return
-                    setRadius(opt.meters)
-                    capture('radius_changed', { radius: opt.meters })
-                  }}
-                  disabled={radiusLoading}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
-                  style={{
-                    backgroundColor: radius === opt.meters ? '#f97316' : '#2a2a2a',
-                    color: radius === opt.meters ? 'white' : '#a0a0a0',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            {radiusLoading && <span style={{ color: '#a0a0a0' }} className="text-xs">Updating...</span>}
-          </div>
-
-          <AddressResults metrics={result} onUpdate={updateResult} />
-        </div>
+        <AddressResults metrics={result} onUpdate={updateResult} radiusControl={radiusControl} />
       )}
     </div>
   )

@@ -6,16 +6,19 @@
 //   right (~45%) at the height of the viewport below the site header;
 // - below that: the map is a 220px strip above the cards, tap to expand;
 // - a sticky pill nav over the cards, with scroll-spy, and above it a line
-//   counting the cards already rated Poor (no score of its own).
+//   counting the cards already rated Poor (no score of its own);
+// - each section shows its primary cards, with "Show all" for the rest. Cards
+//   that must be seen are never folded away: see foldedCards().
 
-import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { Children, cloneElement, Fragment, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { Maximize2, Minimize2, Shield, Mountain, Wind, ShoppingBag, Wallet, Star, type LucideIcon } from 'lucide-react'
+import { flushSync } from 'react-dom'
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Shield, Mountain, Wind, ShoppingBag, Wallet, Star, type LucideIcon } from 'lucide-react'
 import { capture } from '@/lib/analytics'
 import { PRIORITY_CARDS, setPriorities, usePriorities, type Priority } from '@/lib/priorities'
 import { StaggerGrid, StaggerItem } from '../motion'
-import { MapCard, ReportMapProvider, useReportMap } from './ReportContext'
-import { layerForCard, SECTION_LABEL, type RatedCard, type ReportLayers, type SectionId } from './layers'
+import { MapCard, REPORT_MAP_ATTR, ReportMapProvider, useReportMap } from './ReportContext'
+import { defaultLayer, layerForCard, SECTION_LABEL, type RatedCard, type ReportLayers, type SectionId } from './layers'
 
 const ReportMap = dynamic(() => import('./ReportMap'), {
   ssr: false,
@@ -23,7 +26,7 @@ const ReportMap = dynamic(() => import('./ReportMap'), {
 })
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
-const STRIP_HEIGHT = 220
+const STRIP_HEIGHT = 200
 /** The report's own sections, plus the one built from the visitor's priorities */
 type NavId = SectionId | 'priorities'
 const NAV_LABEL: Record<NavId, string> = { priorities: 'Your priorities', ...SECTION_LABEL }
@@ -39,6 +42,8 @@ const SECTION_ICON: Record<NavId, LucideIcon> = {
 
 export interface ReportSection {
   id: SectionId
+  /** The cards shown before "Show all"; without it the section never folds */
+  primary?: readonly string[]
   content: React.ReactNode
 }
 
@@ -47,6 +52,8 @@ interface ReportLayoutProps {
   top?: React.ReactNode
   /** Cards that carry a Good / Fair / Poor rating; null while they're still loading */
   rated: RatedCard[] | null
+  /** Cards that must never be folded away: rated Poor, unavailable, or reporting a hazard */
+  pinned: readonly string[]
   sections: ReportSection[]
   /** Under the last section */
   footer?: React.ReactNode
@@ -57,7 +64,8 @@ interface ReportLayoutProps {
 
 export default function ReportLayout(props: ReportLayoutProps) {
   return (
-    <ReportMapProvider>
+    // A new address starts folded, with the map on its default view
+    <ReportMapProvider key={`${props.center.lat},${props.center.lng}`}>
       <ReportFrame {...props} />
     </ReportMapProvider>
   )
@@ -113,16 +121,58 @@ function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+function scrollToElement(id: string, block: 'start' | 'center') {
+  document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block })
+}
+
 // ─── frame ───────────────────────────────────────────────────────────────────
 
-function ReportFrame({ top, rated, sections: ownSections, footer, center, basemap, layers }: ReportLayoutProps) {
+function ReportFrame({ top, rated, pinned, sections: ownSections, footer, center, basemap, layers }: ReportLayoutProps) {
   const desktop = useIsDesktop()
   const headerH = useHeaderHeight()
   const [navRef, navH] = useElementHeight<HTMLDivElement>()
   const ctx = useReportMap()
-  const layer = layerForCard(ctx?.activeCardId ?? null, layers)
+  const layer = layerForCard(ctx?.activeCardId ?? null, layers) ?? defaultLayer(layers)
   const [expanded, setExpanded] = useState(false)
-  const sections = prioritiesFirst(ownSections, usePriorities())
+
+  // Once pinned, a card stays out for this address: "Try again" bringing back
+  // its data, or a new radius, shouldn't make it vanish into the fold
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set(pinned))
+  if (pinned.some(id => !kept.has(id))) setKept(new Set([...kept, ...pinned]))
+
+  const [open, setOpen] = useState<ReadonlySet<NavId>>(() => new Set())
+  const sections = prioritiesFirst(ownSections, usePriorities()).map(s => {
+    const folded = foldedCards(s, kept)
+    const isOpen = open.has(s.id)
+    return { ...s, folded, isOpen, shown: folded.size && !isOpen ? takeCards(s.content, id => folded.has(id), new Map()) : s.content }
+  })
+
+  const setSectionOpen = (id: NavId, on: boolean) => setOpen(prev => {
+    if (prev.has(id) === on) return prev
+    const next = new Set(prev)
+    if (on) next.add(id)
+    else next.delete(id)
+    return next
+  })
+
+  // Everything that jumps to a card or a section goes through these two: the
+  // fold opens first (flushSync), so the target is on the page to scroll to
+  const jumpToSection = (id: NavId) => {
+    flushSync(() => setSectionOpen(id, true))
+    scrollToElement(`section-${id}`, 'start')
+  }
+  const jumpToCard = (cardId: string) => {
+    const section = sections.find(s => s.folded.has(cardId))
+    if (section) flushSync(() => setSectionOpen(section.id, true))
+    scrollToElement(`card-${cardId}`, 'center')
+    ctx?.focusCard(cardId)
+  }
+  const toggleFold = (id: NavId, on: boolean) => {
+    flushSync(() => setSectionOpen(id, on))
+    // Folding a long section leaves the reader far below it: back to its start
+    const el = document.getElementById(`section-${id}`)
+    if (!on && el && el.getBoundingClientRect().top < 0) scrollToElement(el.id, 'start')
+  }
 
   // Everything that sticks or scrolls into place clears the header (and the nav)
   const vars = {
@@ -133,9 +183,10 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
   const map = (draggable: boolean) => (
     <ReportMap center={center} basemap={basemap} layer={layer} focusKey={ctx?.focusKey ?? 0} draggable={draggable} />
   )
-  const chip = (
+  // At the top on the strip: along the bottom it would cover the map's credits
+  const chip = (place: string) => (
     <div
-      className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded-lg px-2.5 py-1 text-[11px] font-medium"
+      className={`pointer-events-none absolute ${place} z-[1000] rounded-lg px-2.5 py-1 text-[11px] font-medium`}
       style={{ backgroundColor: 'rgba(15,15,15,0.85)', border: '1px solid #2a2a2a', color: '#e5e5e5' }}
     >
       {layer?.label ?? 'This address'}
@@ -149,6 +200,7 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
 
         {/* Map strip, under 1024px only. `isolate`: Leaflet's panes (z-index 400+) stay under the sticky header */}
         <div
+          {...{ [REPORT_MAP_ATTR]: '' }}
           className="relative isolate overflow-hidden rounded-xl lg:hidden"
           style={{
             height: expanded ? '65vh' : STRIP_HEIGHT,
@@ -176,12 +228,12 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
           >
             {expanded ? <><Minimize2 size={13} /> Collapse</> : <><Maximize2 size={12} /> Expand</>}
           </button>
-          {chip}
+          {chip(expanded ? 'left-14 top-2' : 'left-2 top-2')}
         </div>
 
-        <PoorSummary rated={rated} />
+        <PoorSummary rated={rated} onJump={jumpToCard} />
 
-        <SectionNav navRef={navRef} sections={sections} headerH={headerH} navH={navH} />
+        <SectionNav navRef={navRef} sections={sections} headerH={headerH} navH={navH} onJump={jumpToSection} />
 
         {sections.map(s => {
           const Icon = SECTION_ICON[s.id]
@@ -190,8 +242,9 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
               key={s.id}
               id={`section-${s.id}`}
               data-section={s.id}
+              data-folded={(s.folded.size > 0 && !s.isOpen) || undefined}
               aria-labelledby={`section-${s.id}-title`}
-              className="flex flex-col gap-3"
+              className="group/section flex flex-col gap-3"
               style={{ scrollMarginTop: 'calc(var(--report-top) + var(--report-nav) + 12px)' }}
             >
               <h2 id={`section-${s.id}-title`} className="flex items-center gap-2 pt-1">
@@ -205,7 +258,22 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
                   </button>
                 )}
               </h2>
-              {s.content}
+              {s.shown}
+              {s.folded.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => toggleFold(s.id, !s.isOpen)}
+                  aria-expanded={s.isOpen}
+                  aria-controls={`section-${s.id}`}
+                  className="flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors hover:border-[#f97316] hover:text-white"
+                  style={{ border: '1px solid #2a2a2a', color: '#a0a0a0' }}
+                >
+                  {s.isOpen
+                    ? <>Show fewer <ChevronUp size={14} /></>
+                    : <>Show all ({cardIds(s.content).length}) <ChevronDown size={14} /></>}
+                  <span className="sr-only"> in {NAV_LABEL[s.id]}</span>
+                </button>
+              )}
             </section>
           )
         })}
@@ -215,6 +283,7 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
 
       {/* Sticky map, 1024px and up */}
       <aside
+        {...{ [REPORT_MAP_ATTR]: '' }}
         className="relative isolate hidden overflow-hidden rounded-xl lg:sticky lg:block"
         aria-label="Map"
         style={{
@@ -225,10 +294,28 @@ function ReportFrame({ top, rated, sections: ownSections, footer, center, basema
         }}
       >
         {desktop === true && map(true)}
-        {chip}
+        {chip('bottom-2 left-2')}
       </aside>
     </div>
   )
+}
+
+// ─── folding ─────────────────────────────────────────────────────────────────
+
+/** Which of a section's cards wait behind "Show all" */
+function foldedCards(section: { primary?: readonly string[]; content: ReactNode }, kept: ReadonlySet<string>): ReadonlySet<string> {
+  const { primary } = section
+  if (!primary) return new Set()
+  const ids = cardIds(section.content)
+  const folded = ids.filter(id => !primary.includes(id) && !kept.has(id))
+  // Its primary cards may all be up in "Your priorities": show the next two instead of only a button
+  return new Set(folded.length === ids.length ? folded.slice(2) : folded)
+}
+
+function cardIds(content: ReactNode): string[] {
+  const found = new Map<string, ReactNode>()
+  takeCards(content, () => true, found)
+  return [...found.keys()]
 }
 
 // ─── priorities ──────────────────────────────────────────────────────────────
@@ -243,12 +330,12 @@ type Parent = ReactElement<{ children?: ReactNode }>
  * Moved rather than copied: a card's id must stay unique on the page (the map,
  * the Poor chips and the section nav all find cards by it).
  */
-function takeCards(node: ReactNode, wanted: ReadonlySet<string>, found: Map<string, ReactNode>): ReactNode {
+function takeCards(node: ReactNode, wanted: (id: string) => boolean, found: Map<string, ReactNode>): ReactNode {
   if (Array.isArray(node)) return node.map(n => takeCards(n, wanted, found))
   if (!isValidElement(node)) return node
   if (node.type === MapCard) {
     const { id } = node.props as { id: string }
-    if (!wanted.has(id)) return node
+    if (!wanted(id)) return node
     found.set(id, node)
     return null
   }
@@ -261,15 +348,20 @@ function takeCards(node: ReactNode, wanted: ReadonlySet<string>, found: Map<stri
   return Array.isArray(after) ? cloneElement(parent, undefined, ...after) : cloneElement(parent, undefined, after)
 }
 
-/** The same sections with the priority cards moved to one of their own at the top */
-function prioritiesFirst(sections: ReportSection[], priorities: readonly Priority[]): { id: NavId; content: ReactNode }[] {
+/**
+ * The same sections with the priority cards moved to one of their own at the
+ * top (which never folds). With the budget up there, what's left of Cost no
+ * longer needs its early place and goes last.
+ */
+function prioritiesFirst(sections: ReportSection[], priorities: readonly Priority[]): { id: NavId; primary?: readonly string[]; content: ReactNode }[] {
   if (!priorities.length) return sections
   const ids = priorities.flatMap(p => PRIORITY_CARDS[p])
   const wanted = new Set(ids)
   const found = new Map<string, ReactNode>()
   const rest = sections
-    .map(s => ({ id: s.id as NavId, content: takeCards(s.content, wanted, found) }))
+    .map(s => ({ ...s, id: s.id as NavId, content: takeCards(s.content, id => wanted.has(id), found) }))
     .filter(s => s.content !== null)
+  if (found.has('budget')) rest.sort((a, b) => Number(a.id === 'cost') - Number(b.id === 'cost'))
   const cards = ids.filter(id => found.has(id))
   if (!cards.length) return sections
   const small = cards.filter(id => !WIDE_CARDS.has(id))
@@ -279,7 +371,7 @@ function prioritiesFirst(sections: ReportSection[], priorities: readonly Priorit
       id: 'priorities',
       content: (
         <>
-          {small.length > 0 && <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 gap-3">{small.map(id => found.get(id))}</StaggerGrid>}
+          {small.length > 0 && <StaggerGrid className="grid grid-cols-2 gap-3 [&>:last-child:nth-child(odd)]:col-span-full">{small.map(id => found.get(id))}</StaggerGrid>}
           {wide.map(id => <StaggerItem key={id}>{found.get(id)}</StaggerItem>)}
         </>
       ),
@@ -290,15 +382,9 @@ function prioritiesFirst(sections: ReportSection[], priorities: readonly Priorit
 
 // ─── summary line ────────────────────────────────────────────────────────────
 
-function PoorSummary({ rated }: { rated: RatedCard[] | null }) {
-  const ctx = useReportMap()
+function PoorSummary({ rated, onJump }: { rated: RatedCard[] | null; onJump: (cardId: string) => void }) {
   if (!rated || rated.length === 0) return null
   const poor = rated.filter(r => r.poor)
-
-  const jump = (cardId: string) => {
-    document.getElementById(`card-${cardId}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' })
-    ctx?.focusCard(cardId)
-  }
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" style={{ color: '#a0a0a0' }}>
@@ -309,7 +395,7 @@ function PoorSummary({ rated }: { rated: RatedCard[] | null }) {
         <button
           key={p.cardId}
           type="button"
-          onClick={() => jump(p.cardId)}
+          onClick={() => onJump(p.cardId)}
           className="rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors hover:border-[#ef4444]"
           style={{ color: '#ef4444', backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}
         >
@@ -322,11 +408,12 @@ function PoorSummary({ rated }: { rated: RatedCard[] | null }) {
 
 // ─── section nav ─────────────────────────────────────────────────────────────
 
-function SectionNav({ navRef, sections, headerH, navH }: {
+function SectionNav({ navRef, sections, headerH, navH, onJump }: {
   navRef: React.RefObject<HTMLDivElement | null>
   sections: { id: NavId; content: ReactNode }[]
   headerH: number
   navH: number
+  onJump: (id: NavId) => void
 }) {
   const [active, setActive] = useState<NavId | null>(sections[0]?.id ?? null)
   // While a nav click is smooth-scrolling, the spy would light up every section it passes
@@ -380,12 +467,12 @@ function SectionNav({ navRef, sections, headerH, navH }: {
     else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollTo({ left: right - bar.clientWidth, behavior: 'smooth' })
   }, [active, navRef])
 
-  const go = useCallback((id: NavId) => {
+  const go = (id: NavId) => {
     setActive(id)
     lockedUntil.current = Date.now() + 900
     capture('section_nav_clicked', { section: id })
-    document.getElementById(`section-${id}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
-  }, [])
+    onJump(id)
+  }
 
   if (sections.length < 2) return null
 

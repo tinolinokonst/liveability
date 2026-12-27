@@ -12,7 +12,7 @@ import { ArrowRight, Link2 } from 'lucide-react'
 import AddressResults from './AddressResults'
 import AppHeader from './AppHeader'
 import { HouseholdProvider } from './HouseholdContext'
-import ResultsHeader from './ResultsHeader'
+import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import SaveHeart, { useSavedState } from './SaveHeart'
 import ShareButton from './ShareButton'
 import { SignupPromptProvider, useSignupPrompt } from './SignupPrompt'
@@ -119,7 +119,7 @@ function Report({ report, userId }: { report: SharedReportRow; userId: string | 
 
   return (
     <div className="flex flex-col gap-4">
-      <ResultsHeader title={<span className={SENSITIVE_TEXT}>{report.address}</span>} actions={actions} />
+      <ResultsHeader title={<span className={SENSITIVE_TEXT}>{report.address}</span>} below={<CommuneLine data={metrics?.censusData} />} actions={actions} />
       {error && (
         <div className="rounded-xl px-4 py-3 text-sm text-[#ef4444]" style={{ backgroundColor: '#ef44441a', border: '1px solid #ef444433' }}>
           {error}

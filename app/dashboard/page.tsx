@@ -68,6 +68,10 @@ function Dashboard() {
   const [targetAddress, setTargetAddress] = useState<string | null>(null)
   // Address to pre-fill in Search when navigating from Neighborhoods (no "back" button shown)
   const [neighborhoodSearchAddress, setNeighborhoodSearchAddress] = useState<string | null>(null)
+  // Address Search has a report on screen or on its way: the page heading and
+  // the search panel's own make room for it
+  const [reportShown, setReportShown] = useState(false)
+  const compact = tab === 'search' && reportShown
   const [initialRadius, setInitialRadius] = useState<number | null>(null)
   // Slide direction for the tab swap: following a link into a detail view goes
   // forward, its "Back to ..." goes back; plain tab clicks follow tab order
@@ -185,10 +189,10 @@ function Dashboard() {
     <div className="min-h-screen" style={{ backgroundColor: '#0f0f0f' }}>
       <AppHeader currentPage="dashboard" guest={!userId} />
 
-      <div className={`${APP_WIDTH} mx-auto px-6 pt-8 pb-24 sm:pb-8`}>
+      <div className={`${APP_WIDTH} mx-auto px-6 ${compact ? 'pt-4' : 'pt-8'} pb-24 sm:pb-8`}>
         {/* Page title */}
         {/* Heading, banner and tab bar are centred on the page */}
-        <div className="mb-8 text-center">
+        {compact ? <h1 className="sr-only">Address report</h1> : <div className="mb-8 text-center">
           <h1 className="text-2xl sm:text-3xl font-black text-white mb-2">Find your next home base</h1>
           <p style={{ color: '#a0a0a0' }} className="text-sm">
             Search any address or explore area rankings
@@ -196,21 +200,21 @@ function Dashboard() {
           <p className="text-xs font-semibold mt-1" style={{ color: '#f97316' }}>
             <CoverageNote />
           </p>
-        </div>
+        </div>}
 
         {/* US visitors only, while US coverage is on; renders nothing otherwise */}
-        <UsLiveBanner className="mb-8 max-w-2xl mx-auto" />
+        {!compact && <UsLiveBanner className="mb-8 max-w-2xl mx-auto" />}
 
         {/* Tabs */}
         <div
-          className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 p-1 rounded-xl mb-8 sm:w-fit sm:mx-auto"
+          className={`grid ${compact ? 'grid-cols-4 mb-3 sm:mb-4' : 'grid-cols-2 mb-8'} sm:flex sm:flex-wrap gap-1 p-1 rounded-xl sm:w-fit sm:mx-auto`}
           style={{ backgroundColor: '#1a1a1a' }}
         >
           {([
-            { key: 'search' as Tab,        label: 'Address Search',  icon: null },
-            { key: 'neighborhoods' as Tab, label: 'Areas',           icon: null },
-            { key: 'saved' as Tab,         label: 'Saved Addresses', icon: null },
-            { key: 'ai-match' as Tab,      label: 'AI Match',        icon: Sparkles },
+            { key: 'search' as Tab,        label: 'Address Search',  short: 'Search', icon: null },
+            { key: 'neighborhoods' as Tab, label: 'Areas',           short: 'Areas',  icon: null },
+            { key: 'saved' as Tab,         label: 'Saved Addresses', short: 'Saved',  icon: null },
+            { key: 'ai-match' as Tab,      label: 'AI Match',        short: 'AI Match', icon: Sparkles },
           ] as const).map(t => {
             const active = tab === t.key
             const isAi = t.key === 'ai-match'
@@ -218,7 +222,8 @@ function Dashboard() {
               <button
                 key={t.key}
                 onClick={() => handleTabClick(t.key)}
-                className="flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all"
+                className={`flex items-center justify-center gap-1.5 sm:px-5 rounded-lg sm:text-sm font-semibold whitespace-nowrap transition-all ${compact ? 'px-1 py-2.5 sm:py-2 text-xs' : 'px-3 py-2.5 text-sm'}`}
+                aria-label={t.label}
                 style={{
                   backgroundColor: active
                     ? (isAi ? '#f97316' : '#f97316')
@@ -227,8 +232,9 @@ function Dashboard() {
                   border: isAi && !active ? '1px solid #f9731633' : '1px solid transparent',
                 }}
               >
-                {t.icon && <t.icon size={13} />}
-                {t.label}
+                {t.icon && <t.icon size={13} className={compact ? 'hidden sm:block' : undefined} />}
+                {/* One row on phones once there is a report */}
+                {compact ? <><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></> : t.label}
               </button>
             )
           })}
@@ -238,14 +244,14 @@ function Dashboard() {
         {tab === 'search' && (
           <div className="flex flex-col">
             {/* Search panel */}
-            <div
-              className="rounded-2xl p-4 sm:p-6"
-              style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
-            >
-              <h2 className="text-white font-bold mb-1">Search an address</h2>
-              <p style={{ color: '#a0a0a0' }} className="text-xs mb-6">
-                Enter any <AddressKind /> to get real air quality and amenity scores
-              </p>
+            {/* On phones a report uses the full width, without the panel around it */}
+            <div className={`sm:rounded-2xl sm:p-6 sm:border sm:border-[#2a2a2a] sm:bg-[#1a1a1a] ${compact ? '' : 'rounded-2xl p-4 border border-[#2a2a2a] bg-[#1a1a1a]'}`}>
+              {!compact && <>
+                <h2 className="text-white font-bold mb-1">Search an address</h2>
+                <p style={{ color: '#a0a0a0' }} className="text-xs mb-6">
+                  Enter any <AddressKind /> to get real air quality and amenity scores
+                </p>
+              </>}
               <AddressSearch
                 onAdd={addToCompare}
                 compareCount={compared.length}
@@ -253,6 +259,7 @@ function Dashboard() {
                 initialAddress={targetAddress ?? neighborhoodSearchAddress}
                 initialRadius={initialRadius}
                 onBack={targetAddress ? () => navigate('ai-match', -1) : undefined}
+                onCompactChange={setReportShown}
               />
             </div>
 

@@ -237,13 +237,13 @@ export default function MetricInfoModal({ metricKey, value, score, places, cente
                 style={{ backgroundColor: '#2a2a2a' }}
               >
                 <span style={{ color: '#a0a0a0' }}>
-                  No {amenityNoun} found within your search radius. The nearest is{' '}
+                  No {amenityNoun} found within the search radius. The nearest is{' '}
                   <strong className="text-white">
                     {nearestEssential!.name ?? `a ${amenityNoun.replace(/s$/, '')}`}
                   </strong>
                   {', '}
                   <strong className="text-white">{formatDistance(nearestEssential!.distanceKm)}</strong> away
-                  {searchRadius ? ` (your radius: ${searchRadius < 1000 ? searchRadius + 'm' : searchRadius / 1000 + 'km'})` : ''}.
+                  {searchRadius ? ` (radius: ${searchRadius < 1000 ? searchRadius + 'm' : searchRadius / 1000 + 'km'})` : ''}.
                 </span>
               </div>
             )}

@@ -2,15 +2,13 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { StaggerGrid, StaggerItem, StaggerScope } from './motion'
-import { Sun, Volume2, Users, Leaf, DollarSign } from 'lucide-react'
+import { Sun, Volume2, Leaf, DollarSign } from 'lucide-react'
 import { AddressMetrics, AmenityPlaces, NearestAmenity, TransitCHResult } from '@/lib/types'
 import { roundKm, formatDistance } from '@/lib/format'
 import { getSwissAverages } from '@/lib/neighborhoods'
 import { formatDepartureTime, formatStationDistance } from '@/lib/transitCh'
 import { aqiColor, MetricKey } from '@/lib/metricInfo'
 import MetricCard, { qualityLabel } from './MetricCard'
-import InfoCard from './InfoCard'
-import LocalNews from './LocalNews'
 import NearestEssentials, { ESSENTIAL_CATEGORIES } from './NearestEssentials'
 import { MonthlyBudgetCard } from './MonthlyBudget'
 import { ContaminationCard, HazardCard, hazardHasMap, hazardOverlay, RadonCard, siteMarkers } from './RiskCards'
@@ -33,9 +31,14 @@ interface AddressResultsProps {
    * the cards have no button.
    */
   onUpdate?: (update: (current: AddressMetrics) => AddressMetrics) => void
+  /** The amenity radius selector, shown at the top of Daily life (address search only) */
+  radiusControl?: React.ReactNode
 }
 
 const NA = 'Data not available - refresh to update'
+
+/** Searched over the same distance whatever the amenity radius is (app/api/overpass) */
+const FIXED_RADIUS = { parking: 400, bank: 800, library: 1600, worship: 1600 } as const
 
 const EMPTY_PLACES: AmenityPlaces = {
   grocery: [],
@@ -431,29 +434,6 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
         </p>
       )
     }
-    case 'census': {
-      const data = metrics.censusData
-      if (!data?.available || !data.commune) {
-        return <p>{data?.message ?? 'Commune data unavailable for this location'}</p>
-      }
-
-      // Swiss commune snapshot (resolved from swissBOUNDARIES3D)
-      return (
-        <>
-          <p>
-            This address lies in the commune of <strong>{data.commune}</strong>
-            {data.canton ? <>, canton of <strong>{data.canton}</strong></> : null}
-            {data.bfsNumber ? <> (BFS commune number <strong>{data.bfsNumber}</strong>)</> : null}.
-          </p>
-          <p>
-            Commune-level statistics (population, median age, income) from the Swiss Federal
-            Statistical Office are coming soon.
-          </p>
-          <p>Source: Federal Office of Topography swisstopo (swissBOUNDARIES3D).</p>
-          <p>This is informational context only — it is not scored or factored into the overall liveability score.</p>
-        </>
-      )
-    }
     default:
       return undefined
   }
@@ -619,8 +599,10 @@ function CompositeScoreBanner({ metrics, radonOn }: { metrics: AddressMetrics; r
 }
 
 // Card grids, sized for the report's left column (~55% of the page from 1024px)
-const METRIC_GRID = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-3'
-const RISK_GRID = 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+// Folded sections (ReportLayout's group/section) use two columns: they show two
+// or four cards. In two columns, an odd last card fills its row.
+const METRIC_GRID = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-3 sm:group-data-[folded]/section:grid-cols-2 [&>:only-child]:col-span-full max-sm:[&>:last-child:nth-child(odd)]:col-span-full group-data-[folded]/section:[&>:last-child:nth-child(odd)]:col-span-full'
+const RISK_GRID = 'grid grid-cols-2 gap-3 [&>:last-child:nth-child(odd)]:col-span-full'
 
 // ─── report map layers ───────────────────────────────────────────────────────
 // The layers the card modals already draw, from the same data, for the report
@@ -653,14 +635,14 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
     parks: amenityLayer('Parks', 'green', places.park, radius, metrics, metrics.parkCount),
     transit: amenityLayer(metrics.transitCh?.available ? 'Stations' : 'Transit stops', 'transit', transitStationMarkers(metrics.transitCh) ?? places.transit, 800, metrics, metrics.transitCh?.available ? metrics.transitCh.stationCount : metrics.transitCount),
     walkability: amenityLayer('Walkable amenities', 'walkability', combinedWalkabilityPlaces(places).slice(0, 8), radius, metrics),
-    parking: amenityLayer('Parking', 'parking', places.parking, radius, metrics, metrics.parkingCount),
+    parking: amenityLayer('Parking', 'parking', places.parking, FIXED_RADIUS.parking, metrics, metrics.parkingCount),
     grocery: amenityLayer('Grocery stores', 'grocery', places.grocery, radius, metrics, metrics.groceryCount),
     dining: amenityLayer('Dining & cafes', 'dining', places.dining, radius, metrics, metrics.diningCount),
     schools: amenityLayer('Schools', 'school', places.school, radius, metrics, metrics.schoolCount),
     healthcare: amenityLayer('Healthcare', 'healthcare', places.healthcare, radius, metrics, metrics.healthcareCount),
-    libraries: amenityLayer('Libraries', 'library', places.library, radius, metrics, metrics.libraryCount),
-    banks: amenityLayer('Banks / ATMs', 'bank', places.bank, radius, metrics, metrics.bankCount),
-    worship: amenityLayer('Places of worship', 'worship', places.worship, radius, metrics, metrics.worshipCount),
+    libraries: amenityLayer('Libraries', 'library', places.library, FIXED_RADIUS.library, metrics, metrics.libraryCount),
+    banks: amenityLayer('Banks / ATMs', 'bank', places.bank, FIXED_RADIUS.bank, metrics, metrics.bankCount),
+    worship: amenityLayer('Places of worship', 'worship', places.worship, FIXED_RADIUS.worship, metrics, metrics.worshipCount),
   }
 
   if (metrics.aqi !== undefined) {
@@ -687,7 +669,7 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
       const item = ess[cat.key]
       return item ? [{ name: item.name ?? cat.label, distanceKm: item.distanceKm, lat: item.lat, lng: item.lng, category: cat.label }] : []
     })
-    if (markers.length) layers.essentials = { label: `Nearest essentials · ${markers.length}`, markers }
+    if (markers.length) layers.essentials = { label: `Nearest essentials · ${markers.length}`, markers, labelled: true }
   }
 
   const risks = metrics.risks
@@ -725,6 +707,8 @@ function swissLayers(metrics: AddressMetrics, center: { lat: number; lng: number
 // Exactly the cards that show a Good / Fair / Poor badge, with the score each
 // card is given; cards without data (whose score falls back to 0) are left out
 
+const SWISS_RATED_CARDS = ['safety', 'aqi', 'noise', 'sunlight', 'green', 'transit', 'walkability', 'parking', 'grocery', 'dining', 'school', 'healthcare', 'library', 'bank', 'worship']
+
 function swissRatings(metrics: AddressMetrics): RatedCard[] {
   const out: RatedCard[] = []
   const add = (cardId: string, label: string, hasData: boolean, score: number | null | undefined) => {
@@ -748,9 +732,38 @@ function swissRatings(metrics: AddressMetrics): RatedCard[] {
   return out
 }
 
+/**
+ * Cards the report must not fold away: rated Poor, without data (every other
+ * card with a badge), and polluted ground or radon that isn't clear.
+ */
+function swissPinned(metrics: AddressMetrics, rated: RatedCard[]): string[] {
+  const ok = new Set(rated.filter(r => !r.poor).map(r => r.cardId))
+  const out = SWISS_RATED_CARDS.filter(id => !ok.has(id))
+  const { contamination, radon } = metrics.risks ?? {}
+  if (contamination && (contamination.status !== 'ok' || contamination.sites.length > 0)) out.push('contamination')
+  // A failed amenity search arrives as 0 found with a neutral score of 50 (lib/overpass.ts); a real 0 scores 0
+  const amenities: [string, number | undefined, number | undefined][] = [
+    ['green', metrics.parkCount, metrics.greenScore],
+    ['grocery', metrics.groceryCount, metrics.groceryScore],
+    ['dining', metrics.diningCount, metrics.diningScore],
+    ['school', metrics.schoolCount, metrics.schoolScore],
+    ['healthcare', metrics.healthcareCount, metrics.healthcareScore],
+    ['parking', metrics.parkingCount, metrics.parkingScore],
+    ['library', metrics.libraryCount, metrics.libraryScore],
+    ['bank', metrics.bankCount, metrics.bankScore],
+    ['worship', metrics.worshipCount, metrics.worshipScore],
+  ]
+  for (const [id, count, score] of amenities) if (count === 0 && score === 50) out.push(id)
+  // Likewise the nearest essentials: a failed lookup finds none of them
+  const essentials = metrics.nearestEssentials
+  if (essentials && ESSENTIAL_CATEGORIES.every(c => !essentials[c.key])) out.push('essentials')
+  if (radon && (radon.status !== 'ok' || radon.band !== 'very_low')) out.push('radon')
+  return out
+}
+
 // ─── main component ──────────────────────────────────────────────────────────
 
-export default function AddressResults({ metrics, onUpdate }: AddressResultsProps) {
+export default function AddressResults({ metrics, onUpdate, radiusControl }: AddressResultsProps) {
   const radius = metrics.radius ?? 800
   const places = metrics.places ?? EMPTY_PLACES
   const location = metrics.location ?? { lat: 0, lng: 0, formattedAddress: metrics.address ?? '' }
@@ -762,18 +775,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
 
   const layers = useMemo(() => swissLayers(metrics, center, radonOn), [metrics, center, radonOn])
   const rated = useMemo(() => swissRatings(metrics), [metrics])
-
-  // Community Snapshot: the Swiss commune this address falls within
-  const communityData = metrics.censusData
-  const communityValue = communityData?.available && communityData.commune
-    ? `${communityData.commune}${communityData.canton ? ` (${communityData.canton})` : ''}`
-    : 'Commune data unavailable'
-  const communityDesc = communityData?.available && communityData.commune
-    ? [
-        communityData.bfsNumber ? `Commune (BFS no. ${communityData.bfsNumber})` : 'Commune',
-        'FSO statistics coming soon',
-      ].join(' · ')
-    : undefined
+  const pinned = useMemo(() => swissPinned(metrics, rated), [metrics, rated])
 
   const sections: ReportSection[] = [
     {
@@ -796,38 +798,22 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
               comparison={buildComparison('safety', metrics)}
             />
           </MapCard>
-          <MapCard key="community" id="community">
-            <InfoCard
-              label="Community Snapshot"
-              value={communityValue}
-              description={communityDesc}
-              source="Federal Office of Topography swisstopo"
-              metricKey="census"
-              icon={Users}
-              detail={buildDetail('census', metrics)}
-            />
-          </MapCard>
-          <MapCard key="worship" id="worship">
-            <MetricCard
-              label="Places of Worship"
-              value={fmtCount(metrics.worshipCount, 'found')}
-              score={metrics.worshipScore ?? 0}
-              description="Within 1.6km"
-              extra={nearestLabel(metrics.nearestWorship) && (
-                <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestWorship)}</p>
-              )}
-              source="OpenStreetMap (Overpass)"
-              metricKey="worship"
-              places={places?.worship}
-              center={center}
-              searchRadius={radius}
-              detail={buildDetail('worship', metrics)}
-              nearestEssentials={metrics.nearestEssentials}
-            />
-          </MapCard>
         </StaggerGrid>
       ),
     },
+    {
+      // No `primary`: the rent card fetches its own data, so only the card itself
+      // knows when it's unavailable, and unavailable cards are never folded away
+      id: 'cost',
+      content: (
+        <>
+          {/* Monthly Budget: household inputs live in HouseholdContext, never in metrics */}
+          <StaggerItem><MapCard id="budget"><MonthlyBudgetCard metrics={metrics} /></MapCard></StaggerItem>
+          <StaggerItem><MapCard id="rent"><RentCostCard center={center} /></MapCard></StaggerItem>
+        </>
+      ),
+    },
+    // No `primary`: hazards are never folded away.
     // Risks: address searches only — area results and older saved addresses have none
     ...(risks ? [{
       id: 'hazards' as const,
@@ -843,6 +829,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
     }] : []),
     {
       id: 'environment',
+      primary: ['aqi', 'noise'],
       content: (
         <>
           <StaggerGrid className={METRIC_GRID}>
@@ -920,15 +907,10 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
     },
     {
       id: 'daily',
+      primary: ['transit', 'walkability', 'grocery', 'school'],
       content: (
         <>
-          {metrics.nearestEssentials && (
-            <StaggerItem>
-              <MapCard id="essentials">
-                <NearestEssentials data={metrics.nearestEssentials} metrics={metrics} center={center} />
-              </MapCard>
-            </StaggerItem>
-          )}
+          {radiusControl && <StaggerItem>{radiusControl}</StaggerItem>}
           <StaggerGrid className={METRIC_GRID}>
             <MapCard key="transit" id="transit">
               <MetricCard
@@ -939,7 +921,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 score={metrics.transitScore ?? 0}
                 description={metrics.transitCh?.available && metrics.transitCh.nearest
                   ? `Nearest: ${metrics.transitCh.nearest.name} — ${formatStationDistance(metrics.transitCh.nearest.distanceM)}`
-                  : 'Bus stops & stations within 800m'}
+                  : 'Bus stops & stations, always within 800m'}
                 source={metrics.transitCh?.available
                   ? 'transport.opendata.ch / Swiss public transport'
                   : 'OpenStreetMap (Overpass)'}
@@ -968,24 +950,6 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 nearestEssentials={metrics.nearestEssentials}
               />
             </MapCard>
-            <MapCard key="parking" id="parking">
-              <MetricCard
-                label="Parking"
-                value={fmtCount(metrics.parkingCount, 'found')}
-                score={metrics.parkingScore ?? 0}
-                description="Within 400m"
-                extra={nearestLabel(metrics.nearestParking) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestParking)}</p>
-                )}
-                source="OpenStreetMap (Overpass)"
-                metricKey="parking"
-                places={places?.parking}
-                center={center}
-                searchRadius={radius}
-                detail={buildDetail('parking', metrics)}
-                nearestEssentials={metrics.nearestEssentials}
-              />
-            </MapCard>
             <MapCard key="grocery" id="grocery">
               <MetricCard
                 label="Grocery Access"
@@ -1002,25 +966,6 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 searchRadius={radius}
                 detail={buildDetail('grocery', metrics)}
                 comparison={buildComparison('grocery', metrics)}
-                nearestEssentials={metrics.nearestEssentials}
-              />
-            </MapCard>
-            <MapCard key="dining" id="dining">
-              <MetricCard
-                label="Dining & Cafes"
-                value={fmtCount(metrics.diningCount, 'spots')}
-                score={metrics.diningScore ?? 0}
-                description={`Restaurants & cafes within ${radius}m`}
-                extra={nearestLabel(metrics.nearestDining) && (
-                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestDining)}</p>
-                )}
-                source="OpenStreetMap (Overpass)"
-                metricKey="dining"
-                places={places?.dining}
-                center={center}
-                searchRadius={radius}
-                detail={buildDetail('dining', metrics)}
-                comparison={buildComparison('dining', metrics)}
                 nearestEssentials={metrics.nearestEssentials}
               />
             </MapCard>
@@ -1043,6 +988,25 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 nearestEssentials={metrics.nearestEssentials}
               />
             </MapCard>
+            <MapCard key="dining" id="dining">
+              <MetricCard
+                label="Dining & Cafes"
+                value={fmtCount(metrics.diningCount, 'spots')}
+                score={metrics.diningScore ?? 0}
+                description={`Restaurants & cafes within ${radius}m`}
+                extra={nearestLabel(metrics.nearestDining) && (
+                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestDining)}</p>
+                )}
+                source="OpenStreetMap (Overpass)"
+                metricKey="dining"
+                places={places?.dining}
+                center={center}
+                searchRadius={radius}
+                detail={buildDetail('dining', metrics)}
+                comparison={buildComparison('dining', metrics)}
+                nearestEssentials={metrics.nearestEssentials}
+              />
+            </MapCard>
             <MapCard key="healthcare" id="healthcare">
               <MetricCard
                 label="Healthcare Access"
@@ -1062,12 +1026,30 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 nearestEssentials={metrics.nearestEssentials}
               />
             </MapCard>
+            <MapCard key="parking" id="parking">
+              <MetricCard
+                label="Parking"
+                value={fmtCount(metrics.parkingCount, 'found')}
+                score={metrics.parkingScore ?? 0}
+                description="Always within 400m"
+                extra={nearestLabel(metrics.nearestParking) && (
+                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestParking)}</p>
+                )}
+                source="OpenStreetMap (Overpass)"
+                metricKey="parking"
+                places={places?.parking}
+                center={center}
+                searchRadius={FIXED_RADIUS.parking}
+                detail={buildDetail('parking', metrics)}
+                nearestEssentials={metrics.nearestEssentials}
+              />
+            </MapCard>
             <MapCard key="library" id="library">
               <MetricCard
                 label="Libraries"
                 value={fmtCount(metrics.libraryCount, 'libraries')}
                 score={metrics.libraryScore ?? 0}
-                description="Within 1.6km"
+                description="Always within 1.6km"
                 extra={nearestLabel(metrics.nearestLibrary) && (
                   <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestLibrary)}</p>
                 )}
@@ -1075,7 +1057,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 metricKey="library"
                 places={places?.library}
                 center={center}
-                searchRadius={radius}
+                searchRadius={FIXED_RADIUS.library}
                 detail={buildDetail('library', metrics)}
                 nearestEssentials={metrics.nearestEssentials}
               />
@@ -1085,7 +1067,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 label="Banks / ATMs"
                 value={fmtCount(metrics.bankCount, 'found')}
                 score={metrics.bankScore ?? 0}
-                description="Within 800m"
+                description="Always within 800m"
                 extra={nearestLabel(metrics.nearestBank) && (
                   <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestBank)}</p>
                 )}
@@ -1093,31 +1075,37 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
                 metricKey="bank"
                 places={places?.bank}
                 center={center}
-                searchRadius={radius}
+                searchRadius={FIXED_RADIUS.bank}
                 detail={buildDetail('bank', metrics)}
                 nearestEssentials={metrics.nearestEssentials}
               />
             </MapCard>
-          </StaggerGrid>
-          {/* Query the commune, not the street address. Searching Google News for
-              "Bahnhofstrasse 1, 8001 Zürich, Switzerland" matched almost nothing
-              local — the panel filled up with national corporate filings. The
-              commune is already resolved from the coordinate by /api/census. */}
-          <StaggerItem>
-            <MapCard id="news">
-              <LocalNews query={metrics.censusData?.commune ?? metrics.address ?? location.formattedAddress} />
+            <MapCard key="worship" id="worship">
+              <MetricCard
+                label="Places of Worship"
+                value={fmtCount(metrics.worshipCount, 'found')}
+                score={metrics.worshipScore ?? 0}
+                description="Always within 1.6km"
+                extra={nearestLabel(metrics.nearestWorship) && (
+                  <p style={{ color: '#a0a0a0' }} className="text-xs">{nearestLabel(metrics.nearestWorship)}</p>
+                )}
+                source="OpenStreetMap (Overpass)"
+                metricKey="worship"
+                places={places?.worship}
+                center={center}
+                searchRadius={FIXED_RADIUS.worship}
+                detail={buildDetail('worship', metrics)}
+                nearestEssentials={metrics.nearestEssentials}
+              />
             </MapCard>
-          </StaggerItem>
-        </>
-      ),
-    },
-    {
-      id: 'cost',
-      content: (
-        <>
-          {/* Monthly Budget: household inputs live in HouseholdContext, never in metrics */}
-          <StaggerItem><MapCard id="budget"><MonthlyBudgetCard metrics={metrics} /></MapCard></StaggerItem>
-          <StaggerItem><MapCard id="rent"><RentCostCard center={center} /></MapCard></StaggerItem>
+          </StaggerGrid>
+          {metrics.nearestEssentials && (
+            <StaggerItem>
+              <MapCard id="essentials">
+                <NearestEssentials data={metrics.nearestEssentials} metrics={metrics} center={center} />
+              </MapCard>
+            </StaggerItem>
+          )}
         </>
       ),
     },
@@ -1138,6 +1126,7 @@ export default function AddressResults({ metrics, onUpdate }: AddressResultsProp
       <ReportLayout
         top={<StaggerItem><CompositeScoreBanner metrics={metrics} radonOn={radonOn} /></StaggerItem>}
         rated={rated}
+        pinned={pinned}
         sections={sections}
         center={center}
         basemap="ch"
