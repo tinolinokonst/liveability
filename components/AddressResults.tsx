@@ -96,12 +96,13 @@ const AQI_INFO: Record<string, { quality: string; risk: string }> = {
   Hazardous: { quality: 'hazardous', risk: 'serious risk of health effects for the entire population' },
 }
 
-function placesParagraph(places: NearestAmenity[] | undefined, label: string, radiusMeters: number): React.ReactNode {
+// `total` is the full count: `places` only holds the nearest few
+function placesParagraph(places: NearestAmenity[] | undefined, total: number, label: string, radiusMeters: number): React.ReactNode {
   if (!places || places.length === 0) return null
   const radiusStr = radiusLabel(radiusMeters)
   const shown = places.slice(0, 5)
   const items = shown.map(p => `${p.name} (${formatDistance(p.distanceKm)})`).join(', ')
-  const more = places.length > 5 ? `, + ${places.length - 5} more within ${radiusStr}` : ''
+  const more = total > shown.length ? `, + ${total - shown.length} more within ${radiusStr}` : ''
   return <p>{label} within {radiusStr}: {items}{more}.</p>
 }
 
@@ -152,7 +153,7 @@ function amenityDetail(
   return (
     <>
       {summary}
-      {placesParagraph(places, placesLabel, radiusMeters)}
+      {placesParagraph(places, count, placesLabel, radiusMeters)}
     </>
   )
 }
@@ -262,7 +263,7 @@ export function buildDetail(metricKey: string, metrics: AddressMetrics): React.R
             This address has a walkability score of <strong>{metrics.walkabilityScore}/100</strong>. There {isAre(count)}{' '}
             <strong>{count} amenit{count === 1 ? 'y' : 'ies'}</strong> within an <strong>{radius}m</strong> walk{including}.
           </p>
-          {placesParagraph(combined, 'Nearby amenities', radius)}
+          {placesParagraph(combined, count, 'Nearby amenities', radius)}
         </>
       )
     }
