@@ -45,7 +45,7 @@
     "peoplePerSqMi": 45405,
     "upwardMobilityPercentile": 44.3,
     "gigabitHomesShare": 0.674,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "No Rating"
    },
@@ -105,7 +105,7 @@
     "peoplePerSqMi": 89972,
     "upwardMobilityPercentile": 40.8,
     "gigabitHomesShare": 0.474,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -165,7 +165,7 @@
     "peoplePerSqMi": 44023,
     "upwardMobilityPercentile": 47.3,
     "gigabitHomesShare": 0.803,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -224,7 +224,7 @@
     "peoplePerSqMi": 17984,
     "upwardMobilityPercentile": 39.5,
     "gigabitHomesShare": 0.699,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -282,7 +282,7 @@
     "peoplePerSqMi": 21724,
     "upwardMobilityPercentile": 41.3,
     "gigabitHomesShare": 0.699,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -342,7 +342,7 @@
     "peoplePerSqMi": 7260,
     "upwardMobilityPercentile": 36.5,
     "gigabitHomesShare": 0.699,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -402,7 +402,7 @@
     "peoplePerSqMi": 31029,
     "upwardMobilityPercentile": 44.8,
     "gigabitHomesShare": 0.627,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -462,7 +462,7 @@
     "peoplePerSqMi": 33024,
     "upwardMobilityPercentile": 50.3,
     "gigabitHomesShare": 0.627,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very High",
     "wildfireRating": "No Rating"
    },
@@ -522,7 +522,7 @@
     "peoplePerSqMi": 13966,
     "upwardMobilityPercentile": 41.9,
     "gigabitHomesShare": 0.896,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -582,7 +582,7 @@
     "peoplePerSqMi": 8055,
     "upwardMobilityPercentile": 45.6,
     "gigabitHomesShare": 0.509,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "Very Low"
    },
@@ -642,7 +642,7 @@
     "peoplePerSqMi": 8104,
     "upwardMobilityPercentile": 49.7,
     "gigabitHomesShare": 0.509,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very High",
     "wildfireRating": "No Rating"
    },
@@ -702,7 +702,7 @@
     "peoplePerSqMi": 7317,
     "upwardMobilityPercentile": 33.7,
     "gigabitHomesShare": 0.509,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very High",
     "wildfireRating": "No Rating"
    },
@@ -762,7 +762,7 @@
     "peoplePerSqMi": 64357,
     "upwardMobilityPercentile": 35.7,
     "gigabitHomesShare": 0.86,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -822,7 +822,7 @@
     "peoplePerSqMi": 15620,
     "upwardMobilityPercentile": 39.9,
     "gigabitHomesShare": 0.86,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -882,7 +882,7 @@
     "peoplePerSqMi": 25116,
     "upwardMobilityPercentile": 32.2,
     "gigabitHomesShare": 0.761,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "Very Low"
    },
@@ -942,7 +942,7 @@
     "peoplePerSqMi": 30108,
     "upwardMobilityPercentile": 38.2,
     "gigabitHomesShare": 0.89,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "No Rating"
    },
@@ -1001,7 +1001,7 @@
     "peoplePerSqMi": 17954,
     "upwardMobilityPercentile": 40.9,
     "gigabitHomesShare": 0.761,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "No Rating"
    },
@@ -1061,7 +1061,7 @@
     "peoplePerSqMi": 13024,
     "upwardMobilityPercentile": 44.6,
     "gigabitHomesShare": 0.797,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "Very Low"
    },
@@ -1121,7 +1121,7 @@
     "peoplePerSqMi": 32652,
     "upwardMobilityPercentile": 40.2,
     "gigabitHomesShare": 0.797,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "Very Low"
    },
@@ -1181,7 +1181,7 @@
     "peoplePerSqMi": 35386,
     "upwardMobilityPercentile": 51.5,
     "gigabitHomesShare": 0.969,
-    "floodZone": "X",
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Very Low",
     "wildfireRating": "Very Low"
    },
@@ -1238,7 +1238,7 @@
     "peoplePerSqMi": 7206,
     "upwardMobilityPercentile": 42.7,
     "gigabitHomesShare": 0.789,
-    "floodZone": null,
+    "floodZone": "X (moderate risk)",
     "naturalHazardRating": "Relatively Moderate",
     "wildfireRating": "Very Low"
    },
@@ -1295,7 +1295,7 @@
     "peoplePerSqMi": 4264,
     "upwardMobilityPercentile": 40.4,
     "gigabitHomesShare": 0.915,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -1352,7 +1352,7 @@
     "peoplePerSqMi": 14113,
     "upwardMobilityPercentile": null,
     "gigabitHomesShare": 0.933,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Moderate",
     "wildfireRating": "Very Low"
    },
@@ -1412,7 +1412,7 @@
     "peoplePerSqMi": 18798,
     "upwardMobilityPercentile": 36.8,
     "gigabitHomesShare": 0.84,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Moderate",
     "wildfireRating": "No Rating"
    },
@@ -1470,7 +1470,7 @@
     "peoplePerSqMi": 3200,
     "upwardMobilityPercentile": 50.5,
     "gigabitHomesShare": 0.9,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "Very Low"
    },
@@ -1527,7 +1527,7 @@
     "peoplePerSqMi": 7320,
     "upwardMobilityPercentile": 45.5,
     "gigabitHomesShare": 0.906,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Low",
     "wildfireRating": "No Rating"
    },
@@ -1587,7 +1587,7 @@
     "peoplePerSqMi": 21202,
     "upwardMobilityPercentile": 42.9,
     "gigabitHomesShare": 0.837,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively Moderate",
     "wildfireRating": "No Rating"
    },
@@ -1646,7 +1646,7 @@
     "peoplePerSqMi": 12267,
     "upwardMobilityPercentile": 40.3,
     "gigabitHomesShare": 0.829,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -1703,7 +1703,7 @@
     "peoplePerSqMi": 6515,
     "upwardMobilityPercentile": 37.8,
     "gigabitHomesShare": 0.68,
-    "floodZone": null,
+    "floodZone": "X (moderate risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },
@@ -1760,7 +1760,7 @@
     "peoplePerSqMi": 4682,
     "upwardMobilityPercentile": null,
     "gigabitHomesShare": 0.946,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "Very Low"
    },
@@ -1817,7 +1817,7 @@
     "peoplePerSqMi": 9665,
     "upwardMobilityPercentile": 35.6,
     "gigabitHomesShare": 0.957,
-    "floodZone": null,
+    "floodZone": "X (minimal risk)",
     "naturalHazardRating": "Relatively High",
     "wildfireRating": "No Rating"
    },

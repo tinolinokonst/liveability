@@ -150,7 +150,7 @@ async function build(area: (typeof AREAS)[number]) {
       peoplePerSqMi: community.densityPerSqMi,
       upwardMobilityPercentile: community.mobility?.p25 ?? null,
       gigabitHomesShare: broadband.figures ? broadband.figures.wired1000 : null,
-      floodZone: risks.flood.status === 'ok' ? risks.flood.zone : null,
+      floodZone: risks.flood.status === 'ok' ? `${risks.flood.zone} (${(risks.flood.risk ?? 'unknown').replace('_', ' ')} risk)` : null,
       naturalHazardRating: risks.nri.tract?.rating ?? null,
       wildfireRating: risks.wildfire.tract?.rating ?? null,
     },
