@@ -19,6 +19,41 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* The type and fields of /start and /auth (components/onboarding), for every
+   other page */
+@layer components {
+  .page-title {
+    @apply text-white font-black;
+    font-size: clamp(32px, 3.7vw, 54px);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .page-lead {
+    @apply text-muted;
+    font-size: 17px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .section-title {
+    @apply text-white font-black text-xl;
+    letter-spacing: -0.02em;
+  }
+  .field-input {
+    @apply rounded-xl text-base text-white outline-none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field-input::placeholder {
+    color: #a0a0a0;
+  }
+  /* !important: most fields set their border inline */
+  .field-input:focus,
+  .field-input:focus-within {
+    border-color: theme('colors.accent') !important;
+    box-shadow: 0 0 0 5px #f9731624;
+  }
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;

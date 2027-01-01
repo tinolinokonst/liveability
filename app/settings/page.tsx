@@ -163,8 +163,8 @@ export default function SettingsPage() {
       <AppHeader currentPage="settings" />
 
       <div className="max-w-4xl mx-auto px-6 py-10">
-        <h1 className="text-2xl font-black text-white mb-1">Account Settings</h1>
-        <p className="text-sm mb-8" style={{ color: '#a0a0a0' }}>Manage your account details and security</p>
+        <h1 className="page-title mb-3">Account Settings</h1>
+        <p className="page-lead mb-8">Manage your account details and security</p>
 
         {/* Mobile tabs */}
         <div className="flex gap-1 mb-6 sm:hidden">
@@ -243,7 +243,7 @@ export default function SettingsPage() {
     if (activeSection === 'profile') {
       return (
         <div className="rounded-2xl p-6" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-          <h2 className="text-white font-bold mb-5">Profile</h2>
+          <h2 className="section-title mb-5">Profile</h2>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium" style={{ color: '#a0a0a0' }}>Email address</label>
             <div
@@ -265,7 +265,7 @@ export default function SettingsPage() {
         <div className="flex flex-col gap-5">
           {/* Change Email */}
           <div className="rounded-2xl p-6" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-            <h2 className="text-white font-bold mb-1">Change Email</h2>
+            <h2 className="section-title mb-1">Change Email</h2>
             <p className="text-xs mb-5" style={{ color: '#a0a0a0' }}>
               Current: <span className="text-white">{userEmail}</span>
             </p>
@@ -278,7 +278,7 @@ export default function SettingsPage() {
                   onChange={e => setNewEmail(e.target.value)}
                   placeholder="new@example.com"
                   required
-                  className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
+                  className="field-input px-4 py-3"
                   style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
                 />
               </div>
@@ -298,7 +298,7 @@ export default function SettingsPage() {
 
           {/* Change Password */}
           <div className="rounded-2xl p-6" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-            <h2 className="text-white font-bold mb-5">Change Password</h2>
+            <h2 className="section-title mb-5">Change Password</h2>
             <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
               {[
                 { label: 'Current password', value: currentPassword, setter: setCurrentPassword, placeholder: '' },
@@ -313,7 +313,7 @@ export default function SettingsPage() {
                     onChange={e => field.setter(e.target.value)}
                     placeholder={field.placeholder}
                     required
-                    className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
+                    className="field-input px-4 py-3"
                     style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
                   />
                 </div>
@@ -340,7 +340,7 @@ export default function SettingsPage() {
         <div className="rounded-2xl p-6" style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}>
           <div className="flex items-center gap-2 mb-2">
             <LogOut size={14} style={{ color: ACCENT }} />
-            <h2 className="font-bold text-white">Sign Out</h2>
+            <h2 className="section-title">Sign Out</h2>
           </div>
           <p className="text-sm mb-6" style={{ color: '#a0a0a0' }}>
             You&apos;re signed in as <span className="text-white">{userEmail}</span>.
@@ -365,7 +365,7 @@ export default function SettingsPage() {
       >
         <div className="flex items-center gap-2 mb-2">
           <Trash2 size={14} style={{ color: POOR_TEXT }} />
-          <h2 className="font-bold" style={{ color: POOR_TEXT }}>Delete Account</h2>
+          <h2 className="section-title !text-poor">Delete Account</h2>
         </div>
         <p className="text-sm mb-1" style={{ color: '#a0a0a0' }}>
           <strong className="text-white">Permanently remove your account</strong>
@@ -384,7 +384,7 @@ export default function SettingsPage() {
               value={deleteConfirm}
               onChange={e => setDeleteConfirm(e.target.value)}
               placeholder="DELETE"
-              className="px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-[#ef4444]"
+              className="field-input px-4 py-3"
               style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
             />
           </div>

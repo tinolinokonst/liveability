@@ -14,7 +14,6 @@ import BackgroundDecor from '@/components/BackgroundDecor'
 import Reveal from '@/components/Reveal'
 import MotionLink from '@/components/MotionLink'
 import { capture } from '@/lib/analytics'
-import UsLiveBanner from '@/components/UsLiveBanner'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
 import { useFeatureFlags, useStartHref } from '@/components/FeatureFlags'
 import { METRIC_COPY } from '@/lib/metricCopy'
@@ -58,11 +57,6 @@ export default function HomePage() {
     <div style={{ backgroundColor: '#0f0f0f', minHeight: '100vh' }} className="relative">
       <BackgroundDecor />
       <SiteHeader />
-
-      {/* US visitors only, while US coverage is on; renders nothing otherwise */}
-      <div className="max-w-5xl mx-auto px-6 pt-6 empty:hidden">
-        <UsLiveBanner className="max-w-2xl" />
-      </div>
 
       {/* Hero */}
       <section className="max-w-5xl mx-auto px-6 pt-12 sm:pt-20 pb-20 sm:pb-32">

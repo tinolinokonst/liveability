@@ -220,7 +220,7 @@ export function HouseholdForm({ onEdit, currency = 'CHF' }: { onEdit?: () => voi
         <span className="text-note" style={{ color: '#a0a0a0' }}>Gross annual household income</span>
         {/* Blocked from session replay outright (not just masked), so not even
             the number of digits typed is recorded */}
-        <div className={`flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-accent ${SENSITIVE_BLOCK}`} style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
+        <div className={`flex items-center field-input px-3 ${SENSITIVE_BLOCK}`} style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}>
           <span className="text-sm shrink-0" style={{ color: '#a0a0a0' }}>{currency === 'USD' ? '$' : 'CHF'}</span>
           <input
             type="text"

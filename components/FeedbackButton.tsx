@@ -100,7 +100,7 @@ export default function FeedbackButton({ userId, page }: Props) {
                 placeholder="Something broken, missing, or confusing? Tell us."
                 rows={4}
                 disabled={status === 'sending'}
-                className="w-full px-3 py-2.5 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent resize-none disabled:opacity-50"
+                className="field-input w-full px-3 py-2.5 resize-none disabled:opacity-50"
                 style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
               />
               {status === 'error' && (

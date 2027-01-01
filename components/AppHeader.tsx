@@ -52,10 +52,10 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
         <Link href="/" className="font-black text-white text-lg tracking-tight">
           Liveability
         </Link>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-5 whitespace-nowrap">
           <Link
             href="/how-it-works"
-            className="text-xs font-medium transition-colors hidden sm:block"
+            className="text-sm font-medium transition-colors hidden sm:block"
             style={{ color: '#a0a0a0' }}
           >
             How It Works
@@ -63,7 +63,7 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
           {currentPage !== 'dashboard' && (
             <Link
               href="/dashboard"
-              className="text-xs font-medium transition-colors"
+              className="text-sm font-medium transition-colors"
               style={{ color: '#a0a0a0' }}
             >
               Dashboard
@@ -72,7 +72,7 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
           {showCompare && (
             <Link
               href="/compare"
-              className="text-xs font-medium transition-colors hover:text-white"
+              className="text-sm font-medium transition-colors hover:text-white"
               style={{ color: currentPage === 'compare' ? ACCENT : '#a0a0a0' }}
               aria-current={currentPage === 'compare' ? 'page' : undefined}
             >
@@ -81,10 +81,10 @@ export default function AppHeader({ currentPage, guest = false, next = '/dashboa
           )}
           {guest && (
             <>
-              <Link href={`/auth?next=${back}`} className="text-xs font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
+              <Link href={`/auth?next=${back}`} className="text-sm font-medium transition-colors hover:text-white" style={{ color: '#a0a0a0' }}>
                 Log in
               </Link>
-              <Link href={`/auth?mode=signup&next=${back}`} className="text-xs font-semibold px-3 py-1.5 rounded-lg text-on-accent" style={{ backgroundColor: ACCENT }}>
+              <Link href={`/auth?mode=signup&next=${back}`} className="text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg text-on-accent transition-opacity hover:opacity-90" style={{ backgroundColor: ACCENT }}>
                 Sign up
               </Link>
             </>

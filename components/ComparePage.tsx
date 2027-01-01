@@ -484,7 +484,7 @@ function GuestCompare() {
   return (
     <div className="flex flex-col gap-5 max-w-xl">
       <div>
-        <h2 className="text-white font-bold">Compare addresses side by side</h2>
+        <h2 className="section-title">Compare addresses side by side</h2>
         <p className="text-sm mt-1 leading-relaxed" style={{ color: '#a0a0a0' }}>
           Save the addresses you&apos;re considering, then put two to four of them next to each other: safety, hazards,
           environment and daily life, metric by metric. Free with an account.
@@ -522,7 +522,7 @@ export default function ComparePage() {
             <Link href="/dashboard?tab=saved" className="text-xs mb-2 flex items-center gap-1 w-fit" style={{ color: '#a0a0a0' }}>
               <ArrowLeft size={14} /> Back to saved addresses
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">Compare</h1>
+            <h1 className="page-title">Compare</h1>
           </div>
           {userId === undefined ? (
             <p className="text-sm" style={{ color: '#a0a0a0' }}>Loading…</p>

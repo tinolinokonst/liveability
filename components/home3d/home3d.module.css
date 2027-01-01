@@ -200,12 +200,6 @@
   font-weight: 600;
   margin-bottom: 20px;
 }
-.banner {
-  margin-bottom: 24px;
-}
-.banner:empty {
-  display: none;
-}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -359,7 +353,6 @@
   .panel > p { font-size: 15px; line-height: 1.5; }
   .panel > .cover { font-size: 13px; margin-bottom: 10px; }
   .pill { margin-bottom: 14px; }
-  .banner { margin-bottom: 16px; }
   .cta { margin-top: 20px; gap: 10px; }
   .cta a { padding: 13px 22px; }
   .panel dl { margin-top: 14px; }
@@ -386,7 +379,6 @@
   .section:last-child { height: 130vh; margin-top: -39vh; scroll-margin-top: -15vh; }
   .pin { padding-top: 66px; padding-bottom: 12px; }
   .pill { margin-bottom: 12px; }
-  .banner { display: none; }
   .panel h1 { font-size: 48px; margin-bottom: 12px; }
   .panel h2 { font-size: 26px; margin-bottom: 8px; }
   .panel > p { font-size: 14px; line-height: 1.5; }

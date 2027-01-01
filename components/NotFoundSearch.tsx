@@ -42,7 +42,7 @@ export default function NotFoundSearch() {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className={`h-12 min-w-0 rounded-xl border bg-[#1a1a1a] px-4 text-base text-white outline-none placeholder:text-muted focus:ring-2 focus:ring-accent sm:flex-1 ${invalid ? 'border-poor' : 'border-[#2a2a2a]'} ${SENSITIVE_TEXT}`}
+          className={`field-input h-12 min-w-0 border bg-[#1a1a1a] px-4 sm:flex-1 ${invalid ? 'border-poor' : 'border-[#2a2a2a]'} ${SENSITIVE_TEXT}`}
         />
         <button type="submit" className="h-12 rounded-xl bg-accent px-6 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90">
           Check address

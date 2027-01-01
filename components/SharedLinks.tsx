@@ -50,7 +50,7 @@ export default function SharedLinks() {
 
   return (
     <section className="mt-10">
-      <h2 className="text-white font-bold mb-1">Shared links</h2>
+      <h2 className="section-title mb-1">Shared links</h2>
       <p style={{ color: MUTED }} className="text-xs mb-4">
         Anyone with one of these links can open its report. Links expire 12 months after you
         create them; delete one to stop it working now.

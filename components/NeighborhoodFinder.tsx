@@ -490,7 +490,7 @@ export default function NeighborhoodFinder({ userId, initialNeighborhoodName, on
           onFocus={() => { if (searchQuery) setShowDropdown(true) }}
           onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
           placeholder="Jump to an area..."
-          className="w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent"
+          className="field-input w-full px-4 py-3"
           style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
         />
         {showDropdown && searchMatches.length > 0 && (

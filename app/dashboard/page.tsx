@@ -11,10 +11,9 @@ import SavedAddresses from '@/components/SavedAddresses'
 import AiMatch from '@/components/AiMatch'
 import AppHeader from '@/components/AppHeader'
 import FeedbackButton from '@/components/FeedbackButton'
-import UsLiveBanner from '@/components/UsLiveBanner'
 import UsAreaFinder from '@/components/UsAreaFinder'
 import { useVisitorCountry } from '@/components/VisitorCountry'
-import CoverageNote, { AddressKind } from '@/components/CoverageNote'
+import CoverageNote from '@/components/CoverageNote'
 import { HouseholdProvider } from '@/components/HouseholdContext'
 import { useFeatureFlags } from '@/components/FeatureFlags'
 import { AddressMetrics, AiMatchListingsState } from '@/lib/types'
@@ -190,21 +189,18 @@ function Dashboard() {
     <div className="min-h-screen" style={{ backgroundColor: '#0f0f0f' }}>
       <AppHeader currentPage="dashboard" guest={!userId} />
 
-      <div className={`${APP_WIDTH} mx-auto px-6 ${compact ? 'pt-4' : 'pt-8'} pb-24 sm:pb-8`}>
+      <div className={`${APP_WIDTH} mx-auto px-6 ${compact ? 'pt-4' : 'pt-10 sm:pt-16'} pb-24 sm:pb-8`}>
         {/* Page title */}
-        {/* Heading, banner and tab bar are centred on the page */}
+        {/* Heading and tab bar are centred on the page */}
         {compact ? <h1 className="sr-only">Address report</h1> : <div className="mb-8 text-center">
-          <h1 className="text-2xl sm:text-3xl font-black text-white mb-2">Find your next home base</h1>
-          <p style={{ color: '#a0a0a0' }} className="text-sm">
+          <h1 className="page-title mb-3">Find your next home base</h1>
+          <p className="page-lead">
             Search any address or explore area rankings
           </p>
-          <p className="text-xs font-semibold mt-1" style={{ color: ACCENT }}>
+          <p className="text-sm font-semibold mt-2" style={{ color: ACCENT }}>
             <CoverageNote />
           </p>
         </div>}
-
-        {/* US visitors only, while US coverage is on; renders nothing otherwise */}
-        {!compact && <UsLiveBanner className="mb-8 max-w-2xl mx-auto" />}
 
         {/* Tabs */}
         <div
@@ -244,15 +240,9 @@ function Dashboard() {
         <ViewSwap viewKey={tab} depth={TAB_ORDER.indexOf(tab)} direction={navDir}>
         {tab === 'search' && (
           <div className="flex flex-col">
-            {/* Search panel */}
-            {/* On phones a report uses the full width, without the panel around it */}
-            <div className={`sm:rounded-2xl sm:p-6 sm:border sm:border-[#2a2a2a] sm:bg-[#1a1a1a] ${compact ? '' : 'rounded-2xl p-4 border border-[#2a2a2a] bg-[#1a1a1a]'}`}>
-              {!compact && <>
-                <h2 className="text-white font-bold mb-1">Search an address</h2>
-                <p style={{ color: '#a0a0a0' }} className="text-xs mb-6">
-                  Enter any <AddressKind /> to get real air quality and amenity scores
-                </p>
-              </>}
+            {/* The search stands alone, like /start's. A report gets a panel
+                around it, except on phones, where it uses the full width */}
+            <div className={compact ? 'max-sm:[--report-surface:rgba(15,15,15,0.92)] sm:rounded-2xl sm:p-6 sm:border sm:border-[#2a2a2a] sm:bg-[#1a1a1a]' : 'w-full max-w-2xl mx-auto'}>
               <AddressSearch
                 onAdd={addToCompare}
                 compareCount={compared.length}
@@ -274,7 +264,7 @@ function Dashboard() {
               >
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h2 className="text-white font-bold mb-1">
+                    <h2 className="section-title mb-1">
                       Comparison{' '}
                       <span style={{ color: '#a0a0a0' }} className="font-normal text-sm">
                         ({compared.length}/3)
@@ -308,7 +298,7 @@ function Dashboard() {
             {!targetNeighborhood && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-                  <h2 className="text-white font-bold">Areas</h2>
+                  <h2 className="section-title">Areas</h2>
                   {us && (
                     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }} role="radiogroup" aria-label="Country">
                       {([['CH', 'Switzerland'], ['US', 'United States']] as const).map(([c, label]) => (
@@ -357,7 +347,7 @@ function Dashboard() {
             className="rounded-2xl p-4 sm:p-6"
             style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
           >
-            <h2 className="text-white font-bold mb-1">Saved Addresses</h2>
+            <h2 className="section-title mb-1">Saved Addresses</h2>
             <p style={{ color: '#a0a0a0' }} className="text-xs mb-6">
               Addresses you&apos;ve saved, with their last-fetched metrics
             </p>
@@ -418,7 +408,7 @@ function GuestFeaturePanel({ feature, next }: { feature: 'ai_match' | 'saved_tab
           <copy.icon size={17} />
         </span>
         <div>
-          <h2 className="text-white font-bold">{feature === 'ai_match' ? 'Describe your ideal area' : 'Nothing saved yet'}</h2>
+          <h2 className="section-title">{feature === 'ai_match' ? 'Describe your ideal area' : 'Nothing saved yet'}</h2>
           <p className="text-sm mt-1 leading-relaxed" style={{ color: '#a0a0a0' }}>{copy.body}</p>
         </div>
       </div>

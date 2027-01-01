@@ -181,7 +181,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
               <select
                 value={stateAbbr}
                 onChange={e => chooseState(e.target.value)}
-                className="h-12 px-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent"
+                className="field-input h-12 px-3"
                 style={{ ...fieldStyle, color: stateAbbr ? 'white' : '#a0a0a0' }}
               >
                 <option value="">Choose a state</option>
@@ -194,7 +194,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                 2. Area{state ? ` in ${state.name}` : ''}
               </label>
               <div className="relative">
-                <div className="flex items-center rounded-xl px-3 focus-within:ring-2 focus-within:ring-accent" style={{ ...fieldStyle, opacity: state ? 1 : 0.5 }}>
+                <div className="flex items-center field-input px-3" style={{ ...fieldStyle, opacity: state ? 1 : 0.5 }}>
                   <Search size={15} className="shrink-0" style={{ color: MUTED }} />
                   <input
                     ref={inputRef}
@@ -213,7 +213,7 @@ export default function UsAreaFinder({ userId }: { userId: string | null }) {
                     onBlur={() => setTimeout(() => setOpen(false), 120)}
                     onKeyDown={onKeyDown}
                     placeholder={state ? 'City, town, neighborhood or ZIP code' : 'Choose a state first'}
-                    className="flex-1 min-w-0 bg-transparent px-2 h-12 text-base sm:text-sm text-white outline-none placeholder-muted disabled:cursor-not-allowed"
+                    className="flex-1 min-w-0 bg-transparent px-2 h-12 text-base text-white outline-none placeholder-muted disabled:cursor-not-allowed"
                   />
                 </div>
 

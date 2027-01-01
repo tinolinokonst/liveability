@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useId, useRef, useCallback } from 'react'
-import { ArrowLeft, HardHat, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, HardHat, Plus, Search, X } from 'lucide-react'
 import { geocodeAddress } from '@/lib/geocoding'
 import { isValidAddress } from '@/lib/addressInput'
 import { takeReportPreload } from '@/lib/reportPreload'
@@ -25,7 +25,8 @@ import MoreMenu, { type MoreAction } from './MoreMenu'
 import ResultsHeader, { CommuneLine } from './ResultsHeader'
 import SaveHeart, { useSavedState } from './SaveHeart'
 import ShareButton from './ShareButton'
-import { ACCENT, ON_ACCENT, POOR_TEXT } from '@/lib/colors'
+import styles from './onboarding/onboarding.module.css'
+import { ACCENT, ON_ACCENT, POOR, POOR_TEXT } from '@/lib/colors'
 
 interface AddressSearchProps {
   onAdd?: (metrics: AddressMetrics) => void
@@ -81,7 +82,7 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
   }, [editing])
 
   const autocompleteSelectedRef = useRef(false)
-  const placeholder = flags.us ? 'e.g. Bahnhofstrasse 1, Zürich or 350 5th Ave, New York' : 'e.g. Bahnhofstrasse 1, Zürich'
+  const examples = ['Bahnhofstrasse 1, Zürich', ...(flags.us ? ['350 5th Ave, New York'] : [])]
 
   // Address suggestions (Google Places, New). `typed` is what the person
   // typed, as opposed to `query`, which a pick or a resumed search also sets:
@@ -402,71 +403,77 @@ export default function AddressSearch({ onAdd, compareCount = 0, userId, initial
           </>}
         />
       )}
-      {/* Phones: full-width input, then the button row beneath it. Side by side
-          at 375px left the input too narrow to show more than a few words. */}
+      {/* The same field as /start, with the button inside it */}
       {(!compact || editing) && <form onSubmit={handleSearch} className="flex flex-wrap sm:flex-nowrap gap-3 items-start">
         <div className="basis-full sm:basis-auto sm:flex-1 min-w-0 flex flex-col gap-1">
-          <div className="relative">
-            <input
-              ref={inputRef}
-              type="text"
-              role="combobox"
-              aria-expanded={showList}
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={showList && active >= 0 ? `${listId}-opt-${active}` : undefined}
-              aria-label="Address"
-              value={query}
-              onChange={e => {
-                setQuery(e.target.value)
-                setTyped(e.target.value)
-                setOpen(true)
-                setValidationError(false)
-                autocompleteSelectedRef.current = false
-              }}
-              onFocus={() => setOpen(true)}
-              onBlur={() => setTimeout(() => setOpen(false), 120)}
-              onKeyDown={e => {
-                if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i + 1) % suggestions.length) }
-                else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i <= 0 ? suggestions.length - 1 : i - 1)) }
-                else if (e.key === 'Escape') setOpen(false)
-                // Enter on a highlighted suggestion picks it; with none
-                // highlighted it submits the form with the typed text
-                else if (e.key === 'Enter' && showList && suggestions[active]) { e.preventDefault(); pickSuggestion(suggestions[active]) }
-              }}
-              placeholder={placeholder}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent transition-all"
-              style={{ backgroundColor: '#1a1a1a', border: `1px solid ${validationError ? '#ef4444' : '#2a2a2a'}` }}
-            />
+          <div className={styles.fieldWrap}>
+            <div className={styles.field} style={validationError ? { borderColor: POOR } : undefined}>
+              <input
+                ref={inputRef}
+                type="text"
+                role="combobox"
+                aria-expanded={showList}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={showList && active >= 0 ? `${listId}-opt-${active}` : undefined}
+                aria-label="Address"
+                aria-invalid={validationError || undefined}
+                value={query}
+                onChange={e => {
+                  setQuery(e.target.value)
+                  setTyped(e.target.value)
+                  setOpen(true)
+                  setValidationError(false)
+                  autocompleteSelectedRef.current = false
+                }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => setTimeout(() => setOpen(false), 120)}
+                onKeyDown={e => {
+                  if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i + 1) % suggestions.length) }
+                  else if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setOpen(true); setActive(i => (i <= 0 ? suggestions.length - 1 : i - 1)) }
+                  else if (e.key === 'Escape') setOpen(false)
+                  // Enter on a highlighted suggestion picks it; with none
+                  // highlighted it submits the form with the typed text
+                  else if (e.key === 'Enter' && showList && suggestions[active]) { e.preventDefault(); pickSuggestion(suggestions[active]) }
+                }}
+                placeholder="Street, number and city"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                className="text-white placeholder-[#a0a0a0]"
+              />
+              <button type="submit" className={styles.go} disabled={loading} aria-label={loading ? 'Searching' : 'Search'}>
+                {loading ? <span className={styles.spin} /> : <ArrowRight size={24} />}
+              </button>
+            </div>
             <SuggestionList id={listId} show={showList} suggestions={suggestions} active={active} onPick={pickSuggestion} onHover={setActive} />
           </div>
           {validationError && (
-            <p className="text-xs px-1" style={{ color: POOR_TEXT }}>
+            <p className="text-sm px-1 mt-1" role="alert" style={{ color: POOR_TEXT }}>
               Please enter a full street address (e.g. Bahnhofstrasse 1, 8001 Zürich{flags.us ? ' or 350 5th Ave, New York, NY' : ''})
             </p>
           )}
+          {!compact && (
+            <div className={`${styles.examples} !mt-3`}>
+              Try {examples.map(a => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => {
+                    setQuery(a)
+                    setTyped('')
+                    setValidationError(false)
+                    autocompleteSelectedRef.current = false
+                    inputRef.current?.focus()
+                  }}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <button
-          type="submit"
-          disabled={loading}
-          onClick={(e) => {
-            if (!autocompleteSelectedRef.current && !isValidAddress(query, flags.us)) {
-              e.preventDefault()
-              failValidation()
-            }
-          }}
-          className="flex-1 sm:flex-none px-5 py-3 rounded-xl font-semibold text-sm text-on-accent transition-all disabled:cursor-not-allowed"
-          style={{
-            backgroundColor: ACCENT,
-            opacity: loading ? 0.5 : (!isValidAddress(query, flags.us) && !autocompleteSelectedRef.current ? 0.8 : 1),
-          }}
-        >
-          {loading ? 'Searching...' : 'Search'}
-        </button>
         {!compact && compareCount > 0 && compareBadge}
       </form>}
 

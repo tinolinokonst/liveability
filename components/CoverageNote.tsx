@@ -22,9 +22,3 @@ export function BrowseKind() {
     </>
   )
 }
-
-/** "Swiss address" / "Swiss or US address" for inline copy */
-export function AddressKind() {
-  const { us } = useFeatureFlags()
-  return <>{us ? 'Swiss or US address' : 'Swiss address'}</>
-}

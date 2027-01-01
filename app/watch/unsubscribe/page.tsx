@@ -30,7 +30,7 @@ function Unsubscribe() {
 
   return (
     <div className="max-w-md mx-auto px-6 py-16 flex flex-col gap-5">
-      <h1 className="text-2xl font-bold text-white">Construction watch</h1>
+      <h1 className="page-title">Construction watch</h1>
       {status === 'done' ? (
         <p style={{ color: '#a0a0a0' }}>
           Done — you won&apos;t get emails about building permits near{' '}

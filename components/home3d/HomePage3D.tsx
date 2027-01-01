@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import CoverageNote, { BrowseKind } from '@/components/CoverageNote'
-import UsLiveBanner from '@/components/UsLiveBanner'
 import type { HomeStop } from '@/lib/analytics'
 import { usEnabled } from '@/lib/flags'
 import { METRIC_COPY } from '@/lib/metricCopy'
@@ -36,8 +35,6 @@ export default function HomePage3D() {
     <Home3DShell>
       <div>
         <Stop id="start" hero>
-          {/* US visitors only, while US coverage is on; renders nothing otherwise */}
-          <div className={styles.banner}><UsLiveBanner /></div>
           <div className={styles.pill}>Free to use</div>
           <h1>Find where<br />to live.</h1>
           <p className={styles.cover}><CoverageNote /></p>

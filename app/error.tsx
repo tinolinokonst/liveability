@@ -8,8 +8,8 @@ export default function ErrorPage({ retry }: { error: unknown; retry: () => void
   return (
     <div className="mx-auto flex max-w-xl flex-col px-6 pb-20 pt-5">
       <Link href="/" className="self-start py-2 text-lg font-black tracking-tight text-white">Liveability</Link>
-      <h1 className="mt-16 text-3xl font-black tracking-tight text-white sm:mt-24 sm:text-4xl">Something went wrong</h1>
-      <p className="mb-8 mt-3 text-base leading-relaxed text-muted">
+      <h1 className="page-title mt-16 sm:mt-24">Something went wrong</h1>
+      <p className="page-lead mb-8 mt-3">
         This page couldn&apos;t load. Trying again often fixes it.
       </p>
       <div className="flex flex-col gap-3 sm:flex-row">

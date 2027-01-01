@@ -19,16 +19,15 @@ export default function CookiePolicyPage() {
     <>
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <h1 className="text-3xl font-bold tracking-tight text-white">Cookie Policy</h1>
-        <p className="mt-2 text-sm text-muted">Last updated: November 26, 2026</p>
+        <h1 className="page-title">Cookie Policy</h1>
+        <p className="mt-2 text-sm text-muted">Last updated: January 1, 2027</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
             Liveability sets <span className="text-white">one cookie</span>, and only after
             you sign in. It keeps you logged in. We use no analytics, advertising, or
             tracking cookies. The only things kept in your browser besides it are the
-            household you enter for the Monthly Budget and whether you dismissed the
-            &ldquo;Now live in the US&rdquo; note, both in this tab&apos;s session storage,
+            household you enter for the Monthly Budget, in this tab&apos;s session storage,
             and — only if you start signing up to save a place — a note of that place in
             local storage, so it can be saved once you&apos;re signed in.
             This policy sits alongside our{" "}
@@ -92,16 +91,12 @@ export default function CookiePolicyPage() {
                   that address or area so it can be saved once you&apos;re signed in, even if
                   the confirmation email opens in a new tab. It is deleted as soon as
                   that&apos;s done, or after a day, and is never sent to our database.
-                  Session storage holds at most two entries.{" "}
+                  Session storage holds at most one entry.{" "}
                   <code className="text-[#f97316]">liveability:household</code>: the income,
                   marital status and household size you enter for the Monthly Budget, so it
-                  survives switching tabs and reloading.{" "}
-                  <code className="text-[#f97316]">liveability:us-live-dismissed</code>:
-                  set only if you close the &ldquo;Now live in the US&rdquo; note (shown to
-                  visitors in the US), so it stays hidden; it holds no personal data. Your
-                  browser deletes both when you close the tab, neither is sent
-                  to our database, and each is strictly necessary for something you chose
-                  to do, so no consent is required. Everything
+                  survives switching tabs and reloading. Your browser deletes it when you
+                  close the tab, it is not sent to our database, and it is strictly
+                  necessary for something you chose to do, so no consent is required. Everything
                   else you do in a session — your metric weightings, comparison list, and
                   AI Match results — is held in the page&apos;s memory only and is gone when
                   you reload or close the tab.

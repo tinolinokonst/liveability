@@ -66,7 +66,7 @@ export function SignupButtons({ feature, next, pending, onNavigate }: { feature:
       <Link
         href={authHref('signup', target, feature)}
         onClick={() => go('signup')}
-        className="flex-1 flex items-center justify-center text-center px-4 py-2.5 rounded-xl text-sm font-bold text-on-accent"
+        className="flex-1 flex items-center justify-center text-center whitespace-nowrap px-3 py-2.5 rounded-xl text-sm font-bold text-on-accent"
         style={{ backgroundColor: ACCENT }}
       >
         Create free account
@@ -74,7 +74,7 @@ export function SignupButtons({ feature, next, pending, onNavigate }: { feature:
       <Link
         href={authHref('login', target, feature)}
         onClick={() => go('login')}
-        className="flex-1 flex items-center justify-center text-center px-4 py-2.5 rounded-xl text-sm font-semibold"
+        className="flex-1 flex items-center justify-center text-center whitespace-nowrap px-3 py-2.5 rounded-xl text-sm font-semibold"
         style={{ backgroundColor: '#2a2a2a', color: '#e0e0e0', border: '1px solid #3a3a3a' }}
       >
         Log in

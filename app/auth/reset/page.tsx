@@ -2,10 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useFeatureFlags } from '@/components/FeatureFlags'
 import { Expand, ViewSwap } from '@/components/motion'
+import { ExampleScene } from '@/components/onboarding/Scene'
+import styles from '@/components/onboarding/onboarding.module.css'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
-import { ACCENT, POOR_TEXT } from '@/lib/colors'
+import { POOR_TEXT } from '@/lib/colors'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -16,6 +19,7 @@ const MIN_PASSWORD_LENGTH = 8
 // nothing to update, so we say so and point back to the request form.
 export default function ResetPasswordPage() {
   const router = useRouter()
+  const { us } = useFeatureFlags()
   const [status, setStatus] = useState<'checking' | 'ready' | 'no-session' | 'done'>('checking')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -54,24 +58,16 @@ export default function ResetPasswordPage() {
     setStatus('done')
   }
 
-  const inputClass =
-    'w-full px-4 py-3 rounded-xl text-sm text-white placeholder-[#a0a0a0] outline-none focus:ring-2 focus:ring-accent transition-all'
-  const inputStyle = { backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }
-
   return (
-    <>
-      <header className="px-6 py-4" style={{ borderBottom: '1px solid #2a2a2a' }}>
-        <Link href="/" className="font-black text-white text-lg tracking-tight">
-          Liveability
-        </Link>
-      </header>
-      <div className="flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-sm">
-          <div
-            className="rounded-2xl p-8"
-            style={{ backgroundColor: '#1a1a1a', border: '1px solid #2a2a2a' }}
-          >
-            <h1 className="text-white font-bold mb-1">Set a new password</h1>
+    // The same layout as /auth
+    <div className={styles.app}>
+      <div className={styles.side}>
+        <header className={styles.top}>
+          <Link href="/" className={styles.brand}>Liveability</Link>
+        </header>
+        <div className={styles.stage}>
+          <div className={styles.step}>
+            <h1>Set a new password</h1>
             {/* Checking → form → done: crossfade, with the card easing to each height */}
             <Expand>
             <ViewSwap viewKey={status} depth={status === 'done' ? 1 : 0}>
@@ -91,8 +87,7 @@ export default function ResetPasswordPage() {
                 </div>
                 <Link
                   href="/auth?mode=forgot"
-                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm text-center"
-                  style={{ backgroundColor: ACCENT }}
+                  className={`${styles.main} ${styles.wide}`}
                 >
                   Request a new link
                 </Link>
@@ -109,8 +104,7 @@ export default function ResetPasswordPage() {
                 </div>
                 <button
                   onClick={() => router.replace('/dashboard')}
-                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm"
-                  style={{ backgroundColor: ACCENT }}
+                  className={`${styles.main} ${styles.wide}`}
                 >
                   Continue to dashboard
                 </button>
@@ -120,10 +114,9 @@ export default function ResetPasswordPage() {
             {status === 'ready' && (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-4">
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: '#a0a0a0' }}>
-                    New password
-                  </label>
+                  <div className={styles.labelRow}><label htmlFor="reset-new">New password</label></div>
                   <input
+                    id="reset-new"
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
@@ -131,23 +124,20 @@ export default function ResetPasswordPage() {
                     minLength={MIN_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                    className={inputClass}
-                    style={inputStyle}
+                    className={styles.input}
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: '#a0a0a0' }}>
-                    Confirm new password
-                  </label>
+                  <div className={styles.labelRow}><label htmlFor="reset-confirm">Confirm new password</label></div>
                   <input
+                    id="reset-confirm"
                     type="password"
                     value={confirm}
                     onChange={e => setConfirm(e.target.value)}
                     required
                     minLength={MIN_PASSWORD_LENGTH}
                     autoComplete="new-password"
-                    className={inputClass}
-                    style={inputStyle}
+                    className={styles.input}
                   />
                 </div>
 
@@ -163,10 +153,9 @@ export default function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 rounded-xl font-bold text-on-accent text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-1"
-                  style={{ backgroundColor: ACCENT }}
+                  className={`${styles.main} ${styles.wide}`}
                 >
-                  {loading ? '...' : 'Update password'}
+                  {loading ? 'One moment…' : 'Update password'}
                 </button>
               </form>
             )}
@@ -175,6 +164,7 @@ export default function ResetPasswordPage() {
           </div>
         </div>
       </div>
-    </>
+      <div className={styles.sceneSlot}><ExampleScene us={us} /></div>
+    </div>
   )
 }

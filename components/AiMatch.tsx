@@ -255,7 +255,7 @@ export default function AiMatch({
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <Sparkles size={16} style={{ color: ACCENT }} />
-          <h2 className="text-white font-bold">Describe your ideal area</h2>
+          <h2 className="section-title">Describe your ideal area</h2>
         </div>
         <p className="text-sm leading-relaxed" style={{ color: '#a0a0a0' }}>
           Tell us what matters to you — air quality, green space, safety, schools,
@@ -528,7 +528,7 @@ export default function AiMatch({
           placeholder="e.g. I want excellent green space, good air quality, and to be near a hospital"
           rows={4}
           disabled={loading}
-          className="w-full px-4 py-3 rounded-xl text-sm text-white outline-none focus:ring-2 focus:ring-accent resize-none disabled:opacity-50"
+          className="field-input w-full px-4 py-3 resize-none disabled:opacity-50"
           style={{ backgroundColor: '#0f0f0f', border: '1px solid #2a2a2a' }}
         />
         <div className="flex items-center justify-between">

@@ -20,8 +20,8 @@ export default function PrivacyPage() {
     <>
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <h1 className="text-3xl font-bold tracking-tight text-white">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted">Last updated: December 6, 2026</p>
+        <h1 className="page-title">Privacy Policy</h1>
+        <p className="mt-2 text-sm text-muted">Last updated: January 1, 2027</p>
 
         <div className="mt-10 space-y-10 text-base leading-relaxed text-[#a0a0a0]">
           <p>
@@ -183,9 +183,8 @@ export default function PrivacyPage() {
               when you sign in. It is strictly necessary to keep you signed in, and no
               cookie is set at all until you do. We do not use analytics, advertising,
               or tracking cookies. The only other things kept in your browser are the
-              Monthly Budget household you enter and, if you dismiss the &ldquo;Now live
-              in the US&rdquo; note, a flag to keep it hidden — both in the tab&apos;s
-              session storage — and, only if you click &ldquo;Create free account&rdquo; or
+              Monthly Budget household you enter, in the tab&apos;s session storage, and,
+              only if you click &ldquo;Create free account&rdquo; or
               &ldquo;Log in&rdquo; while saving a place or turning on a construction watch
               as a guest, one local storage entry naming that address or area, so we can
               finish it once you&apos;re signed in. It is deleted as soon as that&apos;s done,

@@ -43,13 +43,13 @@ export function onboardingEnabled(): boolean {
 export type HomepageMode = 'off' | 'ab' | 'on'
 
 /**
- * HOMEPAGE_3D, which homepage "/" shows. on: the 3D scroll page
- * (components/home3d). ab: either one, at random. off, unset or anything else:
- * the classic page (components/HomePage.tsx).
+ * HOMEPAGE_3D, which homepage "/" shows. on, unset or anything else: the 3D
+ * scroll page (components/home3d). ab: either one, at random. off: the classic
+ * page (components/HomePage.tsx).
  */
 export function homepageMode(): HomepageMode {
   const mode = process.env.HOMEPAGE_3D
-  return mode === 'on' || mode === 'ab' ? mode : 'off'
+  return mode === 'off' || mode === 'ab' ? mode : 'on'
 }
 
 /**

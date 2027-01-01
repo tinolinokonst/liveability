@@ -480,9 +480,10 @@ function SectionNav({ navRef, sections, headerH, navH, onJump }: {
   return (
     <div
       ref={navRef}
-      // Under the site header (AppHeader is z-10), over the cards
+      // Under the site header (AppHeader is z-10), over the cards. The colour is
+      // the panel's; --report-surface is set where a report has no panel
       className="sticky z-[9] -mx-1 px-1 py-2"
-      style={{ top: 'var(--report-top)', backgroundColor: 'rgba(15,15,15,0.92)', backdropFilter: 'blur(8px)' }}
+      style={{ top: 'var(--report-top)', backgroundColor: 'var(--report-surface, rgba(26,26,26,0.92))', backdropFilter: 'blur(8px)' }}
     >
       <nav aria-label="Report sections">
         <div data-pill-bar className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

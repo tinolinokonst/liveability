@@ -19,7 +19,7 @@ export default function AboutPage() {
     <>
       <SiteHeader />
       <div className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-3xl font-bold tracking-tight text-white">About Liveability</h1>
+      <h1 className="page-title">About Liveability</h1>
 
       <div className="mt-8 space-y-6 text-base leading-relaxed text-[#a0a0a0]">
         <p>
