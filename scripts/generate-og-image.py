@@ -12,9 +12,9 @@ Why Python/Pillow rather than sharp or @vercel/og:
     asset so previews work even if the app is down.
 Pillow needs no project dependency and produces a deterministic file.
 
-The pin/house artwork is redrawn from the same geometry as the favicon
-(public/android-chrome-512x512.png), so the OG card and the app icon match
-exactly. Source paths are in a 512x512 coordinate space, scaled below.
+The pin/house artwork is the original Liveability pin. The browser icon
+(app/icon.svg) is a simpler house on an orange disc, readable at 16px.
+Source paths are in a 512x512 coordinate space, scaled below.
 """
 
 from pathlib import Path
